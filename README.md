@@ -16,9 +16,8 @@ Settings → Pages → Deploy from a branch → `main` / `(root)`
 
 ### 2. ฐานข้อมูลและ Worker (Cloudflare)
 1. Storage & Databases → D1 → Create database ชื่อ `halcyon-bastion` (ไม่ต้องสร้างตารางเอง)
-2. Workers & Pages → Create → Connect GitHub → เลือก repo นี้ → Deploy (ช่อง Build command เว้นว่าง) ชื่อ Worker, ฐานข้อมูล และค่าที่ไม่ลับอยู่ใน `wrangler.toml` แล้ว ทุกครั้งที่ push ขึ้น `main` Worker อัปเดตเอง
-3. แก้ไฟล์ใน `worker/` หรือ `js/` ที่ Worker ใช้ ต้องรัน `npm run build` ก่อน push ทุกครั้ง เพราะ Cloudflare ใช้ `worker/dist.js`
-4. หน้า Worker → Settings → Variables and Secrets ใส่ 3 ค่าที่เป็น Secret ในตาราง ค่าอื่นมีให้แล้วใน `wrangler.toml` ยกเว้นที่บอกว่าไม่ใส่ก็ได้
+2. Workers & Pages → Create → Connect GitHub → เลือก repo นี้ → Build command `npm run build` → Deploy ชื่อ Worker, ฐานข้อมูล และค่าที่ไม่ลับอยู่ใน `wrangler.toml` แล้ว ทุกครั้งที่ push ขึ้น `main` Worker อัปเดตเอง
+3. หน้า Worker → Settings → Variables and Secrets ใส่ 3 ค่าที่เป็น Secret ในตาราง ค่าอื่นมีให้แล้วใน `wrangler.toml` ยกเว้นที่บอกว่าไม่ใส่ก็ได้
 
 | ชื่อ | ชนิด | ค่า |
 |---|---|---|
