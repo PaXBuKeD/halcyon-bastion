@@ -7,7 +7,7 @@ import { cellsOf, landMap, paintLand, strokeCells, floodLand, snapFree, toRuns, 
 import { isOpen, snapOpen, besideOf, clash, loose, onLine } from './open.js';
 import { typing } from './viewer.js';
 import { arrange, STYLES, stylesFor } from './arrange.js';
-import { scenery, LANDS, landsFor, landOf, FEATS } from './scene.js';
+import { scenery, LANDS, landsFor, landOf, aground, craftOf, FEATS } from './scene.js';
 import { C, U, DEFS, LINES, FILLS, GROUND, STAMPS, OPEN, openSvg, PLANTS, SHAPES, shapePts, SURFACE, UNDER, boxOf, hits, thin, pairs, under, over, isShared, isEarth, baseOf, groundOf, sharedFor } from './art.js';
 
 const INKY = '#1b3038';
@@ -121,7 +121,7 @@ export function makeEditor({ S, me, own, toast, refresh, askText }) {
         <div class="stack">${b('ed', L2.some(r => r.cells.length) ? 'จัดใหม่' : `จัด ${L2.length} ห้อง`, 'main', 'data-v="arrange|"')}</div><p class="mut">${mates ? 'ห้องของเพื่อนและกำแพงป้องกันอยู่ที่เดิม' : 'ห้อง ผนัง และของตกแต่งที่วางไว้เดิมจะถูกจัดใหม่ทั้งหมด กำแพงป้องกันอยู่ที่เดิม'} กดเลิกทำเพื่อย้อนกลับได้</p>` : roomList();
     }
     if (t === 'scene') {
-      const q = sceneNow(); o = `${chips('ลักษณะที่ดิน', 'land', landsFor(S.d, f).map(k => [k, LANDS[k][0]]), q.type)}<p class="mut">${LANDS[q.type][1]}</p>${earth() || ['sea', 'sky'].includes(q.type) ? '' : `<div class="grp">${Object.entries(FEATS).filter(([k]) => !(k === 'river' && ['river', 'lake', 'coast'].includes(q.type))).map(([k, n]) => tick('ft-' + k, q.feats.includes(k), n)).join('')}</div>`}${['sea', 'sky'].includes(q.type) ? '' : chips(earth() ? 'หินงอกและของตกแต่ง' : 'ต้นไม้และหิน', 'trees', [['0', 'ไม่มี'], ['1', 'น้อย'], ['2', 'กลาง'], ['3', 'มาก']], E.trees)}${chips('ระยะรอบฐาน', 'room', [['0', 'เท่าแผ่นเดิม'], ['6', '6 ช่อง'], ['10', '10 ช่อง'], ['16', '16 ช่อง']], E.room)}
+      const q = sceneNow(); o = `${chips('ลักษณะที่ดิน', 'land', landsFor(S.d, f).map(k => [k, LANDS[k][0]]), q.type)}<p class="mut">${LANDS[q.type][1]}</p>${earth() || ['sea', 'sky'].includes(q.type) ? '' : `<div class="grp">${Object.entries(FEATS).filter(([k]) => !(k === 'river' && (['river', 'lake', 'coast'].includes(q.type) || craftOf(S.d) === 'sea'))).map(([k, n]) => tick('ft-' + k, q.feats.includes(k), n)).join('')}</div>`}${['sea', 'sky'].includes(q.type) ? '' : chips(earth() ? 'หินงอกและของตกแต่ง' : 'ต้นไม้และหิน', 'trees', [['0', 'ไม่มี'], ['1', 'น้อย'], ['2', 'กลาง'], ['3', 'มาก']], E.trees)}${chips('ระยะรอบฐาน', 'room', [['0', 'เท่าแผ่นเดิม'], ['6', '6 ช่อง'], ['10', '10 ช่อง'], ['16', '16 ช่อง']], E.room)}
         <div class="grp">${tick('keep', keep(), 'เก็บพื้นที่และต้นไม้ที่วาดไว้แล้ว')}</div><div class="stack">${b('ed', 'สุ่ม', 'main', 'data-v="scene|"')}</div>`;
     }
     if (t === 'draw') o = `${roomList()}<div class="stack">${b('ed', 'จัดของทุกห้องในชั้นนี้', 'sm', 'data-v="decoall|"')}${L.doorless(S.d, own).length ? b('ed', 'ใส่ประตูให้ห้องที่ยังไม่มี', 'sm', 'data-v="doors|"') : ''}</div>`;
@@ -425,8 +425,8 @@ export function makeEditor({ S, me, own, toast, refresh, askText }) {
     arrange: () => { let why = ''; const st = styleNow(), was = snap(); commit(() => {
       why = arrange(S.d, me(), { style: st, floors: STYLES[st][3] ? +E.high : 0, seed: seedNow(), furnish: E.fur }); if (why) return restore(was); if (!S.d.floors.some(x => x.id === S.floor) || !rooms().some(r => own(r) && r.f === S.floor)) S.floor = (S.d.floors.find(x => !x.b && rooms().some(r => own(r) && r.f === x.id)) || S.d.floors.find(x => rooms().some(r => own(r) && r.f === x.id)) || groundOf(S.d)).id;
       if (wild()) { const g = groundOf(S.d), q = landOf(S.d, g); scenery(S.d, g, { ...q, type: st === 'air' ? 'sky' : q.type, trees: +E.trees, room: 10, seed: seedNow() }); E.made = landKey(g); }
-    }); if (why) return toast(why, true); fit(); paint(); toast(`จัดเป็น${STYLES[st][0]}แล้ว กดอีกครั้งเพื่อดูแบบอื่น`); },
-    scene: () => { const q = sceneNow(), f = floor(), h = earth() ? f : groundOf(S.d); const k0 = keep(); let why = ''; commit(() => { why = scenery(S.d, f, { ...q, trees: +E.trees, room: +E.room, keep: k0, seed: seedNow() }); if (!why && !k0) E.made = landKey(h); }); if (why) return toast(why, true); fit(); paint(); },
+    }); if (why) return toast(why, true); fit(); paint(); if (aground(S.d)) toast('เรือยังอยู่บนพื้นที่เดิม ติ๊ก "สุ่มพื้นที่รอบฐานใหม่ด้วย" แล้วจัดอีกครั้ง เรือจะลงน้ำ', true); else toast(`จัดเป็น${STYLES[st][0]}แล้ว กดอีกครั้งเพื่อดูแบบอื่น`); },
+    scene: () => { const q = sceneNow(), f = floor(), h = earth() ? f : groundOf(S.d); const k0 = keep(); let why = ''; commit(() => { why = scenery(S.d, f, { ...q, trees: +E.trees, room: +E.room, keep: k0, seed: seedNow() }); if (!why && !k0) E.made = landKey(h); }); if (why) return toast(why, true); fit(); paint(); if (k0 && !earth() && aground(S.d)) toast('เรือยังอยู่บนพื้นที่เดิมที่เก็บไว้ เอาติ๊ก "เก็บพื้นที่และต้นไม้ที่วาดไว้แล้ว" ออกแล้วสุ่มอีกครั้ง เรือจะลงน้ำ', true); },
     land: v => { E.land = v; refresh(); },
     doors: () => commit(() => { const x = L.doorless(S.d, own); x.forEach(r => L.addDoor(S.d, r)); toast(`ใส่ประตูให้ ${x.length} ห้องแล้ว`); }),
     strot: () => commit(() => { const st = stairNow(), o = ['n', 'e', 's', 'w', 'c'], d = o[(o.indexOf(st.d) + 1) % 5]; for (const f of st.floors) { L.dropStair(f, st.cells); L.putStair(S.d, f, st.cells, d); } }),
