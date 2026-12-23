@@ -7,6 +7,7 @@ import * as R from '../js/rules.js';
 import { planSvg } from '../js/plan.js';
 import * as A2 from '../js/art.js';
 import * as Y from '../js/layout.js';
+import fs from 'node:fs';
 import * as T2 from '../js/turn.js';
 import { PLACES, PLACE, travel, miles } from '../js/places.js';
 let n = 0; const t = async (name, f) => { await f(); n++; console.log('✓', name); };
@@ -362,5 +363,42 @@ await t('การเติบโต: วันละภาพ แก้ข้�
     const mem = []; const st = { snaps: async () => mem.map(({ n, ts }) => ({ n, ts })), putSnap: async (_, n, ts) => { const i = mem.findIndex(x => x.n === n); if (i >= 0) mem[i] = { n, ts }; else mem.push({ n, ts }); }, dropSnap: async (_, n) => { mem.splice(mem.findIndex(x => x.n === n), 1); } }; const A0 = cp(D); for (let i = 0; i < 90; i++) { const B = cp(A0); B.floors[0].halls = [`${i % 50},20`]; await S.record(st, A0, B, now + i * 864e5 + 1); } assert.equal(mem.length, S.MAX_SNAPS); assert.equal(mem[0].n, 1);
     await api('b', 'DELETE', '/bastions/' + D.id); assert.equal(db.prepare('SELECT COUNT(*) c FROM growth WHERE id = ?').get(D.id).c, 0);
   } finally { Date.now = real; Object.assign(T, TT); }
+});
+await t('เมนูเลือกของ: ของตรงกับห้อง ราคาถูก คิดเงินกับวันตามกฎ', async () => {
+  const I = await import('../js/items.js'), P = await import('../js/picker.js'), names = (k, c) => P.choices(k, c).map(x => x[0]);
+  assert.equal(new Set(I.GEAR.map(g => g[0])).size, I.GEAR.length); assert.equal(new Set(I.MAGIC.map(g => g[0])).size, I.MAGIC.length); for (const g of I.GEAR) assert.ok(g[1] > 0, g[0]); for (const m of I.MAGIC) assert.ok(m[2] || m[0] === '', m[0]);
+  for (const x of ['Laser Pistol', 'Automatic Rifle', 'Dynamite Stick', 'Purple Worm Poison']) assert.ok(!I.GEAR.some(g => g[0] === x), x);
+  assert.deepEqual(['Revolver', 'Hunting Rifle', 'Shotgun', 'Pistol', 'Musket'].map(n => P.fill('cart', n).price), [300, 500, 400, 250, 500]);
+  assert.ok(names('gear:S').includes('Plate Armor') && !names('gear:S').includes('Longbow')); assert.deepEqual(names('gear:*', { opt: ["Mason's Tools"] }), ['Block and Tackle']); assert.ok(names('magic:I').includes('Bag of Holding') && !names('magic:R').includes('Bag of Holding'));
+  assert.ok(names('spell:CW:3').includes('Revivify') && !names('spell:CW:3').includes('Eldritch Blast') && !names('spell:W:4').includes('Revivify')); assert.ok(names('spell:W:4', { level: 17 }).includes('Clone') && !names('spell:W:4', { level: 16 }).includes('Clone')); assert.equal(I.SPELLS.find(s => s[0] === 'Mold Earth')[5], 'FoEQ');
+  const D = (k, i, v, lv = 13) => { const d = doc1(lv, [sp(k)]), q = T2.cleanPlan(d, d.members[0].id, [{ sid: d.specials[0].id, i, v }])[0], c = R.orderCost(d, d.specials[0], i, q.v); return [c.gp, c.days]; }, at = (k, n) => ROOM[k].orders.findIndex(o => o.n.startsWith(n));
+  assert.deepEqual(D('smithy', at('smithy', 'Magic'), P.fill('magic:M', '+1 Weapon', 'Longsword')), [215, 10]); assert.deepEqual(D('arcane-study', at('arcane-study', 'Magic'), P.fill('magic:A', 'Spell Scroll (Level 3)')), [150, 5]); assert.deepEqual(D('sacristy', at('sacristy', 'Magic'), P.fill('magic:R', 'Potion of Healing')), [25, 2.5]);
+  assert.deepEqual(D('scriptorium', at('scriptorium', 'Spell'), P.fill('spell:CW:3', 'Revivify')), [450, 5]); assert.deepEqual(D('smithy', 0, P.fill('gear:S', 'Plate Armor')), [750, 150]); assert.deepEqual(D('laboratory', at('laboratory', 'พิษ'), { p: 'Torpor' }), [300, 7]);
+  const cart = [{ n: 'Rope', q: 2, cp: 100 }, { n: 'Torch', q: 3, cp: 1 }]; assert.equal(P.cartText(cart), 'Rope ×2, Torch ×3'); assert.deepEqual(P.parseCart(P.cartText(cart)), cart); assert.equal(P.cartSum(cart), 2.03); assert.deepEqual(D('storehouse', 0, { item: P.cartText(cart), price: P.cartSum(cart) }), [2.03, 7]);
+  assert.ok(P.known('magic:M', '+1 Weapon (Longsword)') && P.known('magic:M', '+1 Ammunition (Arrows (20))') && P.known('gear:D', 'Arrows (20)') && !P.known('gear:S', 'ดาบของปู่')); for (const f of ['../js/items.js', '../js/picker.js']) assert.ok(!/5e.?tools/i.test(fs.readFileSync(new URL(f, import.meta.url), 'utf8')));
+});
+await t('จัดผังทั้งหลัง: ทุกแบบวางครบ ไม่ทับกัน มีประตู บันไดเชื่อม ห้องและกำแพงของเพื่อนอยู่ที่เดิม', async () => {
+  const { arrange, STYLES } = await import('../js/arrange.js'), { scenery, landsFor } = await import('../js/scene.js'), { loose } = await import('../js/open.js'), Lay = await import('../js/layout.js');
+  const { sq } = { sq: (x, y, w, h) => Array.from({ length: w * h }, (_, i) => `${x + (i % w)},${y + Math.floor(i / w)}`) }, mk4 = kind => { const L = [sp('library'), sp('smithy'), sp('garden'), sp('barrack', { vast: true }), sp('war-room'), sp('reliquary')], d = doc1(17, L); d.kind = kind; d.floors = [{ id: 'gnd0', name: 'ชั้น 1', halls: [], stairs: [], doors: [], art: [] }]; d.basics = ['bedroom', 'kitchen', 'storage', 'dining', 'courtyard'].map((type, i) => ({ ...bs({ type, size: i > 2 ? 'roomy' : 'cramped' }), id: 'bas' + i, o: d.members[0].id, f: '', cells: [] })); d.walls = d.walls || []; return d; };
+  for (const style of Object.keys(STYLES)) for (let seed = 1; seed <= 6; seed++) for (const kind of ['land', 'mobile']) {
+    if (kind === 'mobile' && !STYLES[style][2].includes('m')) continue; const d = mk4(kind), mid = d.members[0].id, tag = `${style} ${kind} ${seed}`;
+    if (seed > 3) { d.members.push({ ...d.members[0], id: 'mate1' }); d.specials.push(sp('museum', { id: 'mate0', o: 'mate1', f: 'gnd0', cells: sq(2, 2, 4, 4) })); if (kind === 'land') d.walls = sq(-12, 0, 1, 6).map(c => ({ o: 'mate1', f: 'gnd0', c })); }
+    assert.equal(arrange(d, mid, { style, seed, floors: seed % 4 }), '', tag); const all = [...d.specials, ...d.basics], seen = new Set(d.walls.map(w => w.f + '|' + w.c)); if (seed > 3) assert.deepEqual(d.specials.find(s => s.id === 'mate0').cells, sq(2, 2, 4, 4));
+    for (const r of all) { const cap = R.SIZE[r.key ? R.sizeOf(r) : r.size].cells; assert.ok(r.cells.length >= cap - 1 && r.cells.length <= cap, tag); assert.ok(d.floors.some(f => f.id === r.f)); for (const c of r.cells) { const k = r.f + '|' + c; assert.ok(!seen.has(k), tag + ' ทับ ' + k); seen.add(k); } }
+    for (const f of d.floors) { for (const c of [...f.halls, ...f.stairs.map(s => s.split(',', 2).join(','))]) assert.ok(!seen.has(f.id + '|' + c), tag + ' hall'); assert.equal(loose(d, f).length, 0, tag); assert.ok(f.art.length <= 800); assert.ok(!f.art.some(a => a.p.some(v => !Number.isFinite(v))), tag); }
+    assert.deepEqual(Lay.doorless(d, r => r.o === mid).map(Lay.nameOf), [], tag); const many = d.floors.filter(f => all.some(r => r.f === f.id && r.o === mid)); if (many.length > 1) for (const f of many) assert.ok(f.stairs.length >= 2, tag);
+    // เดินถึงกันหมด: ทุกประตูห้องติดทางเดิน (ยกเว้นห้องที่เป็นอาคารแยกหรือกลางแจ้ง)
+    const g = d.floors.find(f => !f.b), before = JSON.stringify(all.map(r => [r.f, r.cells])); for (const type of landsFor(d, g)) { assert.equal(scenery(d, g, { type, feats: ['river', 'road', 'rail'], room: 10, seed }), '', tag + type); assert.ok(g.art.length <= 800); }
+    assert.equal(JSON.stringify(all.map(r => [r.f, r.cells])), before); const plants = g.art.filter(a => a.k === 's' && a.o === 0 && a.a), solid = new Set(all.filter(r => r.f === g.id).flatMap(r => r.cells)); assert.ok(!plants.some(a => solid.has(`${Math.floor(a.p[0] / 10)},${Math.floor(a.p[1] / 10)}`)), tag); assert.ok(JSON.stringify(d.floors).length < 2e5);
+  }
+});
+await t('สุ่มภูมิประเทศ: ทุกที่ตั้งมีลักษณะที่ดิน เก็บของที่วาดเองได้ ใต้ดินไม่ลบประตูและของในห้อง เซิร์ฟเวอร์เก็บครบ', async () => {
+  const { scenery, LANDS, landOf, landsFor } = await import('../js/scene.js'), { arrange } = await import('../js/arrange.js'), { landMap } = await import('../js/land.js'), { PLACE } = await import('../js/places.js');
+  for (const p of Object.values(PLACE)) { const [k, ...x] = p.land.split(' '); assert.ok(LANDS[k], p.id); assert.ok(x.every(v => ['river', 'road', 'rail'].includes(v)), p.id); }
+  let D = (await api('a', 'POST', '/bastions', mk())).doc, m = mineOf(D); m.specials = [sp('library'), sp('smithy')]; D = (await api('a', 'PATCH', '/bastions/' + D.id, { revs: D.revs, mine: m })).doc; D.place = 'elmshade-wood'; const mid = D.members[0].id, g = D.floors.find(f => !f.b); assert.deepEqual(landOf(D, g), { type: 'forest', feats: ['road'] });
+  assert.equal(arrange(D, mid, { style: 'house', seed: 4 }), ''); g.art.push({ id: 'mypond', k: 'c', m: 'lava', p: [40, 0, 3], o: 0 }, { id: 'mystat', k: 's', m: 'statue', p: [420, 45], w: 12, r: 0, o: 1 }); assert.equal(scenery(D, g, { type: 'forest', feats: ['river', 'road'], keep: true, seed: 2 }), ''); const M = landMap(g.art); assert.deepEqual(['40,0', '42,0'].map(c => M.get(c)), ['lava', 'lava']); assert.ok(g.art.some(a => a.id === 'mystat'));
+  scenery(D, g, { type: 'snow', seed: 3, room: 6 }); assert.ok(![...landMap(g.art).values()].includes('lava') && g.art.some(a => a.id === 'mystat')); const n = g.art.length; scenery(D, g, { type: 'snow', seed: 3, room: 6 }); assert.equal(g.art.length, n);
+  const r = await api('a', 'PATCH', '/bastions/' + D.id, { revs: D.revs, floors: D.floors, mine: { ...mineOf(D) } }); assert.ok(r.doc, JSON.stringify(r)); assert.deepEqual(r.doc.floors.map(f => f.art), D.floors.map(f => f.art));
+  assert.equal(arrange(D, mid, { style: 'cave', seed: 4 }), ''); const b = D.floors.find(f => f.b), had = b.art.length; assert.ok(landsFor(D, b).includes('lode')); assert.equal(scenery(D, b, { type: 'lode', seed: 1, room: 8 }), ''); assert.ok(b.art.filter(a => a.k === 's').length >= had); scenery(D, b, { type: 'pools', seed: 2, room: 8 }); assert.ok(!b.art.some(a => a.m === 'ore'));
 });
 console.log(`ผ่านทั้งหมด ${n} ข้อ`);

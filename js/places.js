@@ -52,7 +52,9 @@ const G = [
     ['copperlode', 'Copperlode', 'คอปเปอร์โลด', 'ตะวันตก', 1070, 'เมืองเหมืองที่สร้างเกาะหน้าผาในเทือกเขา Highreach', { train: 4 }],
   ]],
 ];
-export const PLACES = G.map(([group, L]) => [group, L.map(([id, name, th, dir, mi, d, x = {}]) => ({ id, name, th, dir, mi, d, ...x })).sort((a, b) => a.mi - b.mi)]);
+// ลักษณะที่ดินสำหรับปุ่มสุ่มภูมิประเทศ: ชนิดใน scene.js ตามด้วยของเสริม (river road rail)
+const LAND = {'habitation-rings': 'city', 'old-leadendrift': 'river road', 'engine-underbelly': 'city', 'anchorage': 'river road', 'meridian-yards': 'plains rail road', 'corkscrew-junction': 'cliff rail road', 'the-cradle': 'plains road', 'wardens-siding': 'plains rail road', 'spraymire': 'marsh road', 'drywell': 'plains road', 'mistwillow': 'river road', 'willowrun': 'forest river road', 'ferrisford': 'river rail road', 'signal-hill': 'plains road', 'hollowstep-wood': 'forest road', 'charcoal-hollow': 'forest road', 'cottonwood-bottoms': 'river road', 'ashwick-redoubt': 'plains road', 'stairfall': 'cliff road', 'larkspur-halt': 'plains rail road', 'brackwater-landing': 'river road', 'copperseam-drift': 'cliff road', 'tallow-flats': 'plains road', 'ottersbank': 'river road', 'kettle-creek': 'river road', 'quillons-cross': 'plains road', 'elmshade-wood': 'forest road', 'elmsgate': 'forest road', 'halcyon-waystation': 'plains road', 'hobbs-well': 'plains road', 'hollis-windpump': 'plains road', 'ironcross': 'city rail', 'mossgate': 'forest road', 'fort-greywater': 'plains road', 'port-meridian': 'coast road', 'lanternbay': 'coast road', 'copperlode': 'cliff road'};
+export const PLACES = G.map(([group, L]) => [group, L.map(([id, name, th, dir, mi, d, x = {}]) => ({ id, name, th, dir, mi, d, land: LAND[id], ...x })).sort((a, b) => a.mi - b.mi)]);
 export const PLACE = Object.assign(Object.create(null), Object.fromEntries(PLACES.flatMap(g => g[1]).map(p => [p.id, p])));
 export const FOOT = 24; // ไมล์ต่อวัน เดินจังหวะปกติ
 

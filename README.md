@@ -61,3 +61,6 @@ OAuth2 → Redirects → เพิ่ม `https://<ลิงก์ Worker>/auth/
 - แก้ `worker/` หรือ `rooms.js`, `rules.js`, `turn.js`, `places.js` แล้วต้องรัน `npm run build` และวาง `worker/dist.js` ใน Cloudflare ใหม่ เพราะเซิร์ฟเวอร์ใช้กฎชุดเดียวกัน
 
 ทดสอบ: `node tests/run.mjs` (Node 22 ขึ้นไป) / เปิดดูในเครื่อง: `python3 -m http.server` แล้วเข้า `http://localhost:8000`
+- เมนูเลือกของใน Order: `js/picker.js` รายการอยู่ใน `js/items.js` สร้างด้วย `node scripts/make_items.mjs <โฟลเดอร์ data>` อย่าแก้ด้วยมือ
+- จัดผังทั้งหลัง (บ้าน คฤหาสน์ ปราสาท เรือ ฯลฯ): `js/arrange.js` เพิ่มแบบใหม่ที่ `STYLES` กับ `MAKE`
+- สุ่มภูมิประเทศ: `js/scene.js` ลักษณะที่ดินของแต่ละที่ตั้งอยู่ที่ `LAND` ใน `js/places.js`

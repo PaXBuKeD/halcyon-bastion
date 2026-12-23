@@ -63,7 +63,7 @@ const cleanArt = v => arr(v, 800).filter(withId()).filter(a => ['l', 'g', 's', '
   if (a.k === 's') o.r = int(a.r, 0, 359);
   if (a.k === 't') o.t = str(a.t, 60);
   if (a.k === 'l' && word(a.f)) o.f = a.f;
-  if (a.z) o.z = 1; if (a.s) o.s = 1; if (a.k === 's') for (const k of ['a', 'e', 'h']) if (a[k]) o[k] = 1; if (a.k !== 'l' && (a.o === 0 || a.o === 1)) o.o = a.o;
+  if (a.z) o.z = 1; if (a.s) o.s = 1; if (a.a) o.a = 1; if (a.k === 's') for (const k of ['e', 'h']) if (a[k]) o[k] = 1; if (a.k !== 'l' && (a.o === 0 || a.o === 1)) o.o = a.o;
   return o;
 }).filter(a => a.p.length >= 2 && (a.k === 't' ? a.t : a.m));
 const cleanStairs = v => { const m = new Map(); for (const c of arr(v, 600)) { const t = /^(-?\d{1,3},-?\d{1,3})(?:,([neswc]))?$/.exec(c); if (t && cells([t[1]], 1).length) m.set(t[1], t[2] || 'n'); } return [...m].slice(0, 400).map(([c, d]) => c + ',' + d); };

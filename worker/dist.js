@@ -3,31 +3,36 @@
 // js/rooms.js
 var N = (v) => Math.max(0, Number(v) || 0);
 var txt = (k, l, ph) => ({ k, l, t: "text", ph });
-var num = (k, l, def = 0, min = 0, max = 1e6) => ({ k, l, t: "num", def, min, max });
+var num = (k, l, def = 0, min = 0, max = 1e6, dec = 0) => ({ k, l, t: "num", def, min, max, ...dec ? { dec } : {} });
+var pick = (how, l, ph = "", len = 120) => ({ ...txt("item", l, ph), pick: how, len });
 var sel = (k, l, opts) => ({ k, l, t: "sel", opts });
 var chk = (k, l) => ({ k, l, t: "chk" });
 var CRAFT = { common: { l: "Common", days: 5, gp: 50 }, uncommon: { l: "Uncommon", days: 10, gp: 200 } };
+var scrollOf = (v) => {
+  const m = /^Spell Scroll \((?:Cantrip|Level (\d))\)/.exec(v.item || "");
+  return m && SCROLL[+(m[1] || 0)];
+};
 var magic = (table, min, helpers = 1) => ({
   o: "Craft",
   n: `Magic Item (${table})`,
   min,
   d: helpers > 1 ? "Hireling 2 คนช่วยกันสร้าง Magic Item ระดับ Common หรือ Uncommon ที่เลือกจาก DMG'24 ใช้เวลาครึ่งเดียว" : `Hireling สร้าง Magic Item ระดับ Common หรือ Uncommon ที่เลือกจากตาราง ${table} ใน DMG'24 เวลาและเงินตามกฎสร้าง Magic Item`,
   in: [
-    txt("item", "ชื่อ Item", "เช่น Cloak of Protection"),
+    pick("magic:" + ({ Arcana: "A", Armaments: "M", Implements: "I", Relics: "R" }[table] || "*"), "Magic Item", "เช่น Cloak of Protection"),
     sel("r", "Rarity", [["common", "Common"], ["uncommon", "Uncommon"]]),
     chk("use", "เป็น Consumable (ครึ่งเดียว)"),
-    num("base", "ราคาของพื้นฐาน (GP) ถ้ามี"),
+    num("base", "ราคาของพื้นฐาน (GP)", 0, 0, 1e6, 1),
     ...helpers > 1 ? [] : [chk("spell", "Item นี้ร่าย Spell ได้")]
   ],
-  days: (v) => CRAFT[v.r].days / (v.use ? 2 : 1) / helpers,
-  gp: (v) => CRAFT[v.r].gp / (v.use ? 2 : 1) + N(v.base),
+  days: (v) => (scrollOf(v)?.[0] ?? CRAFT[v.r].days / (v.use ? 2 : 1)) / helpers,
+  gp: (v) => (scrollOf(v)?.[1] ?? CRAFT[v.r].gp / (v.use ? 2 : 1)) + N(v.base),
   warn: (v) => v.spell ? "Item ที่ร่าย Spell ได้ Character ต้องสร้างเอง เตรียม Spell นั้นไว้ทุกวัน และจ่าย DT ของวันสร้างตามปกติ (R06) ยอดนี้ยังไม่รวม DT ส่วนนั้น" : ""
 });
-var craft = (n, d) => ({
+var craft = (n, d, tool) => ({
   o: "Craft",
   n,
   d: d + " ค่าวัตถุดิบครึ่งราคา เวลา = ราคา ÷ 10 วัน (R05)",
-  in: [txt("item", "ชื่อของ", "เช่น Plate Armor"), num("price", "ราคาของ (GP)", 10)],
+  in: [pick("gear:" + tool, "ของที่จะสร้าง", "เช่น Plate Armor"), num("price", "ราคาของ (GP)", 10, 0, 1e6, 1)],
   days: (v) => Math.max(1, Math.ceil(N(v.price) / 10)),
   gp: (v) => Math.floor(N(v.price) / 2)
 });
@@ -36,6 +41,7 @@ var GARDEN = [["ไม้ประดับ", "ช่อดอกไม้ 10 �
 var BEASTS = [["Hyena", "Medium", 50], ["Jackal", "Small", 50], ["Constrictor Snake", "Large", 250], ["Panther", "Medium", 250], ["Ape", "Medium", 500], ["Black Bear", "Medium", 500], ["Crocodile", "Large", 500], ["Brown Bear", "Large", 1e3], ["Dire Wolf", "Large", 1e3], ["Giant Vulture", "Large", 1e3], ["Lion", "Large", 1e3], ["Tiger", "Large", 1e3], ["Owlbear", "Large", 3500]];
 var CONSTRUCTS = [["Animated Broom", 7, 250], ["Animated Flying Sword", 7, 250], ["Animated Armor", 14, 1e3], ["Scarecrow", 14, 1e3], ["Animated Rug of Smothering", 21, 2e3], ["Helmed Horror", 42, 5e3], ["Shield Guardian", 63, 25e3]];
 var SCROLL = [[1, 15], [1, 25], [3, 100], [5, 150]];
+var POISON = { "Burnt Othur Fumes": 500, "Essence of Ether": 300, Torpor: 600 };
 var LORE = "ได้ข้อมูลจริงที่ Character ยังไม่รู้สูงสุด 3 อย่าง DM เป็นคนกำหนดข้อมูล";
 var ARC = "ใช้ Arcane Focus หรือ Tool เป็น Spellcasting Focus ได้";
 var HOLY = "ใช้ Holy Symbol หรือ Druidic Focus เป็น Spellcasting Focus ได้";
@@ -113,7 +119,7 @@ var R = [
   ["smithy", "Smithy", "โรงตีเหล็ก", 5, "roomy", "DMG'24", "429924cae7f881c39de8e3d9bcba55ed", {
     hire: "2 คน",
     d: "มีเตาหลอม ทั่ง และเครื่องมือสำหรับตีอาวุธ เกราะ และอุปกรณ์อื่น",
-    orders: [craft("งานตีเหล็ก", "Hireling สร้างของที่ทำด้วย Smith's Tools"), magic("Armaments", 9)]
+    orders: [craft("งานตีเหล็ก", "Hireling สร้างของที่ทำด้วย Smith's Tools", "S"), magic("Armaments", 9)]
   }],
   ["storehouse", "Storehouse", "โกดัง", 5, "roomy", "DMG'24", "429924cae7f881388492c77febe1ce62", {
     hire: "1 คน",
@@ -124,7 +130,7 @@ var R = [
         o: "Trade",
         n: "ซื้อสินค้า",
         d: "ซื้อของที่ไม่ใช่ Magic Item มูลค่ารวมไม่เกิน 500 GP (Level 9 ขึ้นไป 2,000 GP, Level 13 ขึ้นไป 5,000 GP) Character จ่ายเงินเอง",
-        in: [txt("item", "สินค้า", ""), num("price", "มูลค่ารวม (GP)", 0)],
+        in: [pick("cart", "สินค้า", "", 400), num("price", "มูลค่ารวม (GP)", 0, 0, 1e6, 1)],
         gp: (v) => N(v.price),
         warn: (v, c) => {
           const m = c.level >= 13 ? 5e3 : c.level >= 9 ? 2e3 : 500;
@@ -135,7 +141,7 @@ var R = [
         o: "Trade",
         n: "ขายสินค้า",
         d: "ขายของในโกดังแพงกว่าราคาปกติ 10% (Level 9 ขึ้นไป 20%, Level 13 ขึ้นไป 50%, Level 17 ขึ้นไป 100%)",
-        in: [txt("item", "สินค้า", ""), num("price", "ราคาปกติรวม (GP)", 0)],
+        in: [pick("cart", "สินค้า", "", 400), num("price", "ราคาปกติรวม (GP)", 0, 0, 1e6, 1)],
         gp: (v, c) => -Math.floor(N(v.price) * (100 + (c.level >= 17 ? 100 : c.level >= 13 ? 50 : c.level >= 9 ? 20 : 10)) / 100)
       }
     ]
@@ -147,7 +153,7 @@ var R = [
     opt: { l: "Artisan's Tools", c: TOOLS.map((t) => [t, ""]), n: (v) => v ? 9 : 6 },
     auto: [["แรงบันดาลใจ", "พัก Short Rest เต็มในห้องนี้แล้วได้ Heroic Inspiration ประโยชน์นี้ได้ 1 ครั้งต่อการนอน Long Rest 1 ครั้ง"]],
     info: [["ขยายเป็น Vast", "จ่าย 2,000 GP ได้ Hireling เพิ่ม 2 คน และ Tool เพิ่ม 3 ชนิด"]],
-    orders: [craft("อุปกรณ์", "Hireling สร้างของที่ทำด้วย Tool ในห้องนี้"), magic("Implements", 9)]
+    orders: [craft("อุปกรณ์", "Hireling สร้างของที่ทำด้วย Tool ในห้องนี้", "*"), magic("Implements", 9)]
   }],
   ["ancient-altar", "Ancient Altar", "แท่นบูชาโบราณ", 9, "cramped", "RHW", "429924cae7f881a2a23efcc74a5d1347", {
     hire: "1 คน",
@@ -223,8 +229,8 @@ var R = [
     hire: "1 คน",
     d: "ห้องเก็บอุปกรณ์เล่นแร่แปรธาตุและโต๊ะทำงานสำหรับปรุงสาร",
     orders: [
-      craft("งานเล่นแร่แปรธาตุ", "Hireling สร้างของที่ทำด้วย Alchemist's Supplies"),
-      { o: "Craft", n: "พิษ", d: "Hireling ปรุงพิษให้ 1 ขวด Character จ่ายครึ่งราคาของพิษนั้น", in: [sel("p", "พิษ", ["Burnt Othur Fumes", "Essence of Ether", "Torpor"].map((x) => [x, x])), num("price", "ราคาเต็มของพิษใน DMG'24 (GP)", 0)], gp: (v) => N(v.price) / 2, warn: (v) => N(v.price) ? "" : "ใส่ราคาเต็มของพิษก่อน เว็บจะคิดครึ่งราคาให้" }
+      craft("งานเล่นแร่แปรธาตุ", "Hireling สร้างของที่ทำด้วย Alchemist's Supplies", "A"),
+      { o: "Craft", n: "พิษ", d: "Hireling ปรุงพิษให้ 1 ขวด Character จ่ายครึ่งราคาของพิษนั้น", in: [sel("p", "พิษ", Object.entries(POISON).map(([x, g]) => [x, `${x}: จ่าย ${g / 2} GP`]))], gp: (v) => POISON[v.p] / 2 }
     ]
   }],
   ["navigators-helm", "Navigator's Helm", "ห้องบังคับเรือ", 9, "cramped", "EFA", "429924cae7f88189977adfc6a3929855", {
@@ -246,7 +252,7 @@ var R = [
     d: "ห้องเขียนหนังสือ มีโต๊ะและอุปกรณ์เขียนครบ",
     orders: [
       { o: "Craft", n: "คัดลอกหนังสือ", d: "Hireling ทำสำเนาหนังสือที่ไม่ใช่ของเวทให้ 1 เล่ม ต้องมีสมุดเปล่ามาให้", in: [txt("item", "หนังสือ", "")] },
-      { o: "Craft", n: "Spell Scroll", d: "Hireling เขียน Spell Scroll ของ Spell Cleric หรือ Wizard Level 3 หรือต่ำกว่าให้ 1 ม้วน เวลาและเงินตามตาราง R05", in: [txt("item", "Spell", ""), sel("l", "Spell Level", [["0", "Cantrip"], ["1", "1"], ["2", "2"], ["3", "3"]]), num("mat", "ค่า Material ที่มีราคา (GP)", 0)], days: (v) => SCROLL[v.l][0], gp: (v) => SCROLL[v.l][1] + N(v.mat) },
+      { o: "Craft", n: "Spell Scroll", d: "Hireling เขียน Spell Scroll ของ Spell Cleric หรือ Wizard Level 3 หรือต่ำกว่าให้ 1 ม้วน เวลาและเงินตามตาราง R05", in: [pick("spell:CW:3", "Spell"), sel("l", "Spell Level", [["0", "Cantrip"], ["1", "1"], ["2", "2"], ["3", "3"]]), num("mat", "ค่า Material ที่มีราคา (GP)", 0)], days: (v) => SCROLL[v.l][0], gp: (v) => SCROLL[v.l][1] + N(v.mat) },
       { o: "Craft", n: "เอกสาร", d: "พิมพ์ใบปลิว แผ่นพับ หรือเอกสารแผ่นอื่นได้สูงสุด 50 ชุด ชุดละ 1 GP และแจกในรัศมี 50 ไมล์ได้โดยไม่เสียเพิ่ม", in: [txt("item", "เรื่อง", ""), num("n", "จำนวนชุด", 50, 1, 50)], gp: (v) => N(v.n) }
     ]
   }],
@@ -258,15 +264,15 @@ var R = [
     auto: [["สัตว์เชื่องขึ้น", "สัตว์ขี่ที่อยู่ในคอกครบ 14 วันขึ้นไป ทอย Wisdom (Animal Handling) กับมันได้ Advantage"]],
     info: [["ขยายเป็น Vast", "จ่าย 2,000 GP เลี้ยงสัตว์ขนาด Large ได้ 6 ตัว"]],
     orders: [
-      { o: "Trade", n: "ซื้อสัตว์", d: "ซื้อสัตว์ขี่ในราคาปกติมาไว้ในคอก DM กำหนดว่ามีสัตว์อะไรขาย", in: [txt("item", "สัตว์", ""), num("price", "ราคา (GP)", 0)], gp: (v) => N(v.price), dm: 1 },
-      { o: "Trade", n: "ขายสัตว์", d: "ขายสัตว์ในคอกแพงกว่าราคาปกติ 20% (Level 13 ขึ้นไป 50%, Level 17 ขึ้นไป 100%)", in: [txt("item", "สัตว์", ""), num("price", "ราคาปกติ (GP)", 0)], gp: (v, c) => -Math.floor(N(v.price) * (c.level >= 17 ? 200 : c.level >= 13 ? 150 : 120) / 100) }
+      { o: "Trade", n: "ซื้อสัตว์", d: "ซื้อสัตว์ขี่ในราคาปกติมาไว้ในคอก DM กำหนดว่ามีสัตว์อะไรขาย", in: [pick("mount", "สัตว์"), num("price", "ราคา (GP)", 0)], gp: (v) => N(v.price), dm: 1 },
+      { o: "Trade", n: "ขายสัตว์", d: "ขายสัตว์ในคอกแพงกว่าราคาปกติ 20% (Level 13 ขึ้นไป 50%, Level 17 ขึ้นไป 100%)", in: [pick("mount", "สัตว์"), num("price", "ราคาปกติ (GP)", 0)], gp: (v, c) => -Math.floor(N(v.price) * (c.level >= 17 ? 200 : c.level >= 13 ? 150 : 120) / 100) }
     ]
   }],
   ["teleportation-circle", "Teleportation Circle", "วงเวทเคลื่อนย้าย", 9, "roomy", "DMG'24", "429924cae7f88144a9b6e7f644cd6013", {
     hire: "1 คน",
     d: "มีวงเวท Teleportation Circle ถาวรจารึกอยู่บนพื้นห้อง",
     info: [["ขอให้ร่าย Spell", "ขณะ Character อยู่ใน Bastion ขอให้นักเวทร่าย Spell Wizard Level 4 หรือต่ำกว่าให้ 1 ครั้ง (Level 17 ขึ้นไปขอได้ถึง Level 8) Material component ที่มีราคาจ่ายเอง"], ["นักเวท", "อยู่ 14 วัน หรือจนกว่าจะร่าย Spell ให้ ไม่ช่วยป้องกันฐาน"]],
-    orders: [{ o: "Recruit", n: "เชิญนักเวท", d: "เชิญนักเวท NPC ที่เป็นมิตร แล้วทอยเต๋า เลขคี่ปฏิเสธ เลขคู่ตอบรับและมาถึงผ่านวงเวท", dice: 1, in: [txt("sp", "Spell ที่จะขอ", "")] }]
+    orders: [{ o: "Recruit", n: "เชิญนักเวท", d: "เชิญนักเวท NPC ที่เป็นมิตร แล้วทอยเต๋า เลขคี่ปฏิเสธ เลขคู่ตอบรับและมาถึงผ่านวงเวท", dice: 1, in: [{ ...pick("spell:W:4", "Spell ที่จะขอ"), k: "sp" }] }]
   }],
   ["theater", "Theater", "โรงละคร", 9, "vast", "DMG'24", "429924cae7f881f9bf24fc56299544b4", {
     hire: "4 คน",
@@ -532,7 +538,8 @@ var G = [
     ["copperlode", "Copperlode", "คอปเปอร์โลด", "ตะวันตก", 1070, "เมืองเหมืองที่สร้างเกาะหน้าผาในเทือกเขา Highreach", { train: 4 }]
   ]]
 ];
-var PLACES = G.map(([group, L]) => [group, L.map(([id, name, th, dir, mi, d, x = {}]) => ({ id, name, th, dir, mi, d, ...x })).sort((a, b) => a.mi - b.mi)]);
+var LAND = { "habitation-rings": "city", "old-leadendrift": "river road", "engine-underbelly": "city", "anchorage": "river road", "meridian-yards": "plains rail road", "corkscrew-junction": "cliff rail road", "the-cradle": "plains road", "wardens-siding": "plains rail road", "spraymire": "marsh road", "drywell": "plains road", "mistwillow": "river road", "willowrun": "forest river road", "ferrisford": "river rail road", "signal-hill": "plains road", "hollowstep-wood": "forest road", "charcoal-hollow": "forest road", "cottonwood-bottoms": "river road", "ashwick-redoubt": "plains road", "stairfall": "cliff road", "larkspur-halt": "plains rail road", "brackwater-landing": "river road", "copperseam-drift": "cliff road", "tallow-flats": "plains road", "ottersbank": "river road", "kettle-creek": "river road", "quillons-cross": "plains road", "elmshade-wood": "forest road", "elmsgate": "forest road", "halcyon-waystation": "plains road", "hobbs-well": "plains road", "hollis-windpump": "plains road", "ironcross": "city rail", "mossgate": "forest road", "fort-greywater": "plains road", "port-meridian": "coast road", "lanternbay": "coast road", "copperlode": "cliff road" };
+var PLACES = G.map(([group, L]) => [group, L.map(([id, name, th, dir, mi, d, x = {}]) => ({ id, name, th, dir, mi, d, land: LAND[id], ...x })).sort((a, b) => a.mi - b.mi)]);
 var PLACE = Object.assign(/* @__PURE__ */ Object.create(null), Object.fromEntries(PLACES.flatMap((g) => g[1]).map((p) => [p.id, p])));
 var FOOT = 24;
 var half = (mi) => Math.max(0.5, Math.ceil(mi / FOOT * 2 - 0.2) / 2);
@@ -765,7 +772,7 @@ function die(n) {
   while (a[0] >= top);
   return a[0] % n + 1;
 }
-var pick = (L) => L[die(L.length) - 1];
+var pick2 = (L) => L[die(L.length) - 1];
 var mineOf = (doc, mid) => doc.specials.filter((s) => s.o === mid);
 var has = (L, ...keys) => L.filter((s) => keys.includes(s.key));
 var HAUNTS = [
@@ -819,7 +826,7 @@ function enclosed(doc) {
 function attack(doc, mid) {
   const L = mineOf(doc, mid), D = doc.defenders.filter((d) => d.n > 0), O = [];
   if (!D.length) {
-    const s = pick(L);
+    const s = pick2(L);
     s.shut = 1;
     return ["ไม่มี Bastion Defender คอยรับมือ", `**${roomName(s)}** เสียหาย ใช้ไม่ได้ใน Bastion turn ถัดไป แล้วซ่อมเสร็จเองโดยไม่เสียเงิน`];
   }
@@ -844,7 +851,7 @@ function attack(doc, mid) {
   while (lost-- > 0) {
     const live = D.filter((d2) => d2.n > 0);
     if (!live.length) break;
-    const d = pick(live.flatMap((x) => Array(Math.min(x.n, 50)).fill(x)));
+    const d = pick2(live.flatMap((x) => Array(Math.min(x.n, 50)).fill(x)));
     d.n--;
     gone.push(d.name || "Defender");
   }
@@ -857,18 +864,18 @@ function resolve(doc, mid, me, kind, hit) {
     me.pend = [...me.pend || [], { id: nid(), ...o2 }].slice(-8);
   };
   if (kind === "curse") {
-    const s = pick(L);
+    const s = pick2(L);
     s.curse = 1;
     return [`Hireling ของ **${roomName(s)}** ต้องคำสาป ออกจากห้องไม่ได้ และงานของห้องนี้ใช้เวลา 2 เท่าจนกว่าจะแก้คำสาป (เช่น Remove Curse)`];
   }
   if (kind === "roam") {
     if (!free.length) return ["ทุกห้องผีสิงอยู่แล้ว"];
-    const s = pick(free);
+    const s = pick2(free);
     s.haunted = true;
     return [`**${roomName(s)}** กลายเป็นห้องผีสิง`];
   }
   if (kind === "friend") {
-    const s = pick(L);
+    const s = pick2(L);
     s.ghost = 2;
     return [`วิญญาณใจดีเข้าสิง Hireling ของ **${roomName(s)}** ถ้าห้องนี้ผลิตของหรือ GP จะได้ 2 เท่า นาน 14 วัน (2 turn)`];
   }
@@ -887,7 +894,7 @@ function resolve(doc, mid, me, kind, hit) {
     if (n % 2 === 0) {
       const T3 = has(L, "ancient-altar", "arcane-study", "cabinet-of-curiosities", "seance-parlor");
       if (!T3.length) return [`${top} (เลขคู่): เป็นนักล่าแม่มด แต่ฐานไม่มีห้องที่เขาตามหา`, "ตามหนังสือจะเกิด Extraordinary Opportunity จากตาราง Bastion Events ซึ่งแคมเปญนี้ไม่ใช้ จึงไม่มีผล"];
-      const s = pick(T3);
+      const s = pick2(T3);
       doc.specials = doc.specials.filter((x) => x !== s);
       return [`${top} (เลขคู่): เป็นนักล่าแม่มด และทำลาย **${roomName(s)}**`, `เลือก Special Facility ห้องอื่นมาแทนได้ที่แท็บห้อง (ห้ามเป็น ${ROOM[s.key].name})`];
     }
@@ -904,7 +911,7 @@ function resolve(doc, mid, me, kind, hit) {
     }
     const T2 = L.filter((s2) => sizeOf(s2) !== "vast" && !ROOM[s2.key].noplan);
     if (!T2.length) return [`ทอย 1d4 ได้ ${n}: ทุกห้องเป็น Vast อยู่แล้ว ไม่มีผล`];
-    const s = pick(T2);
+    const s = pick2(T2);
     if (sizeOf(s) === "roomy" && ROOM[s.key].vast) s.vast = true;
     else s.up = (s.up || 0) + 1;
     return [`ทอย 1d4 ได้ ${n}: **${roomName(s)}** ขยายเป็น ${sizeOf(s) === "vast" ? "Vast" : "Roomy"} ฟรี`];
@@ -921,12 +928,12 @@ function cleanPlan(doc, mid, raw) {
       const x = q[f.k];
       if (x == null) continue;
       if (f.t === "chk") v[f.k] = x === true;
-      else if (f.t === "num") v[f.k] = Math.min(f.max, Math.max(f.min, Math.floor(Number(x)) || 0));
+      else if (f.t === "num") v[f.k] = Math.min(f.max, Math.max(f.min, (f.dec ? Math.round(Number(x) * 100) / 100 : Math.floor(Number(x))) || 0));
       else if (f.t === "sel") {
         if (f.opts.some((a) => a[0] === x)) v[f.k] = x;
       } else if (f.t === "haunted") {
         if (doc.specials.some((r) => r.id === x && isHaunted(r) && !ROOM[r.key].haunted)) v[f.k] = x;
-      } else v[f.k] = String(x).replace(/[\u0000-\u001f]/g, " ").slice(0, 120);
+      } else v[f.k] = String(x).replace(/[\u0000-\u001f]/g, " ").slice(0, f.len || 120);
     }
     return { id: nid(), sid: s.id, i: p.i, v };
   }).filter(Boolean);
@@ -1495,8 +1502,9 @@ var cleanArt = (v) => arr(v, 800).filter(withId()).filter((a) => ["l", "g", "s",
   if (a.k === "l" && word(a.f)) o2.f = a.f;
   if (a.z) o2.z = 1;
   if (a.s) o2.s = 1;
+  if (a.a) o2.a = 1;
   if (a.k === "s") {
-    for (const k of ["a", "e", "h"]) if (a[k]) o2[k] = 1;
+    for (const k of ["e", "h"]) if (a[k]) o2[k] = 1;
   }
   if (a.k !== "l" && (a.o === 0 || a.o === 1)) o2.o = a.o;
   return o2;
