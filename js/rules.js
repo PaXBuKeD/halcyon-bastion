@@ -70,7 +70,7 @@ export function problems(doc, mid) {
   for (const z of ['cramped', 'roomy']) if (doc.basics.filter(b => b.o === mid && b.free === z).length > 1) add('', 1, `Basic Facility ฟรีขนาด ${SIZE[z].l} ได้ 1 ห้อง`);
   for (const b of doc.basics.filter(x => x.o === mid)) if (b.cells.length > SIZE[b.size].cells) add(b.id, 1, `${basicName(b)} วาดเกินพื้นที่ (${b.cells.length}/${SIZE[b.size].cells} ช่อง)`);
   for (const s of sp) if (s.cells.length > SIZE[sizeOf(s)].cells) add(s.id, 1, `${roomName(s)} วาดเกินพื้นที่ (${s.cells.length}/${SIZE[sizeOf(s)].cells} ช่อง)`);
-  if (doc.kind === 'mobile' && !sp.some(s => s.key === 'navigators-helm')) add('', 1, `Bastion เคลื่อนที่ต้องมี Navigator's Helm (Level 9)${doc.members.length > 1 ? ' และสมาชิกทุกคนต้องมีของตัวเอง' : ''}`);
+  if (doc.kind === 'mobile' && !doc.specials.some(s => s.key === 'navigators-helm')) add('', 1, `Bastion เคลื่อนที่ต้องมี Navigator's Helm (Level 9)${doc.members.length > 1 ? ' อย่างน้อย 1 ห้อง ของใครก็ได้ในฐาน' : ''}`); // ฐานที่แชร์กันมีห้องเดียวพอ (ผู้ใช้ตัดสิน 23 ธ.ค. 2026)
   if (doc.kind === 'mobile' && doc.walls.some(w => w.o === mid)) add('', 1, 'Bastion เคลื่อนที่สร้างกำแพงป้องกันไม่ได้');
   return out;
 }

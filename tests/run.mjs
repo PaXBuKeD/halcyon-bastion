@@ -66,6 +66,7 @@ await t('จำนวนห้องตาม Level และการตรว�
   assert.equal(bad(doc1(5, [sp('theater')])), 1);
   assert.equal(bad(doc1(9, [sp('navigators-helm')])), 1);
   assert.equal(bad(doc1(9, [sp('navigators-helm')], { kind: 'mobile' })), 0); assert.equal(bad(doc1(9, [sp('library')], { kind: 'mobile' })), 1);
+  { const s = doc1(9, [sp('library')], { kind: 'mobile' }); s.members.push({ ...s.members[0], id: 'nnnn', char: 'B' }); assert.equal(bad(s), 1); s.specials.push(sp('navigators-helm', { o: 'nnnn' })); assert.deepEqual(['mmmm', 'nnnn'].map(m => R.problems(s, m).filter(p => p.bad).length), [0, 0]); } // เพื่อนมีให้แล้ว
 });
 await t('ค่าก่อสร้าง: ฟรี 2 ห้อง ขยาย กำแพง เวลาฟรี Vast', () => {
   const o = doc1(5, []), b = x => ({ ...bs(x), o: 'mmmm' });

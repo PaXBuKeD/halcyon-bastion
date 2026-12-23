@@ -161,7 +161,7 @@ function dlgNew() {
   dlg(`<form data-act="create"><h2>สร้าง Bastion</h2>
     ${field('ชื่อ Bastion', '<input name="name" required maxlength="80">')}
     <div class="two">${field('ชื่อ Character', '<input name="char" required maxlength="60">')}${field('Level', '<input name="level" type="number" min="5" max="20" value="5" required>', 'ต้อง Level 5 ขึ้นไป')}</div>
-    ${field('แบบของฐาน', '<select name="kind" data-act="new-kind"><option value="land">อยู่กับที่</option><option value="mobile">เคลื่อนที่ (เรือกลไฟหรือเรือใบ)</option></select>', 'ฐานเคลื่อนที่ต้องมี Navigator\'s Helm (Level 9) และสร้างกำแพงป้องกันไม่ได้')}
+    ${field('แบบของฐาน', '<select name="kind" data-act="new-kind"><option value="land">อยู่กับที่</option><option value="mobile">เคลื่อนที่ (เรือกลไฟหรือเรือใบ)</option></select>', 'ฐานเคลื่อนที่ต้องมี Navigator\'s Helm (Level 9) 1 ห้อง และสร้างกำแพงป้องกันไม่ได้')}
     <div id="places">${placeList('land', '')}</div>
     <label class="chk"><input type="checkbox" name="haunted"> เปิดใช้กติกา Bastion ผีสิง <small>Special Facility ห้องแรกจะเป็นห้องผีสิง เว็บทอยเช็คและคิดผลเหตุการณ์ผีสิงให้เองทั้งหมด</small></label>
     <div class="row end">${btn('close', 'ยกเลิก', 'ghost')}<button class="main">สร้าง</button></div></form>`);
