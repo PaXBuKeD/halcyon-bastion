@@ -103,6 +103,7 @@ export function scenery(doc, f, { type, feats = [], trees = 2, room = 0, keep = 
     const r = Math.max(2, Math.min(5, Math.floor(Math.min(...Object.values(gap)) / 2))), q = [b[0] - r - 2, b[1] - r - 2, b[2] + r + 1, b[3] + r + 1]; each((x, y, c) => { if (!free(c)) return; const on = (v, t) => v === t || v === t + 1, X = on(x, q[0]) || on(x, q[2]), Y = on(y, q[1]) || on(y, q[3]); if (X || Y) M.set(c, 'road'); });
   }
   const street = (home.art || []).filter(a => a.k === 'c' && a.m === 'road' && a.o).flatMap(cellsOf).map(xy); // ค่ายมีถนนอยู่แล้ว ต่อปลายสองข้างออกไปเลย
+  for (const [x, y] of street) if (M.has(key(x, y))) M.set(key(x, y), 'road');
   if (street.length && base) { const X = street.map(p => p[0]), y = street.map(p => p[1]).sort((p, q) => p - q)[street.length >> 1]; for (const [a, z] of [[x0, Math.min(...X)], [Math.max(...X) + 1, x1]]) for (let x = a; x < z; x++) for (const j of [-1, 0, 1]) { const k = key(x, y + j); if (M.has(k) && !built.has(k)) M.set(k, 'road'); } }
   const dc = key(F.x, F.y); if (!street.length && (feats.includes('road') || type === 'city' || type === 'plains') && M.has(dc) && !built.has(dc) && !['sea', 'sky'].includes(type)) way(dc, type === 'city' ? 2 : 1, 'road');
   /* ของตกแต่ง */
