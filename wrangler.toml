@@ -3,12 +3,19 @@ name = "halcyon-bastion"
 main = "worker/dist.js"
 compatibility_date = "2026-10-01"
 workers_dev = true
-keep_vars = true # ค่าที่ใส่เพิ่มในหน้าเว็บ Cloudflare (DM_ROLE_ID, FORUM_TAG) ไม่ถูกลบตอน deploy
+keep_vars = true # ค่าที่ใส่เพิ่มในหน้าเว็บ Cloudflare ไม่ถูกลบตอน deploy
 
 [vars]
 SITE_URL = "https://paxbuked.github.io/halcyon-bastion/"
 GUILD_ID = "1544425759861375116"
 DISCORD_CLIENT_ID = "1580537067199537214"
+DM_ROLE_ID = "1571772077281906708"
+# แท็กใน forum Bastion
+TAG_SOLO = "1572473277006225458"      # ฐานเดี่ยว
+TAG_SHARED = "1572473376625397841"    # ฐานแชร์
+TAG_ABANDONED = "1572474283702222949" # ทิ้งร้าง
+TAG_MOBILE = "1572474438031646860"    # ฐานเคลื่อนที่
+TAG_HAUNTED = "1585285692760531005"   # ฐานผีสิง
 
 [[d1_databases]]
 binding = "DB"

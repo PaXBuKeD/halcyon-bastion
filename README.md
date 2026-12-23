@@ -7,7 +7,7 @@
 - เว็บคิด DT และ GP ที่ต้องใช้ให้ แต่ไม่แตะ Sheet ของตัวละคร
 - Tally สร้าง thread ใน forum Bastion ให้ตอนสร้างฐาน แก้หัวโพสต์พร้อมภาพผังทุกครั้งที่บันทึก และโพสต์การก่อสร้าง, Bastion turn และเหตุการณ์ผีสิงลง thread เอง
 
-ถ้า `API_URL` ใน `js/config.js` ยังว่าง เว็บจะทำงานใน**โหมดทดลอง** ข้อมูลอยู่ในเบราว์เซอร์เครื่องนั้นเท่านั้น
+เปิด `?demo` ท้ายลิงก์เพื่อใช้**โหมดทดลอง** ข้อมูลอยู่ในเบราว์เซอร์เครื่องนั้นเท่านั้น ไม่ต้องล็อกอิน
 
 ## ตั้งค่าครั้งแรก
 
@@ -28,20 +28,21 @@ Settings → Pages → Deploy from a branch → `main` / `(root)`
 | `SITE_URL` | Text | ลิงก์หน้าเว็บ ลงท้ายด้วย `/` |
 | `GUILD_ID` | Text | ID เซิร์ฟเวอร์ Discord |
 | `DM_ROLE_ID` | Text | ID ของ role DM (ไม่ใส่ก็ได้) |
-| `FORUM_TAG` | Text | ID ของแท็กที่จะติดให้ thread ใหม่ ต้องใส่ถ้า forum ตั้งว่าบังคับเลือกแท็ก |
+| `TAG_SOLO` `TAG_SHARED` `TAG_ABANDONED` `TAG_MOBILE` `TAG_HAUNTED` | Text | ID ของแท็กใน forum Bastion เว็บติดให้ตามสภาพของฐาน |
+| `BOT_TOKEN` | Secret | Bot token ของ Tally ไม่ใส่ก็ได้ ใส่แล้วแท็กและชื่อ thread เปลี่ยนตามฐาน บอทต้องมีสิทธิ์ Manage Threads ใน forum Bastion |
 
 ### 3. Webhook ของ Tally
 1. ใน Discord: forum Bastion → Edit Channel → Integrations → Webhooks → New Webhook
 2. ตั้งชื่อ `Tally` และใส่รูปของ Tally
 3. Copy Webhook URL แล้ววางเป็น Secret ชื่อ `DISCORD_WEBHOOK` ใน Cloudflare เท่านั้น ใครมีลิงก์นี้โพสต์ใน forum ในชื่อ Tally ได้
 
-ข้อจำกัด: เปลี่ยนชื่อฐานแล้วหัวโพสต์เปลี่ยนตาม แต่ชื่อ thread ไม่เปลี่ยน (webhook ทำไม่ได้) และลบฐานในเว็บแล้ว thread ยังอยู่
+ข้อจำกัด: webhook ติดแท็กได้เฉพาะตอนสร้าง thread ถ้าไม่ใส่ `BOT_TOKEN` แท็กและชื่อ thread จะไม่เปลี่ยนตามฐานหลังจากนั้น / ลบฐานในเว็บแล้ว thread ยังอยู่
 
 ### 4. ล็อกอิน (Discord Developer Portal)
 OAuth2 → Redirects → เพิ่ม `https://<ลิงก์ Worker>/auth/callback` (ต้องตรงทุกตัวอักษร)
 
 ### 5. เชื่อมเว็บกับ Worker
-ใส่ลิงก์ Worker ใน `js/config.js` ช่อง `API_URL` (ไม่มี `/` ท้าย)
+ใส่ลิงก์ Worker ใน `js/config.js` ช่อง `WORKER` (ไม่มี `/` ท้าย)
 
 ฐานตัวอย่าง "บ้านเงาเอล์ม" (`js/sample.js`) ขึ้นเฉพาะในโหมดทดลอง เว็บจริงไม่มี
 

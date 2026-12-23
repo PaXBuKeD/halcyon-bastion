@@ -3,8 +3,8 @@
  * วิธีติดตั้งอยู่ใน README.md
  *
  * Binding : DB (D1 database)
- * Secret  : DISCORD_CLIENT_SECRET, SESSION_SECRET, DISCORD_WEBHOOK (ไม่ใส่ = ไม่โพสต์ลง Discord)
- * ตัวแปร  : DISCORD_CLIENT_ID, SITE_URL, GUILD_ID, DM_ROLE_ID (ไม่ใส่ก็ได้), FORUM_TAG (ไม่ใส่ก็ได้)
+ * Secret  : DISCORD_CLIENT_SECRET, SESSION_SECRET, DISCORD_WEBHOOK (ไม่ใส่ = ไม่โพสต์ลง Discord), BOT_TOKEN (ไม่ใส่ = แท็กและชื่อ thread ไม่เปลี่ยนหลังสร้าง)
+ * ตัวแปร  : DISCORD_CLIENT_ID, SITE_URL, GUILD_ID, DM_ROLE_ID, TAG_SOLO, TAG_SHARED, TAG_ABANDONED, TAG_MOBILE, TAG_HAUNTED (ไม่ใส่ก็ได้)
  *
  * ไฟล์ที่วางใน Cloudflare คือ worker/dist.js (รวมกฎและทุกไฟล์ไว้แล้ว สร้างด้วย npm run build)
  * ไฟล์นี้ไม่มีรหัสลับ หน้าเว็บโหมดทดลองใช้ฟังก์ชัน api() ตัวเดียวกันนี้กับข้อมูลในเบราว์เซอร์

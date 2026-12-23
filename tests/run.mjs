@@ -208,6 +208,18 @@ await t('Tally: สร้าง thread, แก้หัวโพสต์, ส�
   D = (await send('a', D.id)).doc; assert.ok(calls[0].p.thread_name && !D.thread.endsWith('/101')); assert.ok(!JSON.stringify(D).includes('tok'));
   calls.length = 0; await api('a', 'DELETE', '/bastions/' + D.id); assert.match(calls[0].p.content, /ถูกลบ/); globalThis.fetch = real; delete env.DISCORD_WEBHOOK;
 });
+await t('แท็กของ thread: ตามสภาพของฐาน เปลี่ยนด้วยบอท ทิ้งร้างเมื่อลบ', async () => {
+  const { tagsOf } = await import('../worker/discord.js'), E = { TAG_SOLO: 's', TAG_SHARED: 'h', TAG_ABANDONED: 'x', TAG_MOBILE: 'm', TAG_HAUNTED: 'g' }, d = (o = {}) => ({ members: [1], kind: 'land', specials: [], ...o });
+  assert.deepEqual([tagsOf(E, d()), tagsOf(E, d({ members: [1, 2], kind: 'mobile' })), tagsOf(E, d({ hauntedStart: true })), tagsOf(E, d({ hauntedStart: true, specials: [{ key: 'library', haunted: false }] })), tagsOf({}, d())], [['s'], ['h', 'm'], ['s', 'g'], ['s'], []]);
+  const real = globalThis.fetch, bot = [], posts = []; Object.assign(env, E, { DISCORD_WEBHOOK: 'https://discord.com/api/webhooks/1/tok', BOT_TOKEN: 'bt' }); let ok = false;
+  globalThis.fetch = async (u, o) => { if (String(u).includes('/channels/')) { bot.push([String(u), JSON.parse(o.body), o.headers.Authorization]); return Response.json({}, { status: ok ? 200 : 403 }); } const p = JSON.parse(o.body instanceof FormData ? o.body.get('payload_json') : o.body); posts.push(p); return Response.json({ id: '55', channel_id: '55' }); };
+  try {
+    const post = async bid => { const r = await worker.fetch(new Request(`https://w.test/bastions/${bid}/post`, { method: 'POST', headers: { Authorization: 'Bearer ' + T.c }, body: new FormData() }), env); return (await r.json()).doc; };
+    let D = (await api('c', 'POST', '/bastions', mk())).doc; await post(D.id); assert.deepEqual([posts[0].applied_tags, bot.length], [['s'], 0]); await post(D.id); assert.equal(bot.length, 0);
+    D = (await api('c', 'PATCH', '/bastions/' + D.id, { revs: D.revs, base: { name: 'ชื่อใหม่', place: 'port-meridian', kind: 'mobile' } })).doc; D = await post(D.id); assert.ok(D.posted); ok = true; await post(D.id); assert.equal(bot.length, 2); assert.deepEqual(bot[1], ['https://discord.com/api/v10/channels/55', { name: 'ชื่อใหม่', applied_tags: ['s', 'm'] }, 'Bot bt']); await post(D.id); assert.equal(bot.length, 2);
+    assert.ok(!JSON.stringify((await api(null, 'GET', '/bastions/' + D.id)).doc).includes('bt"')); await api('c', 'DELETE', '/bastions/' + D.id); assert.deepEqual(bot[2][1], { applied_tags: ['x'] });
+  } finally { globalThis.fetch = real; for (const k of [...Object.keys(E), 'DISCORD_WEBHOOK', 'BOT_TOKEN']) delete env[k]; }
+});
 await t('DM แก้แทนได้, ฐานเคลื่อนที่ไม่มีกำแพง, ลิงก์อันตรายถูกตัด', async () => {
   let D = (await api('dm', 'GET', '/bastions/' + id)).doc; D.me = B.me; const m = mineOf(D); m.member.level = 13;
   D = (await api('dm', 'PATCH', '/bastions/' + id, { as: B.me, revs: D.revs, mine: m })).doc; assert.equal(D.members.find(x => x.id === B.me).level, 13); assert.equal(D.members.find(x => x.id === B.me).dname, 'U222');

@@ -1305,6 +1305,13 @@ var COLOR = { build: 4624591, turn: 6464850, haunt: 10123485 };
 var TITLE = { build: "🔨 ก่อสร้าง", turn: "🏡 Bastion turn", haunt: "👻 เหตุการณ์ผีสิง" };
 var cut = (s, n) => s.length > n ? s.slice(0, n - 1) + "…" : s;
 var wait = (ms) => new Promise((r) => setTimeout(r, ms));
+var tagsOf = (env, doc) => [doc.members.length > 1 ? env.TAG_SHARED : env.TAG_SOLO, doc.kind === "mobile" && env.TAG_MOBILE, (doc.specials.some(isHaunted) || doc.hauntedStart && !doc.specials.length) && env.TAG_HAUNTED].filter(Boolean);
+async function retag(env, thread, body) {
+  if (!env.BOT_TOKEN) return false;
+  const r = await fetch("https://discord.com/api/v10/channels/" + thread, { method: "PATCH", headers: { "User-Agent": UA, Authorization: "Bot " + env.BOT_TOKEN.trim(), "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  if (!r.ok) console.error("retag " + r.status);
+  return r.ok;
+}
 async function hook(env, method, path2, query, payload, files = []) {
   const u = new URL(env.DISCORD_WEBHOOK.trim().replace(/\/$/, "") + path2);
   for (const [k, v] of Object.entries(query)) if (v) u.searchParams.set(k, v);
@@ -1373,7 +1380,7 @@ async function sync(store, env, id, files = null) {
     }
   }
   if (!doc) return false;
-  const P = { ...doc.post }, sent = [], link = env.SITE_URL + "#/b/" + id;
+  const P = { ...doc.post }, look = JSON.stringify([cut(doc.name, 95), tagsOf(env, doc)]), sent = [], link = env.SITE_URL + "#/b/" + id;
   let err = null;
   try {
     if (files) {
@@ -1382,9 +1389,10 @@ async function sync(store, env, id, files = null) {
         if (P.thread && P.msg) await hook(env, "PATCH", "/messages/" + P.msg, { thread_id: P.thread }, payload, files);
         else if (P.thread) P.msg = (await hook(env, "POST", "", { wait: "true", thread_id: P.thread }, payload, files)).id;
         else {
-          const r = await hook(env, "POST", "", { wait: "true" }, { ...payload, thread_name: cut(doc.name, 95), ...env.FORUM_TAG ? { applied_tags: [env.FORUM_TAG] } : {} }, files);
+          const r = await hook(env, "POST", "", { wait: "true" }, { ...payload, thread_name: cut(doc.name, 95), ...tagsOf(env, doc).length ? { applied_tags: tagsOf(env, doc) } : {} }, files);
           P.thread = r.channel_id;
           P.msg = r.id;
+          P.face = look;
         }
         P.v = doc.pv || 0;
         break;
@@ -1397,19 +1405,22 @@ async function sync(store, env, id, files = null) {
       await hook(env, "POST", "", { wait: "true", thread_id: P.thread }, logPayload(doc, l));
       sent.push(l.id);
     }
+    if (P.thread && P.face !== look && await retag(env, P.thread, { name: cut(doc.name, 95), applied_tags: tagsOf(env, doc) })) P.face = look;
   } catch (e) {
     err = e;
     console.error(e.message);
   }
   await save((d) => {
-    d.post = { thread: P.thread || "", msg: P.msg || "", v: P.v || 0, lock: 0 };
+    d.post = { thread: P.thread || "", msg: P.msg || "", v: P.v || 0, face: P.face || "", lock: 0 };
     if (P.thread) d.thread = `https://discord.com/channels/${env.GUILD_ID}/${P.thread}`;
     for (const l of d.log) if (sent.includes(l.id)) l.sent = 1;
   });
   return !err;
 }
 async function goodbye(env, doc) {
-  if (env.DISCORD_WEBHOOK && doc.post && doc.post.thread) await hook(env, "POST", "", { thread_id: doc.post.thread }, { content: "🏚️ Bastion นี้ถูกลบออกจากเว็บแล้ว", allowed_mentions: { parse: [] } }).catch((e) => console.error(e.message));
+  if (!doc.post || !doc.post.thread) return;
+  if (env.DISCORD_WEBHOOK) await hook(env, "POST", "", { thread_id: doc.post.thread }, { content: "🏚️ Bastion นี้ถูกลบออกจากเว็บแล้ว", allowed_mentions: { parse: [] } }).catch((e) => console.error(e.message));
+  if (env.TAG_ABANDONED) await retag(env, doc.post.thread, { applied_tags: [env.TAG_ABANDONED] }).catch((e) => console.error(e.message));
 }
 
 // worker/worker.js
