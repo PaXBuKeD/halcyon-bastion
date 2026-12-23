@@ -402,4 +402,17 @@ await t('สุ่มภูมิประเทศ: ทุกที่ตั้
   const r = await api('a', 'PATCH', '/bastions/' + D.id, { revs: D.revs, floors: D.floors, mine: { ...mineOf(D) } }); assert.ok(r.doc, JSON.stringify(r)); assert.deepEqual(r.doc.floors.map(f => f.art), D.floors.map(f => f.art));
   assert.equal(arrange(D, mid, { style: 'cave', seed: 4 }), ''); const b = D.floors.find(f => f.b), had = b.art.length; assert.ok(landsFor(D, b).includes('lode')); assert.equal(scenery(D, b, { type: 'lode', seed: 1, room: 8 }), ''); assert.ok(b.art.filter(a => a.k === 's').length >= had); scenery(D, b, { type: 'pools', seed: 2, room: 8 }); assert.ok(!b.art.some(a => a.m === 'ore'));
 });
+await t('โพสต์วิธีใช้: เฉพาะ DM เปิดโพสต์เดียว มีตัวอย่างต่อท้าย กดซ้ำแก้ของเดิม ค้างกลางทางแล้วทำต่อได้', async () => {
+  const { GUIDE, GUIDE_TITLE } = await import('../js/guide.js'); for (const g of GUIDE) assert.ok(g.b.length <= 4000 && g.t.length < 200, g.t); assert.ok(GUIDE_TITLE.length <= 100); assert.ok(!/5e.?tools/i.test(JSON.stringify(GUIDE)));
+  const real = globalThis.fetch, calls = []; let n = 500, fail = 3, gone = false; assert.equal((await api('dm', 'POST', '/guide', {})).error, 'no_webhook'); env.DISCORD_WEBHOOK = 'https://discord.com/api/webhooks/1/tok';
+  globalThis.fetch = async (u, o) => { u = new URL(u); const f = o.body instanceof FormData, p = JSON.parse(f ? o.body.get('payload_json') : o.body); if (fail > 0 && --fail === 0) return Response.json({ message: 'x' }, { status: 500 }); if (gone) { gone = false; return Response.json({ code: 10008 }, { status: 404 }); } calls.push({ m: o.method, p, th: u.searchParams.get('thread_id') }); const id = String(++n); return Response.json({ id, channel_id: u.searchParams.get('thread_id') || id }); };
+  try {
+    assert.equal((await api('a', 'POST', '/guide', {})).s, 403); assert.equal((await api(null, 'POST', '/guide', {})).s, 401); assert.equal((await api('dm', 'POST', '/guide', {})).error, 'discord'); assert.equal(calls.length, 2); // ล้มที่ข้อความที่ 3
+    let D = (await api('dm', 'POST', '/guide', {})).doc; assert.equal(calls.filter(c => c.p.thread_name).length, 1); assert.equal(calls[0].p.thread_name, GUIDE_TITLE); assert.equal(calls.filter(c => c.m === 'POST').length, GUIDE.length + 1); assert.equal(D.thread, 'https://discord.com/channels/99/501'); assert.equal(D.posted, false); assert.match(D.name, /ตัวอย่าง/);
+    calls.length = 0; const send = async () => (await (await worker.fetch(new Request(`https://w.test/bastions/${D.id}/post`, { method: 'POST', headers: { Authorization: 'Bearer ' + T.dm }, body: new FormData() }), env)).json()).doc;
+    D = await send(); assert.ok(D.posted); assert.deepEqual([...new Set(calls.map(c => c.th))], ['501']); assert.equal(calls.length, 1 + D.log.length); assert.equal(calls[0].p.content, ''); assert.match(calls[0].p.embeds[0].title, /ตัวอย่าง/);
+    calls.length = 0; D = (await api('dm', 'POST', '/guide', {})).doc; assert.ok(D.posted && calls.length === GUIDE.length + 1 && calls.every(c => c.m === 'PATCH' && c.th === '501')); assert.equal((await api('dm', 'GET', `/bastions/${D.id}/growth`)).list.length, 3);
+    calls.length = 0; gone = true; D = (await api('dm', 'POST', '/guide', {})).doc; assert.equal(calls.filter(c => c.p.thread_name).length, 1); assert.ok(!D.posted && !D.thread.endsWith('/501')); D = await send(); assert.ok(D.posted); await api('dm', 'DELETE', '/bastions/' + D.id);
+  } finally { globalThis.fetch = real; delete env.DISCORD_WEBHOOK; }
+});
 console.log(`ผ่านทั้งหมด ${n} ข้อ`);

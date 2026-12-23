@@ -15,7 +15,8 @@ import { PLACE, full } from '../js/places.js';
 import { buildCost, buildText, crewNames } from '../js/rules.js';
 import { cleanPlan, runTurn, hauntNew, choose, rig } from '../js/turn.js';
 import { mention, record, toCrew } from '../js/story.js';
-import { sync, goodbye } from './discord.js';
+import { sync, postGuide, tagsOf, goodbye } from './discord.js';
+import SAMPLE from '../js/sample.js';
 
 const REACH = 250, MAX_FLOORS = 12, MAX_PER_USER = 10;
 
@@ -382,6 +383,23 @@ async function post(req, env, store, user, id) {
   return { doc: pub((await store.get(id)).doc, user) };
 }
 
+/** DM กดโพสต์วิธีใช้: ข้อความวิธีใช้ + ฐานตัวอย่างใน thread เดียวกัน กดซ้ำ = แก้ข้อความเดิม */
+async function guide(env, store, user) {
+  if (!user || !user.dm) bad(user ? 'forbidden' : 'login', user ? 403 : 401); if (!env.DISCORD_WEBHOOK) bad('no_webhook', 503);
+  const id = SAMPLE.doc.id;
+  if (!await store.get(id)) {
+    const doc = JSON.parse(JSON.stringify(SAMPLE.doc)); Object.assign(doc, { name: doc.name + ' (ตัวอย่าง)', invite: newId(16), post: {}, thread: '', pv: 1, updated: Date.now() });
+    for (const m of doc.members) Object.assign(m, { uid: 'sample', dname: 'ฐานตัวอย่าง', avatar: '' }); for (const l of doc.log) delete l.sent;
+    await store.insert(doc); for (const g of SAMPLE.growth) await store.putSnap(id, g.n, g.ts, g.meta, g.data);
+  }
+  const doc = (await store.get(id)).doc, P = { thread: doc.post.thread || '', msg: doc.post.msg || '', guide: [...(doc.post.guide || [])] }, was = P.thread; let err = null;
+  try { await postGuide(env, P, tagsOf(env, doc)); } catch (e) { err = e; console.error(e.message); }
+  for (let i = 0; i < 6; i++) { // เก็บเลขข้อความไว้แม้ส่งไม่ครบ กดซ้ำจะได้ทำต่อ ไม่เปิดโพสต์ซ้ำ
+    const row = await store.get(id); Object.assign(row.doc.post, P); if (P.thread) row.doc.thread = `https://discord.com/channels/${env.GUILD_ID}/${P.thread}`; if (P.thread !== was) { row.doc.post.v = -1; for (const l of row.doc.log) delete l.sent; } if (await store.update(row.doc, row.ver)) break;
+  }
+  if (err) bad('discord', 502); return { doc: pub((await store.get(id)).doc, user) };
+}
+
 async function handle(req, env) {
   const u = new URL(req.url);
   const site = new URL(env.SITE_URL).origin;
@@ -396,6 +414,7 @@ async function handle(req, env) {
     const user = auth ? await verify(auth[1], env.SESSION_SECRET, 'session') : null;
     const store = await d1store(env.DB), at = /^\/bastions\/([a-z0-9]{4,20})(?:\/(\w+))?$/.exec(u.pathname) || [];
     if (req.method === 'POST' && at[2] === 'post') return json(await post(req, env, store, user, at[1]));
+    if (req.method === 'POST' && u.pathname === '/guide') return json(await guide(env, store, user));
     let body = {};
     if (req.method === 'POST' || req.method === 'PATCH') {
       const t = await req.text();

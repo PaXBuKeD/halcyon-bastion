@@ -1,5 +1,6 @@
 // โพสต์ลง forum Bastion ผ่าน webhook ของ Tally (secret: DISCORD_WEBHOOK)
 import { postText, isHaunted } from '../js/rules.js';
+import { GUIDE, GUIDE_TITLE, GUIDE_EXAMPLE } from '../js/guide.js';
 
 const UA = 'DiscordBot (https://github.com/PaXBuKeD/halcyon-bastion, 1.0)';
 const GOLD = 0xe0a94a, COLOR = { build: 0x4690cf, turn: 0x62a552, haunt: 0x9a78dd };
@@ -65,13 +66,22 @@ export async function sync(store, env, id, files = null) {
         else if (P.thread) P.msg = (await hook(env, 'POST', '', { wait: 'true', thread_id: P.thread }, payload, files)).id;
         else { const r = await hook(env, 'POST', '', { wait: 'true' }, { ...payload, thread_name: cut(doc.name, 95), ...(tagsOf(env, doc).length ? { applied_tags: tagsOf(env, doc) } : {}) }, files); P.thread = r.channel_id; P.msg = r.id; P.face = look; }
         P.v = doc.pv || 0; break;
-      } catch (e) { if (!e.gone || i || !P.thread) throw e; P.thread = P.msg = ''; } // thread หรือหัวโพสต์ถูกลบไปแล้ว สร้างใหม่
+      } catch (e) { if (!e.gone || i || !P.thread) throw e; P.thread = P.msg = ''; P.guide = []; } // thread หรือหัวโพสต์ถูกลบไปแล้ว สร้างใหม่
     }
     if (P.thread) for (const l of doc.log.filter(x => !x.sent).sort((a, b) => a.ts - b.ts).slice(0, 10)) { await hook(env, 'POST', '', { wait: 'true', thread_id: P.thread }, logPayload(doc, l)); sent.push(l.id); }
-    if (P.thread && P.face !== look && await retag(env, P.thread, { name: cut(doc.name, 95), applied_tags: tagsOf(env, doc) })) P.face = look; // แก้ไม่สำเร็จไม่กระทบโพสต์ ลองใหม่ครั้งหน้า
+    if (P.thread && !P.guide?.length && P.face !== look && await retag(env, P.thread, { name: cut(doc.name, 95), applied_tags: tagsOf(env, doc) })) P.face = look; // แก้ไม่สำเร็จไม่กระทบโพสต์ ลองใหม่ครั้งหน้า
   } catch (e) { err = e; console.error(e.message); }
-  await save(d => { d.post = { thread: P.thread || '', msg: P.msg || '', v: P.v || 0, face: P.face || '', lock: 0 }; if (P.thread) d.thread = `https://discord.com/channels/${env.GUILD_ID}/${P.thread}`; for (const l of d.log) if (sent.includes(l.id)) l.sent = 1; });
+  await save(d => { d.post = { thread: P.thread || '', msg: P.msg || '', v: P.v || 0, face: P.face || '', lock: 0, ...(P.guide?.length ? { guide: P.guide } : {}) }; if (P.thread) d.thread = `https://discord.com/channels/${env.GUILD_ID}/${P.thread}`; for (const l of d.log) if (sent.includes(l.id)) l.sent = 1; });
   return !err;
+}
+/** โพสต์วิธีใช้: เปิด thread ใหม่ หรือแก้ข้อความเดิม / P = { thread, guide: [message id] } แก้ในที่ เรียกซ้ำต่อจากที่ค้างได้ */
+export async function postGuide(env, P, tags) {
+  const L = [...GUIDE.map(g => ({ embeds: [{ title: g.t, description: g.b, color: GOLD, ...(g.img ? { image: { url: env.SITE_URL + g.img } } : {}) }] })), { content: GUIDE_EXAMPLE }].map(x => ({ ...x, allowed_mentions: { parse: [] } }));
+  for (let i = 0; i < L.length; i++) {
+    if (P.guide[i]) try { await hook(env, 'PATCH', '/messages/' + P.guide[i], { thread_id: P.thread }, L[i]); continue; } catch (e) { if (!e.gone || i) throw e; P.thread = P.msg = ''; P.guide = []; } // โพสต์ถูกลบไปแล้ว เปิดใหม่
+    if (P.thread) P.guide[i] = (await hook(env, 'POST', '', { wait: 'true', thread_id: P.thread }, L[i])).id;
+    else { const r = await hook(env, 'POST', '', { wait: 'true' }, { ...L[i], thread_name: GUIDE_TITLE, ...(tags.length ? { applied_tags: tags } : {}) }); P.thread = r.channel_id; P.guide[0] = r.id; }
+  }
 }
 /** บอกใน thread ว่าฐานถูกลบออกจากเว็บ และเปลี่ยนแท็กเป็นทิ้งร้าง (ไม่ลบ thread) */
 export async function goodbye(env, doc) {

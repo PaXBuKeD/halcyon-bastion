@@ -11,6 +11,7 @@ import { groundOf, isShared, baseOf as homeFloor } from './art.js';
 import { makeEditor } from './editor.js';
 import { call, login, logout, takeLogin, DEMO, DEMO_USERS, store } from './api.js';
 import { COMPENDIUM } from './config.js';
+import { GUIDE } from './guide.js';
 import { makePicker, known, about, parseCart } from './picker.js';
 
 const $ = s => document.querySelector(s);
@@ -133,10 +134,22 @@ const placeList = (kind, v) => `<fieldset class="places"><legend>${kind === 'mob
 function drawTop() {
   const u = S.user;
   $('#top').innerHTML = `<a class="mark" href="#/">Halcyon <b>Bastion</b></a>
-    <nav><a href="#/"${/^#\/(b|$)/.test(location.hash || '#/') ? ' class="on"' : ''}>ฐานทั้งหมด</a><a href="#/rooms"${location.hash.startsWith('#/rooms') ? ' class="on"' : ''}>ห้องพิเศษ</a><a href="${COMPENDIUM}" target="_blank" rel="noopener">กฎ R06</a></nav>
+    <nav><a href="#/"${/^#\/(b|$)/.test(location.hash || '#/') ? ' class="on"' : ''}>ฐานทั้งหมด</a><a href="#/rooms"${location.hash.startsWith('#/rooms') ? ' class="on"' : ''}>ห้องพิเศษ</a><a href="#/help"${location.hash.startsWith('#/help') ? ' class="on"' : ''}>วิธีใช้</a><a href="${COMPENDIUM}" target="_blank" rel="noopener">กฎ R06</a></nav>
     <div class="who">${DEMO ? `<select data-act="demo-user" aria-label="ผู้ใช้ทดลอง"><option value="">ยังไม่เข้าสู่ระบบ</option>${opts(DEMO_USERS.map(x => [x.uid, x.name]), DEMO_USERS.find(x => u && x.name === u.name)?.uid)}</select>`
     : u ? `${u.avatar ? `<img src="${esc(u.avatar)}" alt="">` : ''}<span>${esc(u.name)}${u.dm ? ' <em>DM</em>' : ''}</span>${btn('logout', 'ออก', 'ghost sm')}` : btn('login', 'เข้าสู่ระบบด้วย Discord', 'main sm')}</div>
     ${DEMO ? '<p class="demo">โหมดทดลอง: ข้อมูลอยู่ในเบราว์เซอร์เครื่องนี้เท่านั้น เลือกผู้ใช้ทดลองที่มุมขวาบนได้</p>' : ''}`;
+}
+
+/* ---------- วิธีใช้ ---------- */
+const gmd = t => md(t).replace(/\[([^\]]+)\]\((https:[^)\s]+)\)/g, '<a href="$2" target="_blank" rel="noopener">$1</a>').replace(/&#60;#(\d+)&#62;/g, '<a href="https://discord.com/channels/1544425759861375116/$1" target="_blank" rel="noopener">ห้องถามตอบใน Discord</a>');
+function drawHelp() {
+  $('#app').innerHTML = `<section class="head"><div><h1>วิธีใช้</h1><p>สร้างฐาน วางผัง และทำ Bastion turn ทีละขั้น</p></div>${S.user?.dm ? btn('guide', 'โพสต์วิธีใช้ใน Discord', 'main') : btn('new', 'สร้าง Bastion', 'main')}</section>
+    <div class="help">${GUIDE.map(g => `<section class="box"><h2>${esc(g.t)}</h2><div class="md">${gmd(g.b)}</div>${g.img ? `<img src="${g.img}" alt="ตัวอย่างผังแบบบ้าน คฤหาสน์ ปราสาท และค่าย" loading="lazy">` : ''}</section>`).join('')}</div>`;
+}
+/** DM: ให้ Tally เปิดโพสต์วิธีใช้พร้อมฐานตัวอย่าง หรือแก้โพสต์เดิม */
+function dlgGuide() {
+  dlg(`<h2>โพสต์วิธีใช้ใน Discord</h2><p>Tally จะเปิดโพสต์ใหม่ใน forum Bastion ใส่วิธีใช้ทั้ง ${GUIDE.length} หัวข้อของหน้านี้ แล้วตามด้วยฐานตัวอย่าง "บ้านเงาเอล์ม" พร้อมผัง การก่อสร้าง และ Bastion turn ฐานนี้จะขึ้นในหน้ารวมของเว็บด้วย</p><p>โพสต์แล้วให้กดปักหมุดใน Discord เอง ถ้าเคยโพสต์ไว้ กดอีกครั้งจะแก้ข้อความเดิม ไม่เปิดโพสต์ซ้ำ</p>
+    ${DEMO ? '<p class="warn">โหมดทดลองโพสต์จริงไม่ได้ ต้องกดจากเว็บจริง</p>' : ''}<div class="row end">${btn('close', 'ยกเลิก', 'ghost')}${btn('guide-go', 'โพสต์', 'main', DEMO ? 'disabled' : '')}</div>`);
 }
 
 /* ---------- หน้ารวม ---------- */
@@ -398,7 +411,7 @@ function drawBar() {
 /* ---------- เส้นทาง ---------- */
 function draw() {
   const h = location.hash || '#/'; drawTop();
-  if (h.startsWith('#/rooms')) drawRooms(); else if (h.startsWith('#/b/')) { if (S.d) drawBase(); } else if (S.list) drawList();
+  if (h.startsWith('#/rooms')) drawRooms(); else if (h.startsWith('#/help')) drawHelp(); else if (h.startsWith('#/b/')) { if (S.d) drawBase(); } else if (S.list) drawList();
   drawBar();
 }
 async function route() {
@@ -406,7 +419,7 @@ async function route() {
   if (p !== 'b') { ed.leave(); view.leave(); S.doc = S.d = null; S.as = ''; S.plan = []; }
   drawTop(); $('#dlg').open && close();
   try {
-    if (p === 'b' && id) { if (S.doc?.id !== id) { S.tab = 'home'; S.sel = ''; S.as = ''; S.plan = []; S.doc = S.d = null; setDoc((await call('GET', '/bastions/' + id)).doc); document.title = S.doc.name + ' · Halcyon Bastion'; scrollTo(0, 0); } } else if (p === 'join') { join(id, code); S.list = S.list || (await call('GET', '/bastions')).list; } else if (p !== 'rooms') { S.list = (await call('GET', '/bastions')).list; document.title = 'Halcyon Bastion'; }
+    if (p === 'b' && id) { if (S.doc?.id !== id) { S.tab = 'home'; S.sel = ''; S.as = ''; S.plan = []; S.doc = S.d = null; setDoc((await call('GET', '/bastions/' + id)).doc); document.title = S.doc.name + ' · Halcyon Bastion'; scrollTo(0, 0); } } else if (p === 'join') { join(id, code); S.list = S.list || (await call('GET', '/bastions')).list; } else if (p === 'help') { document.title = 'วิธีใช้ · Halcyon Bastion'; scrollTo(0, 0); } else if (p !== 'rooms') { S.list = (await call('GET', '/bastions')).list; document.title = 'Halcyon Bastion'; }
     draw();
   } catch (e) { $('#app').innerHTML = `<div class="empty"><h2>${esc(e.message)}</h2><p><a href="#/">กลับไปดูฐานทั้งหมด</a></p></div>`; drawBar(); }
 }
@@ -427,6 +440,11 @@ const re = () => {
 };
 async function png(d) { const b = await planPng(d); if (!b) return toast('ยังไม่ได้วางห้องลงผัง', true); const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = `bastion-${S.d.id}.png`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); }
 const A = {
+  guide: dlgGuide, 'guide-go': () => run(async () => {
+    const b = $('#dlg .main'); if (b) { b.disabled = true; b.textContent = 'กำลังโพสต์…'; }
+    let doc; try { ({ doc } = await call('POST', '/guide', {})); } catch (e) { close(); throw e.code === 'no_webhook' ? Object.assign(new Error('ยังไม่ได้ตั้งค่า webhook ของ Tally ดูวิธีใน README'), { code: 'no_webhook' }) : e; }
+    close(); S.tab = 'home'; S.as = ''; setDoc(doc); await publish(); location.hash = '#/b/' + doc.id; toast(S.doc.posted ? 'โพสต์แล้ว กดเปิด thread เพื่อปักหมุด' : 'โพสต์วิธีใช้แล้ว แต่ตัวอย่างยังไม่ครบ กดส่งอัปเดตไป Discord อีกครั้ง', !S.doc.posted);
+  }),
   close, login: () => login(), logout, new: dlgNew, pick: dlgPick, save: askSave,
   undo: () => { if (confirm('ทิ้งทุกอย่างที่ยังไม่ได้บันทึก?')) { setDoc(S.doc); re(); } },
   'save-go': () => save(),
