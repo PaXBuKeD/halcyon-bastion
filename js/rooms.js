@@ -3,29 +3,32 @@
 //
 // auto  = ได้เอง   info = ข้อมูลเพิ่ม   opt = ตัวเลือกประจำห้อง   orders = Order ที่สั่งได้
 // Order : { o ชนิด, n ชื่อ, d คำอธิบาย, in ช่องกรอก, days(v,c), gp(v,c), min Level ขั้นต่ำ, dice ต้องทอย, warn(v,c), fx }
+// ช่องกรอกที่มี pick เปิดเมนูเลือกของได้ (ดู picker.js): magic:<ตาราง> gear:<Tool> cart mount spell:<Class>:<Level>
 // c = { level, vast, defenders, smithy, haunted } ของฐานตอนนั้น
 
 const N = v => Math.max(0, Number(v) || 0);
 const txt = (k, l, ph) => ({ k, l, t: 'text', ph });
-const num = (k, l, def = 0, min = 0, max = 1e6) => ({ k, l, t: 'num', def, min, max });
+const num = (k, l, def = 0, min = 0, max = 1e6, dec = 0) => ({ k, l, t: 'num', def, min, max, ...(dec ? { dec } : {}) });
+const pick = (how, l, ph = '', len = 120) => ({ ...txt('item', l, ph), pick: how, len });
 const sel = (k, l, opts) => ({ k, l, t: 'sel', opts });
 const chk = (k, l) => ({ k, l, t: 'chk' });
 
 export const CRAFT = { common: { l: 'Common', days: 5, gp: 50 }, uncommon: { l: 'Uncommon', days: 10, gp: 200 } };
 // สร้าง Magic Item ตามตาราง R05 / helpers = จำนวน Hireling ที่ช่วยกันสร้าง
+const scrollOf = v => { const m = /^Spell Scroll \((?:Cantrip|Level (\d))\)/.exec(v.item || ''); return m && SCROLL[+(m[1] || 0)]; }; // Spell Scroll ใช้เวลาและเงินตามกฎเขียน Spell Scroll ของ R05
 const magic = (table, min, helpers = 1) => ({
   o: 'Craft', n: `Magic Item (${table})`, min,
   d: helpers > 1 ? 'Hireling 2 คนช่วยกันสร้าง Magic Item ระดับ Common หรือ Uncommon ที่เลือกจาก DMG\'24 ใช้เวลาครึ่งเดียว'
     : `Hireling สร้าง Magic Item ระดับ Common หรือ Uncommon ที่เลือกจากตาราง ${table} ใน DMG'24 เวลาและเงินตามกฎสร้าง Magic Item`,
-  in: [txt('item', 'ชื่อ Item', 'เช่น Cloak of Protection'), sel('r', 'Rarity', [['common', 'Common'], ['uncommon', 'Uncommon']]), chk('use', 'เป็น Consumable (ครึ่งเดียว)'),
-    num('base', 'ราคาของพื้นฐาน (GP) ถ้ามี'), ...(helpers > 1 ? [] : [chk('spell', 'Item นี้ร่าย Spell ได้')])],
-  days: v => CRAFT[v.r].days / (v.use ? 2 : 1) / helpers,
-  gp: v => CRAFT[v.r].gp / (v.use ? 2 : 1) + N(v.base),
+  in: [pick('magic:' + ({ Arcana: 'A', Armaments: 'M', Implements: 'I', Relics: 'R' }[table] || '*'), 'Magic Item', 'เช่น Cloak of Protection'), sel('r', 'Rarity', [['common', 'Common'], ['uncommon', 'Uncommon']]), chk('use', 'เป็น Consumable (ครึ่งเดียว)'),
+    num('base', 'ราคาของพื้นฐาน (GP)', 0, 0, 1e6, 1), ...(helpers > 1 ? [] : [chk('spell', 'Item นี้ร่าย Spell ได้')])],
+  days: v => (scrollOf(v)?.[0] ?? CRAFT[v.r].days / (v.use ? 2 : 1)) / helpers,
+  gp: v => (scrollOf(v)?.[1] ?? CRAFT[v.r].gp / (v.use ? 2 : 1)) + N(v.base),
   warn: v => (v.spell ? 'Item ที่ร่าย Spell ได้ Character ต้องสร้างเอง เตรียม Spell นั้นไว้ทุกวัน และจ่าย DT ของวันสร้างตามปกติ (R06) ยอดนี้ยังไม่รวม DT ส่วนนั้น' : ''),
 });
-const craft = (n, d) => ({
+const craft = (n, d, tool) => ({
   o: 'Craft', n, d: d + ' ค่าวัตถุดิบครึ่งราคา เวลา = ราคา ÷ 10 วัน (R05)',
-  in: [txt('item', 'ชื่อของ', 'เช่น Plate Armor'), num('price', 'ราคาของ (GP)', 10)],
+  in: [pick('gear:' + tool, 'ของที่จะสร้าง', 'เช่น Plate Armor'), num('price', 'ราคาของ (GP)', 10, 0, 1e6, 1)],
   days: v => Math.max(1, Math.ceil(N(v.price) / 10)), gp: v => Math.floor(N(v.price) / 2),
 });
 
@@ -34,6 +37,7 @@ const GARDEN = [['ไม้ประดับ', 'ช่อดอกไม้ 10 
 const BEASTS = [['Hyena', 'Medium', 50], ['Jackal', 'Small', 50], ['Constrictor Snake', 'Large', 250], ['Panther', 'Medium', 250], ['Ape', 'Medium', 500], ['Black Bear', 'Medium', 500], ['Crocodile', 'Large', 500], ['Brown Bear', 'Large', 1000], ['Dire Wolf', 'Large', 1000], ['Giant Vulture', 'Large', 1000], ['Lion', 'Large', 1000], ['Tiger', 'Large', 1000], ['Owlbear', 'Large', 3500]];
 const CONSTRUCTS = [['Animated Broom', 7, 250], ['Animated Flying Sword', 7, 250], ['Animated Armor', 14, 1000], ['Scarecrow', 14, 1000], ['Animated Rug of Smothering', 21, 2000], ['Helmed Horror', 42, 5000], ['Shield Guardian', 63, 25000]];
 const SCROLL = [[1, 15], [1, 25], [3, 100], [5, 150]];
+const POISON = { 'Burnt Othur Fumes': 500, 'Essence of Ether': 300, Torpor: 600 }; // ราคาเต็มใน DMG'24
 const LORE = 'ได้ข้อมูลจริงที่ Character ยังไม่รู้สูงสุด 3 อย่าง DM เป็นคนกำหนดข้อมูล';
 const ARC = 'ใช้ Arcane Focus หรือ Tool เป็น Spellcasting Focus ได้', HOLY = 'ใช้ Holy Symbol หรือ Druidic Focus เป็น Spellcasting Focus ได้';
 const gp = n => n.toLocaleString('en-US') + ' GP';
@@ -69,18 +73,18 @@ const R = [
     auto: [['คุยกับคนตาย', 'หลังนอน Long Rest ในห้องนี้ ร่าย Speak with Dead ได้ทันที ไม่ใช้ Spell Slot และ Material component เลือกคนตายที่รู้ชื่อ แต่ต้องมีชิ้นส่วนร่างของเขา หรือของที่สำคัญกับเขาตอนมีชีวิต']],
     orders: [{ o: 'Research', n: 'ดูดวง', d: 'Hireling ดูดวงให้ Character ได้ Heroic Inspiration ประโยชน์นี้ได้ 1 ครั้งต่อการนอน Long Rest 1 ครั้ง' }] }],
   ['smithy', 'Smithy', 'โรงตีเหล็ก', 5, 'roomy', "DMG'24", '429924cae7f881c39de8e3d9bcba55ed', { hire: '2 คน', d: 'มีเตาหลอม ทั่ง และเครื่องมือสำหรับตีอาวุธ เกราะ และอุปกรณ์อื่น',
-    orders: [craft('งานตีเหล็ก', "Hireling สร้างของที่ทำด้วย Smith's Tools"), magic('Armaments', 9)] }],
+    orders: [craft('งานตีเหล็ก', "Hireling สร้างของที่ทำด้วย Smith's Tools", 'S'), magic('Armaments', 9)] }],
   ['storehouse', 'Storehouse', 'โกดัง', 5, 'roomy', "DMG'24", '429924cae7f881388492c77febe1ce62', { hire: '1 คน', d: 'ห้องเย็นและมืดสำหรับเก็บสินค้า (Trade Goods) และของทั่วไปจาก Player\'s Handbook',
     info: [['สั่งได้อย่างเดียว', 'สั่ง Trade 1 ครั้งเลือกได้ว่าซื้อหรือขาย']],
-    orders: [{ o: 'Trade', n: 'ซื้อสินค้า', d: 'ซื้อของที่ไม่ใช่ Magic Item มูลค่ารวมไม่เกิน 500 GP (Level 9 ขึ้นไป 2,000 GP, Level 13 ขึ้นไป 5,000 GP) Character จ่ายเงินเอง', in: [txt('item', 'สินค้า', ''), num('price', 'มูลค่ารวม (GP)', 0)], gp: v => N(v.price),
+    orders: [{ o: 'Trade', n: 'ซื้อสินค้า', d: 'ซื้อของที่ไม่ใช่ Magic Item มูลค่ารวมไม่เกิน 500 GP (Level 9 ขึ้นไป 2,000 GP, Level 13 ขึ้นไป 5,000 GP) Character จ่ายเงินเอง', in: [pick('cart', 'สินค้า', '', 400), num('price', 'มูลค่ารวม (GP)', 0, 0, 1e6, 1)], gp: v => N(v.price),
       warn: (v, c) => { const m = c.level >= 13 ? 5000 : c.level >= 9 ? 2000 : 500; return N(v.price) > m ? `เกินวงเงินของ Level ${c.level} (${gp(m)})` : ''; } },
-      { o: 'Trade', n: 'ขายสินค้า', d: 'ขายของในโกดังแพงกว่าราคาปกติ 10% (Level 9 ขึ้นไป 20%, Level 13 ขึ้นไป 50%, Level 17 ขึ้นไป 100%)', in: [txt('item', 'สินค้า', ''), num('price', 'ราคาปกติรวม (GP)', 0)],
+      { o: 'Trade', n: 'ขายสินค้า', d: 'ขายของในโกดังแพงกว่าราคาปกติ 10% (Level 9 ขึ้นไป 20%, Level 13 ขึ้นไป 50%, Level 17 ขึ้นไป 100%)', in: [pick('cart', 'สินค้า', '', 400), num('price', 'ราคาปกติรวม (GP)', 0, 0, 1e6, 1)],
         gp: (v, c) => -Math.floor(N(v.price) * (100 + (c.level >= 17 ? 100 : c.level >= 13 ? 50 : c.level >= 9 ? 20 : 10)) / 100) }] }],
   ['workshop', 'Workshop', 'โรงงานช่าง', 5, 'roomy', "DMG'24", '429924cae7f8816ea148ce2472176bed', { hire: '3 คน (Vast 5 คน)', vast: 1, d: "มี Artisan's Tools 6 ชนิด เลือกตอนสร้าง",
     opt: { l: "Artisan's Tools", c: TOOLS.map(t => [t, '']), n: v => (v ? 9 : 6) },
     auto: [['แรงบันดาลใจ', 'พัก Short Rest เต็มในห้องนี้แล้วได้ Heroic Inspiration ประโยชน์นี้ได้ 1 ครั้งต่อการนอน Long Rest 1 ครั้ง']],
     info: [['ขยายเป็น Vast', 'จ่าย 2,000 GP ได้ Hireling เพิ่ม 2 คน และ Tool เพิ่ม 3 ชนิด']],
-    orders: [craft('อุปกรณ์', 'Hireling สร้างของที่ทำด้วย Tool ในห้องนี้'), magic('Implements', 9)] }],
+    orders: [craft('อุปกรณ์', 'Hireling สร้างของที่ทำด้วย Tool ในห้องนี้', '*'), magic('Implements', 9)] }],
 
   ['ancient-altar', 'Ancient Altar', 'แท่นบูชาโบราณ', 9, 'cramped', 'RHW', '429924cae7f881a2a23efcc74a5d1347', { hire: '1 คน', d: 'ห้องศักดิ์สิทธิ์สำหรับถวายเครื่องเซ่นแก่พลังลึกลับ',
     auto: [['Blasphemous Charm', 'นอน Long Rest ในห้องนี้แล้วได้ Charm ใช้ Magic action ร่าย Hunger of Hadar ได้ 1 ครั้ง ไม่ต้องใช้ Material component อยู่ 1 turn หรือจนกว่าจะใช้']],
@@ -105,8 +109,8 @@ const R = [
       { o: 'Craft', n: 'เสริม Potion', d: 'นำ Potion of Healing มาไม่เกิน 2 ขวด (Vast 4 ขวด) ใช้ 14 วัน (2 turn) กลายเป็น Potion of Healing (greater) / Level 13 ขึ้นไปเสริม greater เป็น superior ได้', days: () => 14, in: [num('n', 'กี่ขวด', 2, 1, 4), sel('w', 'เสริม', [['Potion of Healing → greater', 'Potion of Healing → greater'], ['greater → superior', 'greater → superior (Level 13+)']])],
         warn: (v, c) => (N(v.n) > (c.vast ? 4 : 2) ? `เสริมได้ไม่เกิน ${c.vast ? 4 : 2} ขวด` : /^greater/.test(v.w) && c.level < 13 ? 'ต้อง Level 13 ขึ้นไป' : '') }] }],
   ['laboratory', 'Laboratory', 'ห้องแล็บ', 9, 'roomy', "DMG'24", '429924cae7f8818d9916e51f8f6858e6', { hire: '1 คน', d: 'ห้องเก็บอุปกรณ์เล่นแร่แปรธาตุและโต๊ะทำงานสำหรับปรุงสาร',
-    orders: [craft('งานเล่นแร่แปรธาตุ', "Hireling สร้างของที่ทำด้วย Alchemist's Supplies"),
-      { o: 'Craft', n: 'พิษ', d: 'Hireling ปรุงพิษให้ 1 ขวด Character จ่ายครึ่งราคาของพิษนั้น', in: [sel('p', 'พิษ', ['Burnt Othur Fumes', 'Essence of Ether', 'Torpor'].map(x => [x, x])), num('price', 'ราคาเต็มของพิษใน DMG\'24 (GP)', 0)], gp: v => N(v.price) / 2, warn: v => (N(v.price) ? '' : 'ใส่ราคาเต็มของพิษก่อน เว็บจะคิดครึ่งราคาให้') }] }],
+    orders: [craft('งานเล่นแร่แปรธาตุ', "Hireling สร้างของที่ทำด้วย Alchemist's Supplies", 'A'),
+      { o: 'Craft', n: 'พิษ', d: 'Hireling ปรุงพิษให้ 1 ขวด Character จ่ายครึ่งราคาของพิษนั้น', in: [sel('p', 'พิษ', Object.entries(POISON).map(([x, g]) => [x, `${x}: จ่าย ${g / 2} GP`]))], gp: v => POISON[v.p] / 2 }] }],
   ['navigators-helm', "Navigator's Helm", 'ห้องบังคับเรือ', 9, 'cramped', 'EFA', '429924cae7f88189977adfc6a3929855', { hire: '1 คน', mobile: 1, req: 'Bastion ต้องสร้างบนเรือ', d: 'ห้องบังคับเรือที่ทำให้ Bastion บนเรือกลไฟหรือเรือใบเดินทางได้',
     orders: [{ o: 'Empower', n: 'ออกเดินเรือ', d: 'เรือแล่นด้วยความเร็วของเรือ วันละ 8 ชั่วโมงตลอด turn นั้น หยุดก่อนถ้าถึงจุดหมาย หรือมีอะไรมาขวาง', in: [txt('to', 'จุดหมาย', '')] }] }],
   ['sacristy', 'Sacristy', 'ห้องเก็บของศักดิ์สิทธิ์', 9, 'roomy', "DMG'24", '429924cae7f8811fb15acd94a92f6a60', { hire: '1 คน', req: HOLY, d: 'ห้องเตรียมพิธีและเก็บของศักดิ์สิทธิ์กับชุดพิธี',
@@ -114,16 +118,16 @@ const R = [
     orders: [{ o: 'Craft', n: 'Holy Water', d: 'Hireling ทำ Holy Water ให้ 1 ขวด ไม่เสียเงิน ทุก 100 GP ที่จ่ายเพิ่ม (สูงสุด 500 GP) Damage ของขวดนั้นเพิ่ม 1d8', in: [sel('x', 'จ่ายเพิ่ม', [0, 1, 2, 3, 4, 5].map(i => [String(i * 100), i ? `${i * 100} GP: +${i}d8` : 'ไม่จ่าย']))], gp: v => N(v.x) }, magic('Relics', 9)] }],
   ['scriptorium', 'Scriptorium', 'ห้องคัดลอก', 9, 'roomy', "DMG'24", '429924cae7f881b5a14fee629865fdd4', { hire: '1 คน', d: 'ห้องเขียนหนังสือ มีโต๊ะและอุปกรณ์เขียนครบ',
     orders: [{ o: 'Craft', n: 'คัดลอกหนังสือ', d: 'Hireling ทำสำเนาหนังสือที่ไม่ใช่ของเวทให้ 1 เล่ม ต้องมีสมุดเปล่ามาให้', in: [txt('item', 'หนังสือ', '')] },
-      { o: 'Craft', n: 'Spell Scroll', d: 'Hireling เขียน Spell Scroll ของ Spell Cleric หรือ Wizard Level 3 หรือต่ำกว่าให้ 1 ม้วน เวลาและเงินตามตาราง R05', in: [txt('item', 'Spell', ''), sel('l', 'Spell Level', [['0', 'Cantrip'], ['1', '1'], ['2', '2'], ['3', '3']]), num('mat', 'ค่า Material ที่มีราคา (GP)', 0)], days: v => SCROLL[v.l][0], gp: v => SCROLL[v.l][1] + N(v.mat) },
+      { o: 'Craft', n: 'Spell Scroll', d: 'Hireling เขียน Spell Scroll ของ Spell Cleric หรือ Wizard Level 3 หรือต่ำกว่าให้ 1 ม้วน เวลาและเงินตามตาราง R05', in: [pick('spell:CW:3', 'Spell'), sel('l', 'Spell Level', [['0', 'Cantrip'], ['1', '1'], ['2', '2'], ['3', '3']]), num('mat', 'ค่า Material ที่มีราคา (GP)', 0)], days: v => SCROLL[v.l][0], gp: v => SCROLL[v.l][1] + N(v.mat) },
       { o: 'Craft', n: 'เอกสาร', d: 'พิมพ์ใบปลิว แผ่นพับ หรือเอกสารแผ่นอื่นได้สูงสุด 50 ชุด ชุดละ 1 GP และแจกในรัศมี 50 ไมล์ได้โดยไม่เสียเพิ่ม', in: [txt('item', 'เรื่อง', ''), num('n', 'จำนวนชุด', 50, 1, 50)], gp: v => N(v.n) }] }],
   ['stable', 'Stable', 'คอกม้า', 9, 'roomy', "DMG'24", '429924cae7f881a38df0e25fd01695a5', { hire: '1 คน', multi: 1, vast: 1, d: 'มาพร้อม Riding Horse หรือ Camel 1 ตัว และ Pony หรือ Mule 2 ตัว เลี้ยงสัตว์ขนาด Large ได้ 3 ตัว (Medium 2 ตัวกินที่เท่า Large 1 ตัว)',
     auto: [['สัตว์เชื่องขึ้น', 'สัตว์ขี่ที่อยู่ในคอกครบ 14 วันขึ้นไป ทอย Wisdom (Animal Handling) กับมันได้ Advantage']],
     info: [['ขยายเป็น Vast', 'จ่าย 2,000 GP เลี้ยงสัตว์ขนาด Large ได้ 6 ตัว']],
-    orders: [{ o: 'Trade', n: 'ซื้อสัตว์', d: 'ซื้อสัตว์ขี่ในราคาปกติมาไว้ในคอก DM กำหนดว่ามีสัตว์อะไรขาย', in: [txt('item', 'สัตว์', ''), num('price', 'ราคา (GP)', 0)], gp: v => N(v.price), dm: 1 },
-      { o: 'Trade', n: 'ขายสัตว์', d: 'ขายสัตว์ในคอกแพงกว่าราคาปกติ 20% (Level 13 ขึ้นไป 50%, Level 17 ขึ้นไป 100%)', in: [txt('item', 'สัตว์', ''), num('price', 'ราคาปกติ (GP)', 0)], gp: (v, c) => -Math.floor(N(v.price) * (c.level >= 17 ? 200 : c.level >= 13 ? 150 : 120) / 100) }] }],
+    orders: [{ o: 'Trade', n: 'ซื้อสัตว์', d: 'ซื้อสัตว์ขี่ในราคาปกติมาไว้ในคอก DM กำหนดว่ามีสัตว์อะไรขาย', in: [pick('mount', 'สัตว์'), num('price', 'ราคา (GP)', 0)], gp: v => N(v.price), dm: 1 },
+      { o: 'Trade', n: 'ขายสัตว์', d: 'ขายสัตว์ในคอกแพงกว่าราคาปกติ 20% (Level 13 ขึ้นไป 50%, Level 17 ขึ้นไป 100%)', in: [pick('mount', 'สัตว์'), num('price', 'ราคาปกติ (GP)', 0)], gp: (v, c) => -Math.floor(N(v.price) * (c.level >= 17 ? 200 : c.level >= 13 ? 150 : 120) / 100) }] }],
   ['teleportation-circle', 'Teleportation Circle', 'วงเวทเคลื่อนย้าย', 9, 'roomy', "DMG'24", '429924cae7f88144a9b6e7f644cd6013', { hire: '1 คน', d: 'มีวงเวท Teleportation Circle ถาวรจารึกอยู่บนพื้นห้อง',
     info: [['ขอให้ร่าย Spell', 'ขณะ Character อยู่ใน Bastion ขอให้นักเวทร่าย Spell Wizard Level 4 หรือต่ำกว่าให้ 1 ครั้ง (Level 17 ขึ้นไปขอได้ถึง Level 8) Material component ที่มีราคาจ่ายเอง'], ['นักเวท', 'อยู่ 14 วัน หรือจนกว่าจะร่าย Spell ให้ ไม่ช่วยป้องกันฐาน']],
-    orders: [{ o: 'Recruit', n: 'เชิญนักเวท', d: 'เชิญนักเวท NPC ที่เป็นมิตร แล้วทอยเต๋า เลขคี่ปฏิเสธ เลขคู่ตอบรับและมาถึงผ่านวงเวท', dice: 1, in: [txt('sp', 'Spell ที่จะขอ', '')] }] }],
+    orders: [{ o: 'Recruit', n: 'เชิญนักเวท', d: 'เชิญนักเวท NPC ที่เป็นมิตร แล้วทอยเต๋า เลขคี่ปฏิเสธ เลขคู่ตอบรับและมาถึงผ่านวงเวท', dice: 1, in: [{ ...pick('spell:W:4', 'Spell ที่จะขอ'), k: 'sp' }] }] }],
   ['theater', 'Theater', 'โรงละคร', 9, 'vast', "DMG'24", '429924cae7f881f9bf24fc56299544b4', { hire: '4 คน', d: 'มีเวที หลังเวทีสำหรับเก็บฉาก และที่นั่งคนดูจำนวนหนึ่ง',
     auto: [['Theater die', 'จบช่วงซ้อม ทุกคนที่ร่วมทอย Charisma (Performance) DC 15 ถ้าคนที่ผ่านมีมากกว่าคนที่ไม่ผ่าน ทุกคนที่ร่วมได้ Theater die d6 (Level 13 ขึ้นไป d8, Level 17 ขึ้นไป d10) ใช้ได้ 1 ครั้ง บวกกับ D20 Test หลังทอย']],
     info: [['ร่วมการแสดง', 'คนแต่งเพลงหรือบท (แต่งก่อนเริ่มซ้อม ใช้ 14 วัน), วาทยกรหรือผู้กำกับ (อยู่ใน Bastion ตลอดการแสดง), นักแสดงนำ (อยู่ใน Bastion ตลอดช่วงซ้อม)']],

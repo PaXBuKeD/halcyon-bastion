@@ -103,8 +103,8 @@ export function cleanPlan(doc, mid, raw) {
     const v = defaults(o), q = p.v || {};
     for (const f of o.in || []) {
       const x = q[f.k]; if (x == null) continue;
-      if (f.t === 'chk') v[f.k] = x === true; else if (f.t === 'num') v[f.k] = Math.min(f.max, Math.max(f.min, Math.floor(Number(x)) || 0));
-      else if (f.t === 'sel') { if (f.opts.some(a => a[0] === x)) v[f.k] = x; } else if (f.t === 'haunted') { if (doc.specials.some(r => r.id === x && isHaunted(r) && !ROOM[r.key].haunted)) v[f.k] = x; } else v[f.k] = String(x).replace(/[\u0000-\u001f]/g, ' ').slice(0, 120);
+      if (f.t === 'chk') v[f.k] = x === true; else if (f.t === 'num') v[f.k] = Math.min(f.max, Math.max(f.min, (f.dec ? Math.round(Number(x) * 100) / 100 : Math.floor(Number(x))) || 0));
+      else if (f.t === 'sel') { if (f.opts.some(a => a[0] === x)) v[f.k] = x; } else if (f.t === 'haunted') { if (doc.specials.some(r => r.id === x && isHaunted(r) && !ROOM[r.key].haunted)) v[f.k] = x; } else v[f.k] = String(x).replace(/[\u0000-\u001f]/g, ' ').slice(0, f.len || 120);
     }
     return { id: nid(), sid: s.id, i: p.i, v };
   }).filter(Boolean);

@@ -11,6 +11,7 @@ import { groundOf, isShared, baseOf as homeFloor } from './art.js';
 import { makeEditor } from './editor.js';
 import { call, login, logout, takeLogin, DEMO, DEMO_USERS, store } from './api.js';
 import { COMPENDIUM } from './config.js';
+import { makePicker, known, about, parseCart } from './picker.js';
 
 const $ = s => document.querySelector(s);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
@@ -359,12 +360,21 @@ function pendBox(p) {
 /** Order ของ turn ที่แล้วที่ยังสั่งได้ หัวข้อค้นคว้าต้องใส่ใหม่ */
 const lastPlan = m => (m.last || []).filter(p => { const s = findRoom(p.sid), o = s && own(s) && ROOM[s.key]?.orders[p.i]; return o && o.fx !== 'cleanse' && o.fx !== 'garden'; }).map(p => { const v = { ...p.v }; if (ROOM[findRoom(p.sid).key].orders[p.i].o === 'Research') for (const k of ['topic', 'who']) if (k in v) v[k] = ''; return { ...p, v }; });
 function orderField(l, f) {
+  const pf = (l.o.in || []).find(x => x.pick);
+  if (pf && f !== pf && AUTO.includes(f.k) && !l.p.man && known(pf.pick, l.p.v[pf.k])) return ''; // เมนูเติมให้แล้ว
+  if (f.pick) {
+    const x = l.p.v[f.k], ok = known(f.pick, x) || !!l.p.cart;
+    if (l.p.man || !ok) return `<div class="f wide"><span>${esc(f.l)}</span><div class="pickrow"><input data-o="${l.p.id}|${f.k}" maxlength="${f.len || 120}" placeholder="${esc(f.ph || '')}" value="${esc(x)}" aria-label="${esc(f.l)}">${btn('item', 'เลือกจากเมนู', 'main', `data-v="${l.p.id}|${f.k}"`)}</div></div>`;
+    return `<div class="f wide"><span>${esc(f.l)}</span><div class="pickrow">${btn('item', x ? `<b>${esc(x)}</b><small>${esc(about(f.pick, l.p.v))}</small>` : 'เลือก…', 'pickb', `data-v="${l.p.id}|${f.k}"`)}${btn('pick-man', 'กรอกเอง', 'ghost sm', `data-v="${l.p.id}"`)}</div></div>`;
+  }
   const a = `data-o="${l.p.id}|${f.k}"`, v = l.p.v[f.k];
   if (f.t === 'chk') return `<label class="chk"><input type="checkbox" ${a} ${v ? 'checked' : ''}> ${esc(f.l)}</label>`;
   if (f.t === 'sel') return field(esc(f.l), `<select ${a}>${opts(f.opts, v)}</select>`);
   if (f.t === 'haunted') return field(esc(f.l), `<select ${a}><option value="">เลือกห้อง</option>${opts(S.d.specials.filter(s => R.isHaunted(s) && !ROOM[s.key].haunted).map(s => [s.id, R.roomName(s)]), v)}</select>`);
-  return field(esc(f.l), f.t === 'num' ? `<input type="number" ${a} min="${f.min}" max="${f.max}" value="${esc(v)}">` : `<input ${a} maxlength="120" placeholder="${esc(f.ph || '')}" value="${esc(v)}">`);
+  return field(esc(f.l), f.t === 'num' ? `<input type="number" ${a}${f.dec ? ' step="0.01"' : ''} min="${f.min}" max="${f.max}" value="${esc(v)}">` : `<input ${a} maxlength="120" placeholder="${esc(f.ph || '')}" value="${esc(v)}">`);
 }
+const AUTO = ['r', 'use', 'base', 'spell', 'price', 'l', 'mat'];
+const picker = makePicker({ dlg, close, toast, done: (id, v, own2) => { const p = S.plan.find(x => x.id === id); if (!p) return; const { cart, ...q } = v; delete p.cart; if (cart) p.cart = cart; Object.assign(p.v, q); p.man = !!own2 && Object.keys(p.v).some(k => AUTO.includes(k)); re(); } });
 const turnOut = () => R.turnText(S.d, me(), R.turnCost(S.d, S.plan, S.extra), S);
 
 /* ---------- แท็บบันทึก ---------- */
@@ -456,6 +466,8 @@ const A = {
   chip: v => { const i = v.indexOf('|'), s = findRoom(v.slice(0, i)), c = v.slice(i + 1); s.opt = s.opt.filter(Boolean); s.opt = s.opt.includes(c) ? s.opt.filter(x => x !== c) : [...s.opt, c]; re(); },
   vast: v => { const s = findRoom(v); s.vast = !s.vast; s.cells = s.cells.slice(0, capOf(s)); re(); },
   'or-add': v => { const [sid, i] = v.split('|'), s = findRoom(sid); S.plan.push({ id: nid(), sid, i: +i, v: R.defaults(ROOM[s.key].orders[i]) }); re(); }, 'or-del': v => { S.plan = S.plan.filter(p => p.id !== v); re(); },
+  item: v => { const [id, k] = v.split('|'), p = S.plan.find(x => x.id === id), s = findRoom(p.sid), o = ROOM[s.key].orders[p.i], f = o.in.find(x => x.k === k), level = who(s.o).level; picker.open({ line: id, k, pick: f.pick, opt: s.opt.filter(Boolean), level, cart: f.pick === 'cart' ? p.cart || parseCart(p.v.item) || [] : [], cap: f.pick === 'cart' && p.i === 0 ? (level >= 13 ? 5000 : level >= 9 ? 2000 : 500) : 0 }); },
+  pk: v => picker.act(v), 'pick-man': v => { S.plan.find(p => p.id === v).man = true; re(); },
   again: v => { S.plan.push(...lastPlan(who(me())).filter(p => !v || p.sid === v).map(p => ({ id: nid(), ...cp(p) }))); re(); toast('ใส่ Order ให้แล้ว ตรวจก่อนกดทำ turn'); },
   goto: v => { const [t, id] = v.split('|'), r = id && findRoom(id); S.tab = t; if (t === 'plan') { S.sel = id; S.tool = r && r.cells.length ? 'move' : 'draw'; if (r && r.f) S.floor = r.f; } re(); document.querySelector(['rooms', 'crew'].includes(t) && id ? `[data-room="${id}"]` : '.tabs')?.scrollIntoView({ block: 'start' }); },
   'turn-go': () => run(async () => {
@@ -481,6 +493,7 @@ document.addEventListener('submit', e => {
   if (a === 'crew') { const [room, id] = f.dataset.v.split('|'), L = crewOf(room), v = Object.fromEntries(['name', 'role', 'note', 'img'].map(k => [k, String(q.get(k) || '').trim()])); if (!v.name) return; const c = L.find(x => x.id === id); if (c) Object.assign(c, v); else L.push({ id: nid(), ...v }); close(); re(); }
   if (a === 'place') { S.d.place = q.get('place'); close(); re(); }
   if (a === 'choose') run(async () => { setDoc((await call('POST', `/bastions/${S.d.id}/choose`, { as: S.as, pid: f.dataset.v, room: q.get('room') || '', to: q.get('to') || '' })).doc); re(); toast('บันทึกแล้ว ดูผลในแท็บบันทึก'); publish(); });
+  if (a === 'pk-own') picker.own(q);
   if (a === 'text') { const v = String(q.get('t')).trim(); close(); if (v) textDone(v); }
   if (a === 'join') run(async () => { const [id, code] = f.dataset.v.split('|'); await call('POST', `/bastions/${id}/join`, { code, member }); close(); S.doc = null; location.hash = '#/b/' + id; });
 });
@@ -496,7 +509,7 @@ function edit(e, done) {
     setTimeout(() => { const a = document.activeElement, key = a && a !== document.body && ['b', 's', 'o', 'opt', 'img', 'v'].map(k => (a.dataset[k] ? `[data-${k}="${a.dataset[k]}"]` : '')).find(Boolean); if (S.d) drawBase(); if (key) document.querySelector('#app ' + key)?.focus(); drawBar(); }, 120);
   } else drawBar();
 }
-document.addEventListener('input', e => { if (e.target.tagName !== 'SELECT' && e.target.type !== 'checkbox') edit(e, false); });
+document.addEventListener('input', e => { if ('pk' in e.target.dataset) return picker.search(e.target.value); if (e.target.tagName !== 'SELECT' && e.target.type !== 'checkbox') edit(e, false); });
 document.addEventListener('change', e => {
   const t = e.target, a = t.dataset.act;
   if (a === 'demo-user') { t.value ? login(t.value) : logout(); return; }
