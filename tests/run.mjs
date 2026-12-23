@@ -242,12 +242,12 @@ await t('ล็อกอิน Discord: state, คุกกี้, สมาช�
   const L = await worker.fetch(new Request('https://w.test/auth/login?n=abc123'), env), u = new URL(L.headers.get('Location')), ck = L.headers.get('Set-Cookie').split(';')[0];
   assert.equal(u.searchParams.get('redirect_uri'), 'https://w.test/auth/callback');
   const real = globalThis.fetch; let member = 200;
-  globalThis.fetch = async x => (String(x).includes('oauth2/token') ? Response.json({ access_token: 't' }) : member === 200 ? Response.json({ nick: 'Pax', roles: ['7'], user: { id: '555', username: 'p' } }) : new Response('', { status: member }));
+  globalThis.fetch = async x => (String(x).includes('oauth2/token') ? Response.json({ access_token: 't' }) : String(x) !== 'https://discord.com/api/v10/users/@me/guilds/99/member' ? Response.json({ message: '404: Not Found', code: 0 }, { status: 404 }) : member === 200 ? Response.json({ nick: 'Pax', roles: ['7'], user: { id: '555', username: 'p' } }) : Response.json({ code: member }, { status: 404 }));
   const cb = c => worker.fetch(new Request(`https://w.test/auth/callback?code=x&state=${u.searchParams.get('state')}`, { headers: c ? { Cookie: c } : {} }), env).then(r => r.headers.get('Location'));
   const ok = await cb(ck), h = new URLSearchParams(new URL(ok).hash.slice(1)); assert.ok(ok.startsWith('https://site.test/b/#')); assert.equal(h.get('n'), 'abc123');
   assert.deepEqual((await api(h.get('token'), 'GET', '/me')).user, { name: 'Pax', avatar: '', dm: true });
   assert.match(await cb(''), /err=state/); assert.match(await cb('hb_state=other'), /err=state/);
-  member = 404; assert.match(await cb(ck), /err=not_member/); globalThis.fetch = real;
+  member = 10004; assert.match(await cb(ck), /err=not_member/); member = 0; assert.match(await cb(ck), /err=discord/); globalThis.fetch = real;
 });
 await t('ผังไม่มีขอบ บันไดมีทิศ ภาพวาดผ่านการกรอง', async () => {
   let D = (await api('c', 'POST', '/bastions', mk())).doc; const f = cp(D.floors[0]);

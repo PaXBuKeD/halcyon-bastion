@@ -351,8 +351,8 @@ async function callback(req, env, u) {
   });
   if (!tr.ok) return back({ err: 'discord' });
   const { access_token } = await tr.json();
-  const mr = await fetch(`https://discord.com/api/v10/users/@me/guilds/${env.GUILD_ID}/members/@me`, { headers: { ...UA, Authorization: 'Bearer ' + access_token } });
-  if (mr.status === 404 || mr.status === 403) return back({ err: 'not_member' });
+  const mr = await fetch(`https://discord.com/api/v10/users/@me/guilds/${env.GUILD_ID}/member`, { headers: { ...UA, Authorization: 'Bearer ' + access_token } });
+  if (!mr.ok) { const j = await mr.json().catch(() => ({})); console.error('member ' + mr.status + ' ' + (j.code || '')); if (j.code === 10004 || j.code === 10007) return back({ err: 'not_member' }); } // 10004 ไม่รู้จักเซิร์ฟเวอร์นี้, 10007 ไม่ใช่สมาชิก
   if (!mr.ok) return back({ err: 'discord' });
   const m = await mr.json(), d = m.user;
   const token = await sign({
