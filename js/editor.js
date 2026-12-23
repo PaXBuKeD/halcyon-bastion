@@ -1,0 +1,440 @@
+// แท็บผัง: กระดานที่เลื่อนและซูมได้ เครื่องมือห้อง และเครื่องมือวาดฟรี
+import { ROOM } from './rooms.js';
+import * as R from './rules.js';
+import { content, blueprint, used, frameOf, hue, PAPER } from './plan.js';
+import * as L from './layout.js';
+import { cellsOf, landMap, paintLand, strokeCells, floodLand, snapFree, toRuns, fitLand } from './land.js';
+import { isOpen, snapOpen, besideOf, clash, loose, onLine } from './open.js';
+import { typing } from './viewer.js';
+import { C, U, DEFS, LINES, FILLS, GROUND, STAMPS, OPEN, openSvg, PLANTS, SHAPES, shapePts, SURFACE, UNDER, boxOf, hits, thin, pairs, under, over, isShared, isEarth, baseOf, groundOf, sharedFor } from './art.js';
+
+const INKY = '#1b3038';
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
+// 8 โหมดบนแถบซ้าย แต่ละโหมดมีเครื่องมือย่อยในแผงขวา [รหัส, ชื่อ, ไอคอน, [[เครื่องมือ, ชื่อ, วิธีใช้]]]
+const MODES = [
+  ['select', 'เลือก', '<path d="M5 3l14 8-6 2-3 6z"/>', [['move', '', 'แตะห้อง บันได หรือภาพวาดเพื่อเลือก แล้วลากเพื่อย้าย ลากที่ว่างเพื่อเลื่อนผัง']]],
+  ['room', 'ห้อง', '<path d="M4 4h16v16H4zM4 12h7M14 12h6M11 4v8M14 20v-5"/>', [['draw', '', 'กด "วาง" ให้เว็บวางให้ หรือเลือกห้องแล้วลากบนผังเพื่อวาดรูปห้องเอง']]],
+  ['open', 'ประตู/หน้าต่าง', '<path d="M3 21h18M6 21V4h9v17M12 12v1M18 8v5M15 8h6v5h-6"/>', [['door', '', 'เลือกแบบและขนาด แล้วเลื่อนไปใกล้ผนัง จะดูดเข้าขอบให้เอง แตะเพื่อวาง']]],
+  ['part', 'บันได/ทางเดิน', '<path d="M4 20h4v-4h4v-4h4V8h4V4"/>', [['stair', 'บันได', 'เลือกทิศที่เดินขึ้น แล้วลากวาง แตะบันไดเดิมเพื่อหมุน'], ['hall', 'ทางเดิน', 'ลากเพื่อวาดทางเดิน ไม่นับเป็นพื้นที่ห้อง'], ['wall', 'กำแพงป้องกัน', 'กำแพงใหญ่ตามกฎ R06 ช่องละ 250 GP และ 10 วัน ผนังบ้านทั่วไปใช้โหมดโครงสร้าง (ฟรี)']]],
+  ['build', 'โครงสร้าง', '<path d="M3 11l9-7 9 7M6 9v11h12V9"/>', [['shape', 'รูปทรง', 'เลือกทรงแล้วลากให้ได้ขนาดที่ต้องการ'], ['line', 'เส้นตรง', 'ลากทีละเส้น ลากต่อจากปลายเดิมเพื่อต่อเส้น กลับมาจุดเริ่มเพื่อปิดรูป'], ['pen', 'วาดมือ', 'วาดเส้นโค้งได้อิสระ วาดกลับมาจุดเริ่มเพื่อปิดรูป']]],
+  ['ground', 'พื้นที่', '<path d="M3 17q3-3 6 0t6 0 6 0M3 21q3-3 6 0t6 0 6 0M12 13V9M12 3l5 7H7z"/>', [['ground', '', 'ลากเพื่อระบายทีละช่อง ไม่ล้นช่อง ระบายชนิดใหม่ทับของเดิมได้เลย']]],
+  ['decor', 'ตกแต่ง', '<path d="M12 21v-7M12 14c-9 0-8-11 0-11s9 11 0 11z"/>', [['stamp', 'ของตกแต่ง', 'แตะเพื่อวาง ต้นไม้และหินลากเพื่อโรยเป็นแนวได้'], ['text', 'ข้อความ', 'แตะจุดที่ต้องการแล้วพิมพ์']]],
+  ['erase', 'ลบ', '<path d="M8 20h12M5 15l9-10 6 5-9 10H8z"/>', [['erase', '', 'แตะเพื่อลบทีละชิ้น หรือลากกรอบเพื่อลบทุกอย่างในกรอบ']]],
+];
+const modeOf = t => MODES.find(m => m[3].some(x => x[0] === t)) || MODES[0];
+const DECOR = [['ใต้ดิน', 'stalag mushroom ore torch beam cart ladder bars coffin'], ['ธรรมชาติ', 'tree pine bush flower rock crystal'], ['ตัวบ้าน', 'hearth chimney lamp well fire statue'], ['ในห้อง', 'bed table round chair shelf chest crate barrel rug anvil'], ['เรือและเครื่องกล', 'mast helm prop cannon anchor boat gear']];
+const DIRS = [['n', '↑ บน'], ['s', '↓ ล่าง'], ['w', '← ซ้าย'], ['e', '→ ขวา'], ['c', 'บันไดเวียน']];
+const LENS = [['5', 'ครึ่งช่อง'], ['10', '1 ช่อง'], ['20', '2 ช่อง'], ['30', '3 ช่อง'], ['40', '4 ช่อง']];
+const SIZES = [['0.6', 'เล็ก'], ['1', 'กลาง'], ['1.6', 'ใหญ่'], ['2.6', 'ใหญ่มาก']];
+
+/** ctx = { S, me, own, toast, refresh, askText } */
+export function makeEditor({ S, me, own, toast, refresh, askText }) {
+  const E = S.ed = { view: null, vfor: '', art: '', full: false, dir: 'n', line: 'wall', fill: '', shape: 'rect', ground: 'grass', brush: '2', stamp: 'tree', size: '1', open: 'door', lens: {}, hinge: 0, snap: true, ghost: { up: true, base: false, below: true }, only: {}, last: {}, st: '', link: '', space: false, undo: [], redo: [] };
+  const floor = () => S.d.floors.find(f => f.id === S.floor) || groundOf(S.d);
+  const find = id => S.d.specials.find(r => r.id === id) || S.d.basics.find(r => r.id === id);
+  const capOf = r => R.SIZE[r.key ? R.sizeOf(r) : r.size].cells;
+  const rooms = () => [...S.d.specials, ...S.d.basics];
+  const art = () => floor().art || (floor().art = []);
+  const earth = () => isEarth(S.d, floor());
+  const seen = () => [...sharedFor(S.d, floor()), ...art()];
+  const picked = () => seen().find(a => a.id === E.art);
+  const homeOf = a => S.d.floors.find(f => (f.art || []).includes(a));
+  /** ชั้นที่ใช้เทียบ: ใต้ดินเทียบกับชั้นข้างบน ชั้นอื่นเทียบกับชั้นข้างล่าง */
+  const refOf = f => S.d.floors[S.d.floors.indexOf(f) + (f.b ? 1 : -1)];
+  const gkey = f => (f.b ? 'below' : f === groundOf(S.d) ? 'base' : 'up');
+  const mats = () => (earth() ? UNDER : SURFACE).map(k => [k, GROUND[k][0]]);
+  const decor = () => (earth() ? [DECOR[0], ['หินและผลึก', 'rock crystal'], ...DECOR.slice(2, 4), ['เครื่องกล', 'gear anchor boat']] : [...DECOR.slice(1), DECOR[0]]);
+  /* ติ๊ก "เฉพาะชั้นนี้": จำแยกตามหมวด ค่าเริ่มต้น พื้นที่กับธรรมชาติตามไปทุกชั้น ของในบ้านอยู่เฉพาะชั้น */
+  const kindNow = () => (S.tool === 'ground' ? 'g' : S.tool === 'text' ? 't' : DECOR.find(g => g[1].split(' ').includes(E.stamp))[0]);
+  const onlyKey = () => (earth() ? 'u|' : 's|') + kindNow();
+  const only = () => E.only[onlyKey()] ?? (earth() || !['g', 'ธรรมชาติ'].includes(kindNow()));
+  const onlyBox = (k, v) => `<label class="chk only"><input type="checkbox" data-ed="${k}" ${v ? 'checked' : ''}> เฉพาะชั้นนี้<small>${v ? 'ไม่ตามไปชั้นอื่น' : earth() ? 'ตามไปทุกชั้นใต้ดิน' : S.d.kind === 'mobile' ? 'ตามไปทุกชั้น' : 'ตามไปทุกชั้นบนดิน'}</small></label>`;
+  /** ของที่ตามไปทุกชั้นต้องเก็บไว้ที่ชั้นหลักเสมอ */
+  function settle() { for (const f of S.d.floors) { const h = baseOf(S.d, f); if (h === f || !f.art?.some(isShared)) continue; h.art = [...(h.art || []), ...f.art.filter(isShared)]; f.art = f.art.filter(a => !isShared(a)); } }
+
+  /* ---------- เลิกทำ / ทำซ้ำ ---------- */
+  const snap = () => JSON.stringify({ floors: S.d.floors, walls: S.d.walls, at: rooms().filter(own).map(r => [r.id, r.f, r.cells]) });
+  const restore = j => { const o = JSON.parse(j); S.d.floors = o.floors; S.d.walls = o.walls; for (const [id, f, cells] of o.at) { const r = find(id); if (r) { r.f = f; r.cells = cells.slice(0, capOf(r)); } } if (!S.d.floors.some(f => f.id === S.floor)) S.floor = groundOf(S.d).id; E.art = ''; };
+  function commit(fn) {
+    const b = snap(), g = groundOf(S.d), had = frameOf(S.d), own4 = g.fr, r = fn(); tidy();
+    { const h = groundOf(S.d); if (!own4 && !h.fr) h.fr = had; h.fr = frameOf(S.d); } // ของที่วางนอกแผ่นทำให้แผ่นขยายตาม
+    if (snap() !== b) { E.undo.push(b); if (E.undo.length > 60) E.undo.shift(); E.redo = []; }
+    refresh(); return r;
+  }
+  const step = (a, b) => { if (!a.length) return; b.push(snap()); restore(a.pop()); refresh(); };
+  /** เอาประตูหน้าต่างที่ติดขอบห้องแต่ขอบนั้นไม่มีแล้วออก */
+  function tidy() {
+    for (const f of S.d.floors) {
+      const x = new Set(loose(S.d, f)); if (x.size) f.art = f.art.filter(a => !x.has(a));
+    }
+  }
+  const clean = (f, cs) => { const x = new Set(cs); f.halls = f.halls.filter(c => !x.has(c)); f.stairs = f.stairs.filter(c => !x.has(c.split(',', 2).join(','))); };
+
+  /* ---------- หน้าจอ ---------- */
+  const names = o => Object.entries(o).map(([k, x]) => [k, x[0]]);
+  const chips = (title, act, list, v) => `<div class="grp">${title ? `<h4>${title}</h4>` : ''}<div class="chips">${list.map(([k, t]) => `<button type="button" data-act="ed" data-v="${act}|${k}" aria-pressed="${String(v) === String(k)}">${esc(t)}</button>`).join('')}</div></div>`;
+  const b = (act, t, cls = '', x = '') => `<button type="button" class="${cls}" data-act="${act}" ${x}>${t}</button>`;
+  const does = list => `<div class="chips">${list.map(([k, l, c]) => b('ed', l, c || '', `data-v="sel|${k}"`)).join('')}</div>`;
+  const nameOf = L.nameOf, artName = a => (a.k === 's' ? (OPEN[a.m] || STAMPS[a.m])?.[0] : a.k === 'g' ? GROUND[a.m]?.[0] : a.k === 't' ? 'ข้อความ' : 'เส้น/รูปทรง') || '';
+  const swatch = () => `<div class="grp"><h4>ชนิดพื้นที่</h4><div class="sw">${mats().map(([k, n]) => `<button type="button" data-act="ed" data-v="ground|${k}" aria-pressed="${E.ground === k}"><svg viewBox="0 0 56 40" aria-hidden="true">${k === 'rail' ? `<rect width="56" height="40" fill="${PAPER}"/>${under([{ k: 'g', m: 'rail', p: [-10, 7, 40, 7], w: 10 }])}` : `<rect width="56" height="40" fill="url(#g-${k})"/>`}</svg>${n}</button>`).join('')}<button type="button" data-act="ed" data-v="ground|none" aria-pressed="${E.ground === 'none'}"><svg viewBox="0 0 56 40" aria-hidden="true"><rect width="56" height="40" fill="${PAPER}"/><path d="M18 10l20 20M38 10L18 30" stroke="#cf5656" stroke-width="4" stroke-linecap="round"/></svg>ลบพื้นที่</button></div></div>`;
+  const olen = () => +(E.lens[E.open] || OPEN[E.open][2]);
+  const openPick = (act, v) => [['d', 'ประตู'], ['w', 'หน้าต่าง']].map(([g, n]) => `<div class="grp"><h4>${n}</h4><div class="stamps">${Object.keys(OPEN).filter(k => OPEN[k][1] === g).map(k => `<button type="button" data-act="ed" data-v="${act}|${k}" aria-pressed="${v === k}"><svg viewBox="-20 ${k === 'door' ? -29 : -18} 40 ${k === 'door' ? 38 : 30}" aria-hidden="true"><path d="M-20 0H20" stroke="#33464d" stroke-width="7"/>${openSvg({ m: k, p: [0, 0], w: 10 })}</svg><span>${OPEN[k][0]}</span></button>`).join('')}</div></div>`).join('');
+  function roomList() {
+    const d = S.d, f = floor(), row = r => {
+      const n = r.cells.length, x = r.key && ROOM[r.key].noplan;
+      return `<div class="pr${S.sel === r.id ? ' on' : ''}" style="--k:${hue(r)}"><button data-act="sel" data-v="${r.id}" aria-pressed="${S.sel === r.id}" ${x ? 'disabled' : ''}><b>${esc(nameOf(r))}</b><span>${x ? 'ไม่กินพื้นที่' : n ? `${n}/${capOf(r)} ช่อง${r.f !== f.id ? ` · ${esc(d.floors.find(y => y.id === r.f)?.name || '')}` : ''}` : `ยังไม่ได้วาง · ${capOf(r)} ช่อง`}</span></button>${x ? '' : n ? b('ed', 'เก็บ', 'ghost sm', `data-v="unplace|${r.id}" title="เอาออกจากผัง"`) : b('ed', 'วาง', 'main sm', `data-v="auto|${r.id}" title="วางเป็นสี่เหลี่ยมในที่ว่างกลางจอ"`)}</div>`;
+    };
+    const L = rooms().filter(own);
+    return L.length ? L.map(row).join('') : `<p class="mut">ยังไม่มีห้อง ${b('tab', 'ไปเลือกห้อง', 'sm', 'data-v="rooms"')}</p>`;
+  }
+  /** บันไดที่วางใหม่เชื่อมกับชั้นไหน [ค่าตอนนี้, ตัวเลือก] */
+  const linkTo = () => { const i = S.d.floors.indexOf(floor()), up = S.d.floors[i + 1], dn = S.d.floors[i - 1], o = [up && ['up', '↑ ' + up.name], dn && ['down', '↓ ' + dn.name], ['none', 'เฉพาะชั้นนี้']].filter(Boolean); return [o.some(x => x[0] === E.link) ? E.link : o[0][0], o]; };
+  const GMODE = [['1', '1 ช่อง'], ['2', '2 ช่อง'], ['4', '4 ช่อง'], ['rect', 'ลากกรอบ'], ['fill', 'ถมทั้งบริเวณ']];
+  /** แผงขวา: แสดงเฉพาะสิ่งที่เกี่ยวกับโหมดตอนนี้ */
+  function panel() {
+    const t = S.tool, m = modeOf(t), tool = m[3].find(x => x[0] === t), a = picked(), f = floor(), ref = refOf(f), sel = find(S.sel), subs = m[3].filter(x => x[0] !== 'wall' || (S.d.kind !== 'mobile' && !f.b));
+    const sn = `<label class="chk"><input type="checkbox" data-ed="snap" ${E.snap ? 'checked' : ''}> ดูดเข้าตาราง</label>`, size = () => chips('ขนาด', 'size', SIZES, E.size);
+    let o = '';
+    if (t === 'move' && a && isOpen(a)) return `<h3>${esc(artName(a))}</h3><p class="hint">ลากหรือกดลูกศรเพื่อเลื่อนไปตามผนัง ลากไปผนังอื่นได้</p>${chips('ขนาด', 'olen2', LENS, a.w)}<div class="grp chips">${b('ed', 'สลับด้านที่เปิด', '', 'data-v="oturn|side"')}${b('ed', 'สลับบานพับ', '', 'data-v="oturn|hinge"')}${b('ed', 'ลบ', 'danger', 'data-v="sel|del"')}</div>${openPick('open2', a.m)}`;
+    if (t === 'move' && a) {
+      return `<h3>${esc(artName(a))}</h3><p class="hint">ลากหรือกดลูกศรเพื่อย้าย ลากมุมสีฟ้าเพื่อปรับขนาด</p>${does([...(a.k === 't' ? [['retext', 'แก้ข้อความ']] : [['rot', 'หมุน'], ['flip', 'กลับด้าน']]), ['big', 'ใหญ่ขึ้น'], ['small', 'เล็กลง'], ['dup', 'ทำสำเนา'], ['front', 'ไว้บนสุด'], ['back', 'ไว้ล่างสุด']])}${a.k === 'l' ? '' : `<div class="grp">${onlyBox('aonly', !isShared(a))}</div>`}
+        ${a.k === 'l' ? chips('วัสดุ', 'aline', names(LINES), a.m) + (a.z ? chips('พื้นข้างใน', 'afill', names(FILLS), a.f || '') : '') : a.k === 'g' ? chips('ชนิดพื้นที่', 'aground', mats(), a.m) : ''}<div class="grp">${b('ed', 'ลบชิ้นนี้', 'sm danger', 'data-v="sel|del"')}</div>`;
+    }
+    if (t === 'move' && sel) return `<h3>${esc(nameOf(sel))}</h3><p class="hint">${sel.cells.length}/${capOf(sel)} ช่อง ${L.rectOf(sel) ? 'ลากมุมหรือขอบสีฟ้าเพื่อปรับขนาด ลากหรือกดลูกศรเพื่อย้าย ประตูและของในห้องตามไปด้วย' : 'ลากหรือกดลูกศรเพื่อย้าย'}</p><div class="stack">${b('ed', 'จัดของในห้อง', 'main sm', `data-v="deco|${sel.id}"`)}</div><div class="grp chips">${b('ed', 'แก้รูปห้อง', '', 'data-v="mode|room"')}${b('ed', 'เอาของที่เว็บจัดออก', '', `data-v="undeco|${sel.id}"`)}${b('ed', 'เก็บออกจากผัง', '', `data-v="unplace|${sel.id}"`)}</div>${S.d.floors.length > 1 ? `<div class="grp"><h4>ย้ายไปชั้น</h4><div class="chips">${S.d.floors.filter(x => x !== f).map(x => b('ed', esc(x.name), '', `data-v="tofloor|${x.id}"`)).join('')}</div></div>` : ''}`;
+    if (t === 'move' && stairNow()) { const s = stairNow(), i = S.d.floors.indexOf(f), up = S.d.floors[i + 1], dn = S.d.floors[i - 1]; return `<h3>บันได</h3><p class="hint">ลากหรือกดลูกศรเพื่อย้าย ทุกชั้นที่เชื่อมกันย้ายพร้อมกัน</p>${up || dn ? `<div class="grp"><h4>เชื่อมกับ</h4><div class="chips">${up ? `<button type="button" data-act="ed" data-v="stlink|up" aria-pressed="${s.up}">↑ ${esc(up.name)}</button>` : ''}${dn ? `<button type="button" data-act="ed" data-v="stlink|down" aria-pressed="${s.down}">↓ ${esc(dn.name)}</button>` : ''}</div></div>` : ''}<div class="grp chips">${b('ed', 'หมุน', '', 'data-v="strot|"')}${b('ed', 'ลบทุกชั้นที่เชื่อมกัน', 'danger', 'data-v="stdel|"')}</div>`; }
+    if (t === 'move') return `<h3>${esc(f.name)}</h3><p class="hint">${tool[2]}</p><label class="f"><span>ชื่อชั้น</span><input maxlength="40" data-b="floors|${f.id}|name" value="${esc(f.name)}"></label>
+        <div class="grp"><h4>ขนาดแผ่นผัง ${(q => `${q[2] - q[0]}×${q[3] - q[1]} ช่อง`)(frameOf(S.d))}</h4><p class="mut">ลากขอบสีทองเพื่อขยายหรือหด พื้นที่ริมขอบจะยืดหรือถูกตัดตาม ใช้ร่วมกันทุกชั้น</p>${b('ed', 'ตัดให้พอดีกับที่วาด', 'sm', 'data-v="trim|"')}</div>
+        ${f.b ? `<p class="mut">${earth() ? 'ชั้นใต้ดิน: วางห้องหรือทางเดินแล้วเว็บขุดดินให้ ใช้พื้นที่ "โพรงถ้ำ" ขุดเป็นรูปอิสระได้' : 'ชั้นใต้ดาดฟ้า'}</p>` : ''}
+        <div class="stack">${ref?.art?.some(x => x.k === 'l') ? b('ed', `ลอกโครงจาก${esc(ref.name)}`, 'sm', 'data-v="copyart|"') : ''}${b('png', 'บันทึกภาพผัง', 'sm')}${S.d.floors.length > 1 && (f.b || S.d.floors.filter(x => !x.b).length > 1) ? b('floor-del', 'ลบชั้นนี้', 'ghost sm danger') : ''}</div>`;
+    if (t === 'draw') o = `${roomList()}<div class="stack">${b('ed', 'จัดของทุกห้องในชั้นนี้', 'sm', 'data-v="decoall|"')}${L.doorless(S.d, own).length ? b('ed', 'ใส่ประตูให้ห้องที่ยังไม่มี', 'sm', 'data-v="doors|"') : ''}</div>`;
+    if (t === 'stair') { const c = linkTo(); o = chips('เดินขึ้นไปทาง', 'dir', DIRS, E.dir) + '<p class="mut">ลูกศรส้ม = ทางขึ้น ลูกศรน้ำเงิน = ทางลง ชั้นบนกลับทิศให้เอง</p>' + (c[1].length > 1 ? chips('วางให้ทั้งสองชั้น', 'link', c[1], c[0]) : '<p class="mut">ฐานมีชั้นเดียว เพิ่มชั้นแล้วบันไดจะเชื่อมกันได้</p>'); }
+    if (t === 'shape') o = chips('ทรง', 'shape', names(SHAPES), E.shape);
+    if (m[0] === 'build') o += chips('วัสดุของเส้น', 'line', names(LINES), E.line) + (t === 'shape' ? chips('พื้นข้างใน', 'fill', names(FILLS), E.fill) : '') + (t === 'pen' ? '' : sn);
+    if (t === 'ground') o = onlyBox('only', only()) + (E.ground === 'rail' ? '<p class="mut">ลากไปตามทาง รางจะอยู่กลางช่องเสมอ</p>' : chips('วิธีระบาย', 'brush', GMODE, E.brush)) + swatch() + (seen().some(a => a.k === 'g' && a.m !== 'rail') ? `<div class="stack">${b('ed', 'จัดพื้นที่แบบเดิมให้ลงช่อง', 'sm', 'data-v="snapland|"')}</div>` : '');
+    if (t === 'door') o = chips('ขนาด (1 ช่อง = 5 ฟุต)', 'olen', LENS, olen()) + openPick('open', E.open) + '<p class="mut">บานเปิดไปด้านที่เมาส์อยู่ แตะซ้ำที่เดิมเพื่อสลับบานพับ วางทับของเดิมได้เลย</p>';
+    if (t === 'stamp') o = onlyBox('only', only()) + size() + decor().map(([n, l]) => `<div class="grp"><h4>${n}</h4><div class="stamps">${l.split(' ').map(k => `<button type="button" data-act="ed" data-v="stamp|${k}" aria-pressed="${E.stamp === k}"><svg viewBox="-55 -55 110 110" aria-hidden="true">${STAMPS[k][2]}</svg><span>${STAMPS[k][0]}</span></button>`).join('')}</div></div>`).join('');
+    if (t === 'text') o = onlyBox('only', only()) + size();
+    return `<h3>${m[1]}${['build', 'ground', 'decor'].includes(m[0]) ? ' <small>ฟรี</small>' : ''}</h3>${subs.length > 1 ? `<div class="seg">${subs.map(x => `<button data-act="tool" data-v="${x[0]}" aria-pressed="${x[0] === t}">${x[1]}</button>`).join('')}</div>` : ''}<p class="hint">${tool[2]}</p>${o}`;
+  }
+  function html() {
+    const d = S.d, f = floor(), e = !!me(), ref = refOf(f), here = rooms().filter(r => r.f === f.id && r.cells.length);
+    if (!e) S.tool = 'pan'; else if (S.tool === 'pan') S.tool = 'move';
+    if (f.b && S.tool === 'wall') S.tool = 'stair';
+    if (!(earth() ? UNDER : SURFACE).includes(E.ground)) E.ground = earth() ? 'cave' : 'water';
+    E.last[modeOf(S.tool)[0]] = S.tool;
+    return `<div class="plan${E.full ? ' full' : ''}${e ? '' : ' view'}">
+      <div class="pbar"><div class="floors" role="group" aria-label="ชั้น">${d.floors.map(x => `<button data-act="floor" data-v="${x.id}" aria-pressed="${x.id === f.id}"${x.b ? ' class="dug"' : ''}>${esc(x.name)}</button>`).join('')}</div>${e && d.floors.length < 12 ? `<div class="bg2">${b('floor-add', '+ ชั้นบน')}${b('floor-add', d.kind === 'mobile' ? '+ ใต้ดาดฟ้า' : '+ ใต้ดิน', '', 'data-v="b"')}</div>` : ''}
+        ${ref ? `<button type="button" class="tog" data-act="ed" data-v="ghost|" role="switch" aria-checked="${E.ghost[gkey(f)]}"><i></i>เห็นชั้น${f.b ? 'บน' : 'ล่าง'} (${esc(ref.name)})</button>` : ''}
+        <div class="right">${e ? `<div class="bg2">${b('ed', 'เลิกทำ', '', `data-v="undo|" ${E.undo.length ? '' : 'disabled'} title="Ctrl+Z"`)}${b('ed', 'ทำใหม่', '', `data-v="redo|" ${E.redo.length ? '' : 'disabled'} title="Ctrl+Shift+Z"`)}</div>` : ''}<div class="bg2">${b('ed', '−', '', 'data-v="zoom|out" aria-label="ซูมออก"')}${b('ed', '+', '', 'data-v="zoom|in" aria-label="ซูมเข้า"')}${b('ed', 'พอดีจอ', '', 'data-v="zoom|fit"')}${b('ed', E.full ? 'ย่อกลับ' : 'เต็มจอ', '', 'data-v="full|"')}</div></div></div>
+      <div class="desk">${e ? `<nav class="rail" aria-label="เครื่องมือ">${MODES.map(m => `<button data-act="ed" data-v="mode|${m[0]}" aria-pressed="${modeOf(S.tool) === m}"><svg viewBox="0 0 24 24" aria-hidden="true">${m[2]}</svg>${m[1]}</button>`).join('')}</nav>` : ''}
+        <div class="big" id="plan" data-tool="${S.tool}"></div>
+        <aside class="pane">${e ? panel() : `<h3>ห้องใน${esc(f.name)}</h3>${here.map(r => `<p class="lg" style="--k:${hue(r)}">${esc(nameOf(r))}</p>`).join('') || '<p class="mut">ยังไม่ได้วางห้อง</p>'}<div class="stack">${b('png', 'บันทึกภาพผัง', 'sm')}</div>`}</aside></div>
+      <p class="foot">1 ช่อง = 5 ฟุต · ล้อเมาส์หรือสองนิ้วเพื่อซูม${e ? ' · กด Space ค้างแล้วขยับเมาส์เพื่อเลื่อน · คลิกขวาเปิดเมนู · ลูกศรขยับ, Shift + ลูกศรปรับขนาดห้อง' : ' · ลากเพื่อเลื่อน'}</p></div>`;
+  }
+
+  /* ---------- มุมมอง ---------- */
+  let box, svg, W = 1, H = 1;
+  function fit() {
+    const b = frameOf(S.d), w = b[2] - b[0] + 1.2, h = b[3] - b[1] + 1.2, z = Math.min(56, Math.max(2.5, Math.min(W / w, H / h)));
+    E.view = { z, x: (b[0] + b[2]) / 2 - W / z / 2, y: (b[1] + b[3]) / 2 - H / z / 2 };
+  }
+  function look() {
+    const v = E.view, x = v.x * C, y = v.y * C, w = (W / v.z) * C, h = (H / v.z) * C;
+    svg.setAttribute('viewBox', `${x} ${y} ${w} ${h}`);
+    const e = svg.querySelector('#edge'); if (e) e.innerHTML = edges();
+  }
+  function zoom(k, px = W / 2, py = H / 2) { const v = E.view, z = Math.min(90, Math.max(2.5, v.z * k)); v.x += px / v.z - px / z; v.y += py / v.z - py / z; v.z = z; look(); }
+  function marks() {
+    const a = S.tool === 'move' && picked(), k = C / E.view.z;
+    if (!a && S.tool === 'move') {
+      const r = find(S.sel), q = r && r.f === floor().id && own(r) && L.rectOf(r), st = !r && stairNow();
+      if (st) return st.cells.map(c => { const [x, y] = c.split(',').map(Number); return `<rect x="${x * C}" y="${y * C}" width="${C}" height="${C}" fill="#7ad3e6" fill-opacity=".35" stroke="#0c5a6d" stroke-width="${2 * k}"/>`; }).join('');
+      if (!q) return ''; const [x0, y0, x1, y1] = q.map(v => v * C), mx = (x0 + x1) / 2, my = (y0 + y1) / 2, h = Math.min(Math.max(6 * k, 3), C * 0.45);
+      return [['nw', x0, y0], ['n', mx, y0], ['ne', x1, y0], ['e', x1, my], ['se', x1, y1], ['s', mx, y1], ['sw', x0, y1], ['w', x0, my]].map(([d, x, y]) => `<rect class="hd8" data-h="${d}" x="${x - h}" y="${y - h}" width="${2 * h}" height="${2 * h}" fill="#7ad3e6" stroke="#0c5a6d" stroke-width="${1.6 * k}" style="cursor:${{ n: 'ns', s: 'ns', e: 'ew', w: 'ew', nw: 'nwse', se: 'nwse', ne: 'nesw', sw: 'nesw' }[d]}-resize"/>`).join('');
+    }
+    if (!a) return '';
+    if (isOpen(a)) return `<rect x="${-a.w * U / 2 - 4}" y="-10" width="${a.w * U + 8}" height="20" rx="4" transform="translate(${a.p[0] * U} ${a.p[1] * U}) rotate(${a.r || 0})" fill="#7ad3e6" fill-opacity=".35" stroke="#0c5a6d" stroke-width="${2 * k}"/>`;
+    const [x0, y0, x1, y1] = boxOf(a).map(n => n * U), h = Math.max(6, 11 * (C / E.view.z));
+    return `<rect x="${x0 - 4}" y="${y0 - 4}" width="${x1 - x0 + 8}" height="${y1 - y0 + 8}" fill="none" stroke="#0c5a6d" stroke-width="${2 * (C / E.view.z)}" stroke-dasharray="${6 * (C / E.view.z)}"/><rect id="grip" x="${x1 + 4 - h}" y="${y1 + 4 - h}" width="${2 * h}" height="${2 * h}" fill="#7ad3e6" stroke="#0c5a6d" stroke-width="${2 * (C / E.view.z)}"/>`;
+  }
+  /** ขอบแผ่นผัง ลากได้ทั้ง 4 ด้านและ 4 มุม (โหมดเลือก) */
+  function edges() {
+    const [x0, y0, x1, y1] = frameOf(S.d).map(v => v * C), k = C / E.view.z, mx = (x0 + x1) / 2, my = (y0 + y1) / 2, L = 26 * k, w = 5 * k;
+    const line = `<rect x="${x0}" y="${y0}" width="${x1 - x0}" height="${y1 - y0}" fill="none" stroke="#e0a94a" stroke-width="${2 * k}" pointer-events="none"/>`; if (!me() || S.tool !== 'move') return line;
+    const hit = (d, x, y, W1, H1, cur) => `<rect data-fr="${d}" x="${x}" y="${y}" width="${W1}" height="${H1}" fill="transparent" style="cursor:${cur}-resize"><title>ลากเพื่อขยายหรือหดแผ่นผัง</title></rect>`, pill = (x, y, a, b) => `<rect x="${x - a}" y="${y - b}" width="${2 * a}" height="${2 * b}" rx="${Math.min(a, b)}" fill="#e0a94a" stroke="#22180a" stroke-width="${k}" pointer-events="none"/>`;
+    const g = 9 * k, c = 13 * k; return line + hit('n', x0, y0 - g, x1 - x0, g * 1.4, 'ns') + hit('s', x0, y1 - g * 0.4, x1 - x0, g * 1.4, 'ns') + hit('w', x0 - g, y0, g * 1.4, y1 - y0, 'ew') + hit('e', x1 - g * 0.4, y0, g * 1.4, y1 - y0, 'ew')
+      + [['nw', x0, y0, 'nwse'], ['ne', x1, y0, 'nesw'], ['sw', x0, y1, 'nesw'], ['se', x1, y1, 'nwse']].map(([d, x, y, cur]) => hit(d, x - c, y - c, 2 * c, 2 * c, cur) + `<circle cx="${x}" cy="${y}" r="${6 * k}" fill="#e0a94a" stroke="#22180a" stroke-width="${k}" pointer-events="none"/>`).join('') + pill(mx, y0, L, w) + pill(mx, y1, L, w) + pill(x0, my, w, L) + pill(x1, my, w, L);
+  }
+  function paint() {
+    const f = floor(), ref = refOf(f), on = ref && E.ghost[gkey(f)], dark = earth();
+    const low = on && !f.b && !ref.b ? `<g opacity=".3">${under((ref.art || []).filter(a => (a.k === 'g' || a.k === 'c') && !isShared(a)))}</g>` : '';
+    const q = frameOf(S.d), at4 = `x="${q[0] * C}" y="${q[1] * C}" width="${(q[2] - q[0]) * C}" height="${(q[3] - q[1]) * C}"`;
+    box.innerHTML = `<svg id="svg" role="img" aria-label="ผัง ${esc(f.name)}">${DEFS}<clipPath id="sheet"><rect ${at4}/></clipPath><rect ${at4} fill="${dark ? 'url(#earth)' : PAPER}"/><rect ${at4} fill="url(#grid)" opacity="${dark ? 0.3 : 1}"/><g clip-path="url(#sheet)">${low}${content(S.d, f, { sel: S.sel })}</g><g id="edge"></g>${on ? `<g class="below" pointer-events="none">${blueprint(S.d, ref, { dark })}</g>` : ''}<g id="mk">${marks()}</g><g id="gh"></g></svg>`;
+    svg = box.firstChild; look();
+  }
+
+  /* ---------- การลาก ---------- */
+  const cellsIn = (p, q) => { const o = []; for (let y = Math.min(p[1], q[1]); y <= Math.max(p[1], q[1]); y++) for (let x = Math.min(p[0], q[0]); x <= Math.max(p[0], q[0]); x++) o.push(`${x},${y}`); return o; };
+  const near = n => Math.round(E.snap ? Math.round(n / 5) * 5 : n);
+  const inReach = p => p.every(n => Math.abs(n) < R.REACH * 10);
+  const add = a => { if (!inReach(a.p)) return toast('ไกลเกินขอบกระดาน (250 ช่องจากจุดกลาง)', true); const n = { id: R.nid(), ...a }; if (isOpen(n)) n.o = 1; else if (a.k !== 'l') n.o = only() ? 1 : 0; const h = isShared(n) ? baseOf(S.d, floor()) : floor(); h.art = h.art || []; if (h.art.length >= 800) return toast('ชั้นนี้มีภาพวาดครบ 800 ชิ้นแล้ว', true); h.art.push(n); return n.id; };
+  /** ระบายพื้นที่ลงช่อง: ของที่ตามไปทุกชั้นเก็บที่ชั้นหลัก / ลบ = ลบทั้งสองแบบ */
+  function lay(cells, m) {
+    if (!cells.length) return; const f = floor(), h = baseOf(S.d, f), o = only() ? 1 : 0;
+    if (!m) { f.art = paintLand(f.art || [], cells, '', null, R.nid); if (h !== f) h.art = paintLand(h.art || [], cells, '', 0, R.nid); return; }
+    if (o) f.art = paintLand(f.art || [], cells, m, 1, R.nid); else { f.art = paintLand(f.art || [], cells, '', 1, R.nid); h.art = paintLand(h.art || [], cells, m, 0, R.nid); }
+  }
+  const topArt = (x, y) => { const L = seen(), t = 30 / E.view.z * 1.4, pick = ks => [...L].reverse().find(a => ks.includes(a.k) && hits(a, x, y, Math.max(2, t))); return { hi: pick('stl'), lo: pick('g') || [...L].reverse().find(a => a.k === 'l' && a.f && hits({ ...a, k: 'g', z: 1 }, x, y)) }; };
+  function wire() {
+    box = document.querySelector('#plan'); if (!box) return;
+    W = box.clientWidth; H = box.clientHeight;
+    const key = S.d.id + floor().id; if (!E.view || E.vfor !== S.d.id) { fit(); E.vfor = S.d.id; } else if (E.vw && E.vw !== W) { E.view.x += (E.vw - W) / E.view.z / 2; E.view.y += (E.vh - H) / E.view.z / 2; }
+    E.vw = W; E.vh = H; void key; paint();
+    const at = e => { const r = box.getBoundingClientRect(), px = e.clientX - r.left, py = e.clientY - r.top, x = E.view.x + px / E.view.z, y = E.view.y + py / E.view.z; return { px, py, x, y, c: [Math.floor(x), Math.floor(y)], u: [x * 10, y * 10] }; };
+    const ghost = s => { svg.querySelector('#gh').innerHTML = s; };
+    const ptr = new Map(); let op = null, pinch = null, last = null; box.onpointerleave = () => { last = null; if (S.tool === 'door' && !op) ghost(''); };
+    const pan = p => { const v = { ...E.view }; return { move: q => { E.view.x = v.x - (q.px - p.px) / v.z; E.view.y = v.y - (q.py - p.py) / v.z; look(); }, up() {} }; };
+    const rectOp = (p, color, fn) => { let q = p; const show = () => { const x = Math.min(p.c[0], q.c[0]), y = Math.min(p.c[1], q.c[1]), w = Math.abs(p.c[0] - q.c[0]) + 1, h = Math.abs(p.c[1] - q.c[1]) + 1; ghost(`<rect x="${x * C}" y="${y * C}" width="${w * C}" height="${h * C}" fill="${color}" fill-opacity=".3" stroke="${color}" stroke-width="2"/><text x="${(x + w / 2) * C}" y="${y * C - 6}" font-size="15" font-weight="700" text-anchor="middle" fill="${color}">${w}×${h}</text>`); }; show(); return { move: n => { q = n; show(); }, up: () => { const cs = Math.abs(p.c[0] - q.c[0]) * Math.abs(p.c[1] - q.c[1]) > 2500 ? null : cellsIn(p.c, q.c); if (!cs) { ghost(''); return toast('ลากกรอบใหญ่เกินไป แบ่งวาดทีละส่วน', true); } if (cs.some(c => c.split(',').some(v => Math.abs(v) >= R.REACH))) { ghost(''); return toast('ไกลเกินขอบกระดาน', true); } fn(cs, p, q); } }; };
+    const show = a => ghost(under([a]) + over([a]).join(''));
+
+    /** ภาพตัวอย่างประตูหน้าต่างที่ดูดเข้าผนังแล้ว ไม่มีผนังใกล้ ๆ ก็ลอยจาง ๆ ตามเมาส์ */
+    const reach = () => Math.max(0.9, Math.min(3, 26 / E.view.z));
+    const seeOpen = (p, n, m, w) => { const k = Math.max(1, C / E.view.z); ghost(n ? `<rect x="${-n.w * U / 2 - 3}" y="-9" width="${n.w * U + 6}" height="18" rx="4" transform="translate(${n.p[0] * U} ${n.p[1] * U}) rotate(${n.r})" fill="#7ad3e6" fill-opacity=".55"/>${openSvg(n)}<text x="${n.p[0] * U}" y="${n.p[1] * U + 26 * k}" font-size="${12 * k}" font-weight="700" text-anchor="middle" fill="${INKY}" stroke="${PAPER}" stroke-width="${3.5 * k}" paint-order="stroke">${n.w / 10} ช่อง${n.w < w ? ' (ผนังยาวเท่านี้)' : ''}</text>` : `<g opacity=".4">${openSvg({ m, p: p.u, w })}</g>`); };
+    const hover = p => { if (S.tool === 'door' && me() && !E.space) seeOpen(p, snapOpen(S.d, floor(), [p.x, p.y], E.open, olen(), { h: E.hinge, reach: reach() }), E.open, olen()); };
+    function start(p, e) {
+      const f = floor(), t = S.tool, occ = R.occupied(S.d, f.id), hit = occ.get(p.c.join(','));
+      if (t === 'pan' || e.button === 1 || E.space) return pan(p);
+      if (t === 'move') {
+        const a = picked();
+        if (a && e.target.id === 'grip') { // ปรับขนาด
+          const b = boxOf(a), src = JSON.parse(JSON.stringify(a)); let n = src;
+          return { move: q => { n = resize(src, b, Math.max(0.1, (q.u[0] - b[0]) / Math.max(1, b[2] - b[0])), Math.max(0.1, (q.u[1] - b[1]) / Math.max(1, b[3] - b[1]))); show(n); }, up: () => commit(() => { Object.assign(a, n); delete a.a; }) };
+        }
+        const side = e.target.dataset && e.target.dataset.fr;
+        if (side) { // ลากขอบแผ่นผัง
+          const o = frameOf(S.d), b = used(S.d, S.d.floors, 0, false); let q = o, stop = false;
+          return { move: n => {
+            const x = Math.round(n.x), y = Math.round(n.y), lim = R.REACH - 1, near4 = [side.includes('w') ? Math.max(-lim, Math.min(x, o[2] - 4)) : o[0], side.includes('n') ? Math.max(-lim, Math.min(y, o[3] - 4)) : o[1], side.includes('e') ? Math.min(lim, Math.max(x, o[0] + 4)) : o[2], side.includes('s') ? Math.min(lim, Math.max(y, o[1] + 4)) : o[3]];
+            q = b ? [Math.min(near4[0], b[0]), Math.min(near4[1], b[1]), Math.max(near4[2], b[2]), Math.max(near4[3], b[3])] : near4; stop = q.join() !== near4.join(); const col = stop ? '#ff9b8c' : '#e0a94a', k = C / E.view.z;
+            ghost(`<rect x="${q[0] * C}" y="${q[1] * C}" width="${(q[2] - q[0]) * C}" height="${(q[3] - q[1]) * C}" fill="${col}" fill-opacity=".1" stroke="${col}" stroke-width="${3 * k}" stroke-dasharray="${8 * k}"/><text x="${((q[0] + q[2]) / 2) * C}" y="${((q[1] + q[3]) / 2) * C}" font-size="${22 * k}" font-weight="700" text-anchor="middle" fill="${INKY}" stroke="${PAPER}" stroke-width="${5 * k}" paint-order="stroke">${q[2] - q[0]}×${q[3] - q[1]} ช่อง${stop ? ' · ติดของที่วาดไว้' : ''}</text>`);
+          }, up: () => { if (q.join() === o.join()) return ghost(''); commit(() => { const g = groundOf(S.d); g.fr = q; for (const h of S.d.floors) if (!!h.b === !!floor().b || (h.art || []).some(a => a.k === 'c')) h.art = fitLand(h.art || [], o, h.b && h !== floor() ? q.map((v, i) => (i < 2 ? Math.max(v, o[i]) : Math.min(v, o[i]))) : q); }); } };
+        }
+        const grip = e.target.dataset && e.target.dataset.h, rs = grip && find(S.sel);
+        if (rs) { // ลากมุมหรือขอบของห้อง
+          const o = L.rectOf(rs); let q = o, why = '';
+          return { move: n => { const x = Math.round(n.x), y = Math.round(n.y); q = [grip.includes('w') ? Math.min(x, o[2] - 1) : o[0], grip.includes('n') ? Math.min(y, o[3] - 1) : o[1], grip.includes('e') ? Math.max(x, o[0] + 1) : o[2], grip.includes('s') ? Math.max(y, o[1] + 1) : o[3]];
+            why = L.resizeWhy(S.d, f, rs, q, capOf(rs)); const col = why ? '#cf3f3f' : '#0c5a6d', [w, h] = [q[2] - q[0], q[3] - q[1]]; ghost(`<rect x="${q[0] * C}" y="${q[1] * C}" width="${w * C}" height="${h * C}" fill="${col}" fill-opacity=".28" stroke="${col}" stroke-width="2.5"/><text x="${(q[0] + w / 2) * C}" y="${q[1] * C - 8}" font-size="${13 * Math.max(1, C / E.view.z)}" font-weight="700" text-anchor="middle" fill="${col}" stroke="${PAPER}" stroke-width="4" paint-order="stroke">${w}×${h}${why ? ' ' + esc(why) : ` (${w * h}/${capOf(rs)} ช่อง)`}</text>`); },
+            up: () => commit(() => { if (q.join() !== o.join()) deny(L.resizeRoom(S.d, f, rs, q, capOf(rs)) + (why.startsWith('ได้ไม่เกิน') && !rs.key && rs.size !== 'vast' ? ' ขยายห้องได้ที่แท็บห้อง' : '')); }) };
+        }
+        const { hi, lo } = topArt(...p.u), room = !hi && hit && hit.kind !== 'walls' && own(hit.r) ? hit.r : null, sr = !hi && !room ? L.stairAt(S.d, f, p.c.join(',')) : null, g = hi || (room || sr ? null : lo); E.st = '';
+        if (sr) { E.st = p.c.join(','); E.art = ''; S.sel = ''; let dx = 0, dy = 0; return { move: q => { dx = q.c[0] - p.c[0]; dy = q.c[1] - p.c[1]; ghost(sr.cells.map(c => { const [x, y] = c.split(',').map(Number); return `<rect x="${(x + dx) * C}" y="${(y + dy) * C}" width="${C}" height="${C}" fill="#a5620c" fill-opacity=".45"/>`; }).join('')); }, up: () => (dx || dy ? commit(() => nudgeStair(sr, dx, dy)) : refresh()) }; }
+        if (g && isOpen(g)) { E.art = g.id; S.sel = ''; let n = null, went = false; return { move: q => { if (!went && Math.hypot(q.px - p.px, q.py - p.py) < 4) return; went = true; n = snapOpen(S.d, f, [q.x, q.y], g.m, g.w, { h: g.h, reach: reach() }); seeOpen(q, n, g.m, g.w); }, up: () => (went && n ? commit(() => fitOpen(g, n)) : refresh()) }; }
+        if (g) { E.art = g.id; S.sel = ''; let d = [0, 0], went = false; return { move: q => { d = [near(q.u[0] - p.u[0]), near(q.u[1] - p.u[1])]; went = true; show({ ...g, p: g.p.map((v, i) => v + d[i % 2]) }); }, up: () => (went && (d[0] || d[1]) ? commit(() => { const n = g.p.map((v, i) => v + d[i % 2]); if (inReach(n)) { if (g.k === 'l') for (const w of onLine(homeOf(g), g)) w.p = w.p.map((v, i) => v + d[i % 2]); g.p = n; delete g.a; } }) : refresh()) }; }
+        if (room) { E.art = ''; S.sel = room.id; let dx = 0, dy = 0; return { move: q => { dx = q.c[0] - p.c[0]; dy = q.c[1] - p.c[1]; const to = room.cells.map(c => { const [x, y] = c.split(',').map(Number); return `${x + dx},${y + dy}`; }), bad = !!L.blocker(S.d, f, to, room); ghost(room.cells.map(c => { const [x, y] = c.split(',').map(Number); return `<rect x="${(x + dx) * C}" y="${(y + dy) * C}" width="${C}" height="${C}" fill="${bad ? '#cf3f3f' : '#0c5a6d'}" fill-opacity=".35"/>`; }).join('')); }, up: () => (dx || dy ? commit(() => shift(room, dx, dy)) : refresh()) }; }
+        const o = pan(p), had = E.art || S.sel; E.art = ''; S.sel = ''; return { move: o.move, up: () => had && refresh() };
+      }
+      if (t === 'door') {
+        const at2 = q => snapOpen(S.d, f, [q.x, q.y], E.open, olen(), { h: E.hinge, reach: reach() }); let n = at2(p), q0 = p; seeOpen(p, n, E.open, olen());
+        return { move: q => { q0 = q; n = at2(q); seeOpen(q, n, E.open, olen()); }, up: () => { void q0; if (!n) { ghost(''); return toast('เลื่อนไปใกล้ขอบห้องหรือเส้นผนังก่อน', true); } commit(() => putOpen(n)); } };
+      }
+      if (t === 'draw') {
+        const sel = find(S.sel);
+        if (hit && hit.kind !== 'walls' && own(hit.r) && hit.r.id !== S.sel) { S.sel = hit.r.id; refresh(); return null; }
+        if (!sel || !own(sel)) { toast('เลือกห้องจากรายการก่อนวาด', true); return null; }
+        return rectOp(p, '#0c5a6d', cs => commit(() => {
+          if (sel.f !== f.id) { sel.f = f.id; sel.cells = []; }
+          const n = cs.filter(c => !R.occupied(S.d, f.id).has(c)), room = capOf(sel) - sel.cells.length;
+          if (n.length > room) return toast(`ห้องนี้ใช้ได้ ${capOf(sel)} ช่อง เหลืออีก ${room} ช่อง`, true);
+          sel.cells.push(...n); clean(f, n);
+        }));
+      }
+      if (t === 'wall') return rectOp(p, '#4a5d63', cs => commit(() => { const n = cs.filter(c => !occ.has(c)); S.d.walls.push(...n.map(c => ({ o: me(), f: f.id, c }))); clean(f, n); }));
+      if (t === 'hall') return rectOp(p, '#0c5a6d', cs => commit(() => { const n = cs.filter(c => !occ.has(c)); clean(f, n); f.halls.push(...n); }));
+      if (t === 'stair') return rectOp(p, '#a5620c', (cs, a, b) => commit(() => {
+        const old = cs.length === 1 && L.stairAt(S.d, f, cs[0]); void a; void b;
+        if (old) { // แตะบันไดเดิม = หมุนทุกชั้นที่เชื่อมกัน
+          const o = ['n', 'e', 's', 'w']; if (old.d === E.dir) E.dir = o[(o.indexOf(E.dir) + 1) % 4]; for (const g of old.floors) { L.dropStair(g, old.cells); L.putStair(S.d, g, old.cells, E.dir); } return;
+        }
+        const n = cs.filter(c => !occ.has(c)), k = linkTo()[0], g = k !== 'none' && S.d.floors[S.d.floors.indexOf(f) + (k === 'up' ? 1 : -1)]; if (!n.length) return toast('ตรงนี้มีห้องหรือกำแพงอยู่', true);
+        L.putStair(S.d, f, n, E.dir); const why = g ? L.putStair(S.d, g, n, E.dir) : ''; if (why) toast(`วางแค่ชั้นนี้ เพราะ${g.name}${why}`, true);
+      }));
+      if (t === 'erase') {
+        const { hi, lo } = topArt(...p.u); let drag = false; const r = rectOp(p, '#cf5656', cs => commit(() => {
+          const x = new Set(cs), xs = cs.map(c => c.split(',').map(Number)), b = [Math.min(...xs.map(v => v[0])) * 10, Math.min(...xs.map(v => v[1])) * 10, Math.max(...xs.map(v => v[0])) * 10 + 10, Math.max(...xs.map(v => v[1])) * 10 + 10];
+          if (!drag) {
+            const drop = a => SEL.del(a); if (hi) return drop(hi);
+            const c = cs[0], solid = (hit && own(hit.r)) || f.halls.includes(c) || f.stairs.some(s => s.startsWith(c + ',') || s === c);
+            if (!solid) { if (landMap(seen()).has(c)) lay([c], ''); else if (lo) drop(lo); return; }
+          } else f.art = paintLand(art(), cs, '', null, R.nid).filter(a => { if (a.k === 'c') return true; const q = boxOf(a); return !(q[0] >= b[0] && q[1] >= b[1] && q[2] <= b[2] && q[3] <= b[3]); });
+          for (const m of rooms()) if (own(m) && m.f === f.id) m.cells = m.cells.filter(c => !x.has(c));
+          S.d.walls = S.d.walls.filter(w => !(own(w) && w.f === f.id && x.has(w.c)));
+          for (const c of cs) { const st = L.stairAt(S.d, f, c); if (st) st.floors.filter(g => g !== f).forEach(g => L.dropStair(g, [c])); } clean(f, cs);
+        }));
+        return { move: q => { if (q.c.join() !== p.c.join()) drag = true; r.move(q); }, up: r.up };
+      }
+      if (t === 'line') {
+        const a = [near(p.u[0]), near(p.u[1])]; let b = a;
+        return { move: q => { b = [near(q.u[0]), near(q.u[1])]; show({ k: 'l', m: E.line, p: [...a, ...b] }); }, up: () => { if (a.join() === b.join()) return ghost(''); commit(() => {
+          const L = art().at(-1), n = L && L.k === 'l' && !L.z && !L.s && L.m === E.line ? L.p.length : 0;
+          if (n && n < 590 && L.p[n - 2] === a[0] && L.p[n - 1] === a[1]) { if (L.p[0] === b[0] && L.p[1] === b[1] && n >= 6) L.z = 1; else L.p.push(...b); } else add({ k: 'l', m: E.line, p: [...a, ...b] });
+        }); } };
+      }
+      if (t === 'ground' && E.ground === 'rail') { // ราง: จุดอยู่กลางช่องเสมอ
+        const P = [[p.c[0] * 10 + 5, p.c[1] * 10 + 5]], mk = () => ({ k: 'g', m: 'rail', p: P.flat(), w: 10, s: 1 });
+        return { move: q => { const l = P.at(-1), n = [q.c[0] * 10 + 5, q.c[1] * 10 + 5]; if (n.join() === l.join()) return; if (P.length > 1 && P.at(-2).join() === n.join()) P.pop(); else if (P.length < 280) P.push(n); show(mk()); }, up: () => { if (P.length < 2) return ghost(''); commit(() => add({ ...mk(), p: thin(P, 0.5).flat() })); } };
+      }
+      if (t === 'ground') {
+        const how = E.brush, m = E.ground === 'none' ? '' : E.ground, at = q => [q.u[0] / 10, q.u[1] / 10], sheet = frameOf(S.d), ok = c => { const [x, y] = c.split(',').map(Number); return x >= sheet[0] && x < sheet[2] && y >= sheet[1] && y < sheet[3]; }; if (!ok(p.c.join(','))) { const o = pan(p); return o; } let S1 = new Set(), l = at(p);
+        const see = () => { const c = [...S1].filter(ok); ghost(m ? `<g opacity=".85">${under([{ k: 'c', m, p: toRuns(c), o: 1 }])}</g>` : c.map(k => { const [x, y] = k.split(','); return `<rect x="${x * C}" y="${y * C}" width="${C}" height="${C}" fill="#cf5656" fill-opacity=".4"/>`; }).join('')); };
+        if (how === 'fill') { S1 = floodLand(p.c.join(','), landMap(seen()), new Set(S.d.walls.filter(w => w.f === f.id).map(w => w.c)), sheet); } else S1 = how === 'rect' ? new Set(cellsIn(p.c, p.c)) : strokeCells(l, l, +how);
+        see();
+        return { move: q => { if (how === 'fill') return; if (how === 'rect') { const w = Math.abs(q.c[0] - p.c[0]) + 1, h = Math.abs(q.c[1] - p.c[1]) + 1; if (w * h <= 10000) S1 = new Set(cellsIn(p.c, q.c)); } else { const n = at(q); strokeCells(l, n, +how).forEach(c => S1.add(c)); l = n; } see(); },
+          up: () => commit(() => lay([...S1].filter(ok), m)) };
+      }
+      if (t === 'pen') {
+        const P = [p.u.map(Math.round)], mk = (pts, z) => ({ k: 'l', m: E.line, p: pts.flat(), s: 1, ...(z ? { z: 1 } : {}) });
+        return { move: q => { const n = q.u.map(Math.round), l = P.at(-1); if (Math.hypot(n[0] - l[0], n[1] - l[1]) < 2) return; P.push(n); show(mk(P)); }, up: () => {
+          let pts = thin(P, 1.2); for (let k = 2; pts.length > 280; k *= 1.6) pts = thin(P, k);
+          const [a, b] = [P[0], P.at(-1)], loop = P.length > 8 && Math.hypot(a[0] - b[0], a[1] - b[1]) < 9;
+          if (pts.length < 2) return ghost('');
+          if (loop) while (pts.length > 3 && Math.hypot(pts[0][0] - pts.at(-1)[0], pts[0][1] - pts.at(-1)[1]) < 12) pts = pts.slice(0, -1);
+          commit(() => add(mk(pts, loop && pts.length > 2)));
+        } };
+      }
+      if (t === 'shape') {
+        const a = [near(p.u[0]), near(p.u[1])], mk = b => ({ k: 'l', m: E.line, z: 1, ...(E.fill ? { f: E.fill } : {}), p: shapePts(E.shape, Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.abs(b[0] - a[0]), Math.abs(b[1] - a[1])) });
+        const [dw, dh] = SHAPES[E.shape][2]; let b = null;
+        const size = b2 => `<text x="${(a[0] + b2[0]) / 2 * U}" y="${Math.min(a[1], b2[1]) * U - 8}" font-size="15" font-weight="700" text-anchor="middle" fill="#0c5a6d">${Math.abs(b2[0] - a[0]) / 10}×${Math.abs(b2[1] - a[1]) / 10}</text>`;
+        return { move: q => { b = [near(q.u[0]), near(q.u[1])]; const s = mk(b); ghost(under([s]) + over([s]).join('') + size(b)); }, up: () => commit(() => { if (!b || Math.abs(b[0] - a[0]) < 10 || Math.abs(b[1] - a[1]) < 10) b = [a[0] + dw * 10, a[1] + dh * 10]; add(mk(b)); }) };
+      }
+      if (t === 'stamp') {
+        const s = STAMPS[E.stamp], base = s[1] * +E.size, plant = PLANTS.includes(E.stamp), out = [];
+        const put = (x, y) => { const v = plant && out.length ? 0.75 + Math.random() * 0.5 : 1, j = plant && out.length ? base * 0.25 : 0; out.push({ k: 's', m: E.stamp, p: [Math.round(x + (Math.random() - 0.5) * j), Math.round(y + (Math.random() - 0.5) * j)], w: Math.max(3, Math.round(base * v)), r: !plant ? 0 : ['mushroom', 'stalag', 'crystal'].includes(E.stamp) ? (Math.floor(Math.random() * 24) + 348) % 360 : Math.floor(Math.random() * 360) }); ghost(over(out)[0]); };
+        put(...p.u); let l = p.u;
+        return { move: q => { if (!plant) { out.length = 0; put(...q.u); return; } if (out.length < 150 && Math.hypot(q.u[0] - l[0], q.u[1] - l[1]) >= base * 0.8) { l = q.u; put(...q.u); } }, up: () => commit(() => { let id; for (const x of out) id = add(x); if (!plant && id) E.art = id; }) };
+      }
+      if (t === 'text') { const w = Math.round(9 * +E.size); askText('', v => commit(() => add({ k: 't', p: p.u.map(Math.round), w, t: v }))); return null; }
+      return null;
+    }
+    box.oncontextmenu = e => { e.preventDefault(); if (me()) openMenu(e, at(e)); };
+    box.onpointerdown = e => {
+      if (e.button > 1) return; e.preventDefault(); const a = document.activeElement; if (a && a !== document.body && a.closest('.plan')) { a.blur(); if (typing(a)) return; } // ออกจากช่องกรอก คีย์ลัดจะได้ใช้ได้
+      box.setPointerCapture(e.pointerId); ptr.set(e.pointerId, at(e));
+      if (ptr.size === 2) { op = null; ghost(''); const [a, b] = [...ptr.values()]; pinch = { d: Math.hypot(a.px - b.px, a.py - b.py), x: (a.px + b.px) / 2, y: (a.py + b.py) / 2 }; return; }
+      if (ptr.size === 1) op = start(at(e), e);
+    };
+    box.onpointermove = e => {
+      // กด Space ค้างแล้วขยับเมาส์ เลื่อนได้เลยโดยไม่ต้องคลิก
+      if (!ptr.has(e.pointerId)) { hover(at(e)); if (E.space && last) { E.view.x -= (e.clientX - last[0]) / E.view.z; E.view.y -= (e.clientY - last[1]) / E.view.z; look(); } last = [e.clientX, e.clientY]; return; }
+      last = [e.clientX, e.clientY]; ptr.set(e.pointerId, at(e));
+      if (pinch && ptr.size === 2) { const [a, b] = [...ptr.values()], d = Math.hypot(a.px - b.px, a.py - b.py), x = (a.px + b.px) / 2, y = (a.py + b.py) / 2; E.view.x -= (x - pinch.x) / E.view.z; E.view.y -= (y - pinch.y) / E.view.z; zoom(d / Math.max(1, pinch.d), x, y); pinch = { d, x, y }; return; }
+      if (op) for (const c of e.getCoalescedEvents?.() || [e]) op.move(at(c));
+    };
+    const end = (e, ok) => { ptr.delete(e.pointerId); if (pinch) { if (!ptr.size) pinch = null; return; } const o = op; op = null; if (o && ok) o.up(); else if (o) ghost(''); };
+    box.onpointerup = e => end(e, true); box.onpointercancel = e => end(e, false);
+    box.onwheel = e => { e.preventDefault(); const p = at(e); zoom(Math.exp(-Math.max(-60, Math.min(60, e.deltaY * (e.deltaMode ? 20 : 1))) * 0.004), p.px, p.py); const m = svg.querySelector('#mk'); m.innerHTML = marks(); };
+  }
+
+  /* ---------- แก้ของ ---------- */
+  function resize(a, b, kx, ky) {
+    if (a.k === 's' || a.k === 't') { const k = Math.max(kx, ky); return { ...a, w: Math.max(3, Math.min(400, Math.round(a.w * k))) }; }
+    return { ...a, p: a.p.map((v, i) => Math.round(b[i % 2] + (v - b[i % 2]) * (i % 2 ? ky : kx))), ...(a.k === 'g' ? { w: Math.max(3, Math.min(400, Math.round(a.w * Math.sqrt(kx * ky)))) } : {}) };
+  }
+  const deny = t => { if (t) toast('วางไม่ได้: ' + t, true); return !t; };
+  const shift = (r, dx, dy) => deny(L.moveRoom(S.d, r, floor(), floor(), dx, dy));
+  /** ย้ายห้องไปอีกชั้น ที่เดิมถ้าว่าง ไม่ว่างก็หาที่ใกล้ที่สุด */
+  function toFloor(r, id) {
+    commit(() => {
+      const from = floor(), to = S.d.floors.find(x => x.id === id); let why = L.moveRoom(S.d, r, from, to, 0, 0);
+      if (why) { const P = r.cells.map(c => c.split(',').map(Number)); for (let q = 1; q < 40 && why; q++) for (const [dx, dy] of [[q, 0], [-q, 0], [0, q], [0, -q], [q, q], [-q, -q]]) if (why) why = L.moveRoom(S.d, r, from, to, dx, dy); void P; }
+      if (deny(why)) { S.floor = id; S.sel = r.id; }
+    });
+  }
+  const stairNow = () => (E.st ? L.stairAt(S.d, floor(), E.st) : null);
+  const deco = (r, on) => commit(() => { const n = on ? L.furnish(S.d, floor(), r) : L.clearFurnish(floor(), r); if (!n) toast(on ? 'ห้องนี้ไม่มีที่ว่างพอวางของ' : 'ห้องนี้ไม่มีของที่เว็บจัดไว้'); });
+  /* ---------- เมนูคลิกขวา ---------- */
+  let ctx = null;
+  const shutMenu = () => { ctx?.remove(); ctx = null; };
+  function menu(e, title, list) {
+    shutMenu(); ctx = document.createElement('div'); ctx.className = 'ctx'; ctx.setAttribute('role', 'menu'); ctx.innerHTML = `<b>${esc(title)}</b>`;
+    for (const [t, fn, cls] of list.filter(Boolean)) { const n = document.createElement('button'); n.type = 'button'; n.setAttribute('role', 'menuitem'); n.textContent = t; n.className = cls || ''; n.onclick = ev => { ev.stopPropagation(); shutMenu(); fn(); }; ctx.append(n); }
+    document.body.append(ctx); const w = ctx.offsetWidth, h = ctx.offsetHeight; ctx.style.left = Math.max(6, Math.min(e.clientX, innerWidth - w - 6)) + 'px'; ctx.style.top = Math.max(6, Math.min(e.clientY, innerHeight - h - 6)) + 'px'; ctx.querySelector('button')?.focus({ preventScroll: true });
+  }
+  function openMenu(e, p) {
+    const f = floor(), hit = R.occupied(S.d, f.id).get(p.c.join(',')), { hi, lo } = topArt(...p.u), room = hit && hit.kind !== 'walls' && own(hit.r) ? hit.r : null, st = L.stairAt(S.d, f, p.c.join(','));
+    S.tool = 'move'; E.art = ''; S.sel = ''; E.st = '';
+    const a = hi || (!room && !st && lo);
+    if (a && isOpen(a)) { E.art = a.id; refresh(); return menu(e, artName(a), [['สลับด้านที่เปิด', () => DO.oturn('side')], ['สลับบานพับ', () => DO.oturn('hinge')], ['ลบ', () => DO.sel('del'), 'danger']]); }
+    if (a) { E.art = a.id; refresh(); return menu(e, artName(a), [a.k === 't' ? ['แก้ข้อความ', () => DO.sel('retext')] : ['หมุน', () => DO.sel('rot')], ['ทำสำเนา', () => DO.sel('dup')], ['ไว้บนสุด', () => DO.sel('front')], ['ไว้ล่างสุด', () => DO.sel('back')], room && [`เลือกห้อง ${nameOf(room)}`, () => { E.art = ''; S.sel = room.id; refresh(); }], ['ลบ', () => DO.sel('del'), 'danger']]); }
+    if (room) { S.sel = room.id; refresh(); return menu(e, nameOf(room), [['แก้รูปห้อง', () => { S.sel = room.id; S.tool = 'draw'; refresh(); }], ['จัดของในห้อง', () => deco(room, true)], ['เอาของที่เว็บจัดออก', () => deco(room, false)], ...S.d.floors.filter(x => x !== f).map(x => [`ย้ายไป${x.name}`, () => toFloor(room, x.id)]), ['เก็บออกจากผัง', () => DO.unplace(room.id), 'danger']]); }
+    if (st) { E.st = p.c.join(','); refresh(); return menu(e, 'บันได', [['หมุน', () => DO.strot()], !st.up && S.d.floors[S.d.floors.indexOf(f) + 1] && ['เชื่อมขึ้นชั้นบน', () => DO.stlink('up')], !st.down && S.d.floors[S.d.floors.indexOf(f) - 1] && ['เชื่อมลงชั้นล่าง', () => DO.stlink('down')], ['ลบบันไดทุกชั้นที่เชื่อมกัน', () => DO.stdel(), 'danger']]); }
+    refresh(); const wait = rooms().filter(r => own(r) && !r.cells.length && !(r.key && ROOM[r.key].noplan)).slice(0, 8);
+    menu(e, f.name, [...wait.map(r => [`วาง ${nameOf(r)} ตรงนี้`, () => DO.auto(r.id, p)]), ['พอดีจอ', () => DO.zoom('fit')]]);
+  }
+  /** วางประตูหรือหน้าต่าง: ทับของเดิมบนผนังช่วงนั้น แตะซ้ำที่เดิมด้วยแบบเดิม = สลับบานพับ */
+  function putOpen(n) {
+    const f = floor(), old = clash(f, n), same = old.find(a => a.m === n.m && a.w === n.w && a.r === n.r && a.p.join() === n.p.join());
+    if (same) { if (same.h) delete same.h; else same.h = 1; return; } f.art = art().filter(a => !old.includes(a)); add(n);
+  }
+  /** เปลี่ยนชิ้นเดิมให้ไปอยู่ตามที่ดูดได้ */
+  function fitOpen(a, n) { const h = homeOf(a), id = a.id; for (const k of ['a', 'e', 'h']) delete a[k]; Object.assign(a, n, { id }); const x = clash(h, a); h.art = h.art.filter(v => !x.includes(v)); }
+  const reOpen = (a, { w = a.w, m = a.m, side = 1, along = 0, h = a.h } = {}) => { const n = snapOpen(S.d, floor(), besideOf(a, side, along), m, w, { h, reach: 0.4 }); if (n) fitOpen(a, n); else Object.assign(a, { m, w, h: h ? 1 : 0, r: side < 0 ? ((a.r || 0) + 180) % 360 : a.r || 0 }); };
+  const turn = (a, fn) => { const b = boxOf(a), cx = (b[0] + b[2]) / 2, cy = (b[1] + b[3]) / 2; a.p = pairs(a.p).flatMap(([x, y]) => fn(x - cx, y - cy).map((v, i) => Math.round(v + (i ? cy : cx)))); };
+  const SEL = {
+    rot: a => { if (a.k === 's') a.r = ((a.r || 0) + 45) % 360; else if (a.k !== 't') turn(a, (x, y) => [-y, x]); },
+    flip: a => { if (a.k === 's') a.r = ((a.r || 0) + 180) % 360; else if (a.k !== 't') turn(a, (x, y) => [-x, y]); },
+    big: a => Object.assign(a, resize(a, boxOf(a), 1.2, 1.2)), small: a => Object.assign(a, resize(a, boxOf(a), 1 / 1.2, 1 / 1.2)),
+    dup: a => { const n = JSON.parse(JSON.stringify(a)); n.id = R.nid(); n.p = n.p.map(v => v + 10); homeOf(a).art.push(n); E.art = n.id; },
+    front: a => { const h = homeOf(a); h.art = [...h.art.filter(x => x !== a), a]; }, back: a => { const h = homeOf(a); h.art = [a, ...h.art.filter(x => x !== a)]; },
+    del: a => { const h = homeOf(a), on = a.k === 'l' ? onLine(h, a) : []; h.art = h.art.filter(x => x !== a && !on.includes(x)); E.art = ''; },
+  };
+  const top = () => { const p = document.querySelector('.pane'); if (p) p.scrollTop = 0; };
+  const DO = {
+    olen: v => { E.lens[E.open] = v; refresh(); }, olen2: v => commit(() => reOpen(picked(), { w: +v })), open2: v => commit(() => reOpen(picked(), { m: v })),
+    oturn: v => commit(() => { const a = picked(); reOpen(a, v === 'side' ? { side: -1 } : { h: a.h ? 0 : 1 }); }),
+    undo: () => step(E.undo, E.redo), redo: () => step(E.redo, E.undo),
+    full: () => { E.full = !E.full; document.body.classList.toggle('nofull', E.full); refresh(); },
+    zoom: v => { if (v === 'fit') { fit(); paint(); } else { zoom(v === 'in' ? 1.35 : 1 / 1.35); paint(); } },
+    sel: k => { const a = picked(); if (!a) return; if (k === 'retext') return askText(a.t, v => commit(() => { a.t = v; })); commit(() => { delete a.a; SEL[k](a); }); },
+    aline: k => commit(() => { picked().m = k; }), aground: k => commit(() => { picked().m = k; }), afill: k => commit(() => { if (k) picked().f = k; else delete picked().f; }),
+    mode: k => { const m = MODES.find(x => x[0] === k); S.tool = E.last[k] || m[3][0][0]; E.art = ''; if (k !== 'room' && k !== 'select') S.sel = ''; top(); refresh(); },
+    ghost: () => { const k = gkey(floor()); E.ghost[k] = !E.ghost[k]; refresh(); },
+    trim: () => { const g = groundOf(S.d), b = used(S.d, S.d.floors, 1); if (!b) return toast('ผังยังว่างอยู่', true); const c = used(S.d), land = used({ ...S.d, basics: [], specials: [], walls: [], floors: S.d.floors.map(f => ({ ...f, halls: [], stairs: [], art: (f.art || []).filter(a => a.k === 'c') })) });
+      commit(() => { g.fr = b.map((v, i) => (land && land[i] === c[i] ? c[i] : v)); if (g.fr[2] - g.fr[0] < 4) g.fr[2] = g.fr[0] + 4; if (g.fr[3] - g.fr[1] < 4) g.fr[3] = g.fr[1] + 4; }); fit(); paint(); },
+    snapland: () => commit(() => { let n = 0; for (const h of new Set([floor(), baseOf(S.d, floor())])) for (const a of (h.art || []).filter(x => x.k === 'g' && x.m !== 'rail')) { const sh = isShared(a); h.art = paintLand(h.art.filter(x => x !== a), snapFree(a, (g, x, y) => hits(g, x, y)), a.m, sh ? 0 : 1, R.nid); n++; } toast(`จัดพื้นที่ ${n} ชิ้นให้ลงช่องแล้ว กดเลิกทำได้`); }),
+    deco: id => deco(find(id), true), undeco: id => deco(find(id), false), tofloor: id => toFloor(find(S.sel), id),
+    decoall: () => commit(() => { const L2 = rooms().filter(r => own(r) && r.f === floor().id && r.cells.length); L2.forEach(r => L.furnish(S.d, floor(), r)); toast(L2.length ? `จัดของให้ ${L2.length} ห้องแล้ว กดเลิกทำได้` : 'ชั้นนี้ยังไม่มีห้อง', !L2.length); }),
+    doors: () => commit(() => { const x = L.doorless(S.d, own); x.forEach(r => L.addDoor(S.d, r)); toast(`ใส่ประตูให้ ${x.length} ห้องแล้ว`); }),
+    strot: () => commit(() => { const st = stairNow(), o = ['n', 'e', 's', 'w', 'c'], d = o[(o.indexOf(st.d) + 1) % 5]; for (const f of st.floors) { L.dropStair(f, st.cells); L.putStair(S.d, f, st.cells, d); } }),
+    stdel: () => commit(() => { const st = stairNow(); for (const f of st.floors) L.dropStair(f, st.cells); E.st = ''; }),
+    stlink: k => commit(() => { const st = stairNow(), g = S.d.floors[S.d.floors.indexOf(floor()) + (k === 'up' ? 1 : -1)]; if (k === 'up' ? st.up : st.down) L.dropStair(g, st.cells); else deny(L.putStair(S.d, g, st.cells, st.d).replace(/^ติด/, `${g.name}: ติด`)); }),
+    auto: (id, p) => commit(() => { const r = find(id), v = E.view, f = floor(), cs = R.autoPlace(S.d, f.id, r, r.key ? R.sizeOf(r) : r.size, p ? [p.x, p.y] : [v.x + W / v.z / 2, v.y + H / v.z / 2]); if (!cs) return toast('ไม่มีที่ว่างแถวนี้ เลื่อนผังไปที่ว่างแล้วลองใหม่', true); r.f = f.id; r.cells = cs; clean(f, cs); S.sel = id; }),
+    unplace: id => commit(() => { const r = find(id); r.cells = []; r.f = ''; }),
+    copyart: () => commit(() => { const p = refOf(floor()); floor().art = [...art(), ...p.art.filter(a => a.k === 'l').map(a => ({ ...JSON.parse(JSON.stringify(a)), id: R.nid() }))].slice(0, 800); }),
+  };
+  const act = v => { const i = v.indexOf('|'), k = v.slice(0, i), x = v.slice(i + 1); if (DO[k]) DO[k](x); else { E[k] = x; refresh(); } };
+  const ARROW = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
+  const nudgeStair = (st, dx, dy) => { if (deny(L.moveStair(S.d, st, dx, dy))) { const [x, y] = E.st.split(',').map(Number); E.st = `${x + dx},${y + dy}`; } };
+  /** ลูกศรขยับสิ่งที่เลือก / Shift + ลูกศรปรับขนาดห้อง */
+  function nudge([dx, dy], big) {
+    const a = picked(), r = find(S.sel), st = stairNow();
+    if (a && isOpen(a)) commit(() => { const t = ((a.r || 0) * Math.PI) / 180; reOpen(a, { along: Math.sign(Math.round((dx * Math.cos(t) + dy * Math.sin(t)) * 10)) * 0.5 }); });
+    else if (a) commit(() => { const k = big ? 10 : 2, n = a.p.map((v, i) => v + (i % 2 ? dy : dx) * k); if (inReach(n)) { a.p = n; delete a.a; } });
+    else if (r && r.f === floor().id && r.cells.length && own(r)) { const q = big && L.rectOf(r); if (big && !q) return false; commit(() => (big ? deny(L.resizeRoom(S.d, floor(), r, [q[0], q[1], q[2] + dx, q[3] + dy], capOf(r))) : shift(r, dx, dy))); } else if (st) commit(() => nudgeStair(st, dx, dy)); else return false;
+    return true;
+  }
+  addEventListener('pointerdown', e => { if (ctx && !ctx.contains(e.target)) shutMenu(); }, true); addEventListener('wheel', shutMenu, { passive: true }); addEventListener('hashchange', shutMenu);
+  addEventListener('keydown', e => { if (ctx && e.key === 'Escape') { e.stopImmediatePropagation(); shutMenu(); } }, true);
+  addEventListener('keydown', e => {
+    if (S.tab !== 'plan' || !S.d || !document.querySelector('#plan') || typing(e.target) || document.querySelector('dialog[open]')) return;
+    if (e.key === 'Escape' && E.full) return DO.full();
+    if (!me()) return;
+    if (e.code === 'Space' && document.querySelector('#plan:hover')) { e.preventDefault(); E.space = true; box?.classList.add('grab'); }
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') { e.preventDefault(); e.shiftKey ? DO.redo() : DO.undo(); } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'y') { e.preventDefault(); DO.redo(); } else if (S.tool === 'move' && e.target.tagName !== 'SELECT' && ARROW[e.key] && nudge(ARROW[e.key], e.shiftKey)) e.preventDefault(); else if ((e.key === 'Delete' || e.key === 'Backspace') && S.tool === 'move' && picked()) { e.preventDefault(); act('sel|del'); }
+  });
+  addEventListener('keyup', e => { if (e.code === 'Space' && E.space) { e.preventDefault(); E.space = false; box?.classList.remove('grab'); } });
+  addEventListener('blur', () => { E.space = false; box?.classList.remove('grab'); });
+  return { html, wire, act, tidy, floor, reset: () => { E.undo = []; E.redo = []; E.art = ''; E.st = ''; shutMenu(); }, leave: () => { shutMenu(); E.full = false; document.body.classList.remove('nofull'); }, toggle: (k, v) => {
+    if (k === 'only') { E.only[onlyKey()] = v; refresh(); } else if (k === 'aonly') commit(() => { const a = picked(), h = homeOf(a), to = v ? floor() : baseOf(S.d, floor()); a.o = v ? 1 : 0; if (h !== to) { h.art = h.art.filter(x => x !== a); to.art = [...(to.art || []), a]; } }); else { E[k] = v; refresh(); }
+  }, settle, commit };
+}

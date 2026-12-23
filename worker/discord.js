@@ -1,0 +1,70 @@
+// โพสต์ลง forum Bastion ผ่าน webhook ของ Tally (secret: DISCORD_WEBHOOK)
+import { postText } from '../js/rules.js';
+
+const UA = 'DiscordBot (https://github.com/PaXBuKeD/halcyon-bastion, 1.0)';
+const GOLD = 0xe0a94a, COLOR = { build: 0x4690cf, turn: 0x62a552, haunt: 0x9a78dd };
+const TITLE = { build: '🔨 ก่อสร้าง', turn: '🏡 Bastion turn', haunt: '👻 เหตุการณ์ผีสิง' };
+const cut = (s, n) => (s.length > n ? s.slice(0, n - 1) + '…' : s);
+const wait = ms => new Promise(r => setTimeout(r, ms));
+
+async function hook(env, method, path, query, payload, files = []) {
+  const u = new URL(env.DISCORD_WEBHOOK.trim().replace(/\/$/, '') + path);
+  for (const [k, v] of Object.entries(query)) if (v) u.searchParams.set(k, v);
+  for (let i = 0; ; i++) {
+    let body, headers = { 'User-Agent': UA };
+    if (files.length) { body = new FormData(); body.set('payload_json', JSON.stringify(payload)); files.forEach((f, n) => body.set(`files[${n}]`, f.file, `plan-${n}.png`)); } else { body = JSON.stringify(payload); headers['Content-Type'] = 'application/json'; }
+    const r = await fetch(u, { method, headers, body });
+    if (r.status === 429 && i < 2) { const j = await r.json().catch(() => ({})); await wait(Math.min(4000, (Number(j.retry_after) || 1) * 1000 + 100)); continue; }
+    if (r.ok) return r.status === 204 ? {} : r.json();
+    const j = await r.json().catch(() => ({}));
+    throw Object.assign(new Error(`Discord ${r.status} ${j.code || ''} ${j.message || ''}`), { gone: r.status === 404 || [10003, 10008].includes(j.code) });
+  }
+}
+
+/** หัวโพสต์: สรุปฐาน + ภาพผังแต่ละชั้น */
+export function headPayload(doc, link, files = []) {
+  const cover = doc.images[0] && doc.images[0].url;
+  const embeds = [{
+    title: cut(doc.name, 250), url: link, color: GOLD, description: cut(postText(doc), 3900),
+    ...(files[0] ? { image: { url: 'attachment://plan-0.png' } } : {}), ...(cover ? { thumbnail: { url: cover } } : {}),
+    footer: { text: files[0] ? `ผัง: ${files[0].name} · อัปเดตเองทุกครั้งที่แก้ฐานในเว็บ` : 'อัปเดตเองทุกครั้งที่แก้ฐานในเว็บ' }, timestamp: new Date(doc.updated).toISOString(),
+  }, ...files.slice(1).map((f, i) => ({ title: cut(`ผัง: ${f.name}`, 250), color: GOLD, image: { url: `attachment://plan-${i + 1}.png` } }))];
+  const ids = doc.members.map(m => m.uid).filter(x => /^\d{5,25}$/.test(x));
+  return { content: ids.map(x => `<@${x}>`).join(' '), embeds, attachments: files.map((f, id) => ({ id, filename: `plan-${id}.png` })), allowed_mentions: { users: ids } };
+}
+export function logPayload(doc, l) {
+  const m = doc.members.find(x => x.id === l.o);
+  return { embeds: [{ author: { name: cut(m ? m.char : doc.name, 250) }, title: TITLE[l.kind], color: COLOR[l.kind], description: cut(l.text, 4000), timestamp: new Date(l.ts).toISOString() }], allowed_mentions: { parse: [] } };
+}
+
+/**
+ * ทำให้ thread ตรงกับเว็บ: สร้าง thread ถ้ายังไม่มี, แก้หัวโพสต์ (เฉพาะตอนมี files ส่งมา), โพสต์บันทึกที่ยังไม่ได้ส่ง
+ * เรียกซ้ำได้ ของที่ส่งไปแล้วไม่ส่งซ้ำ
+ */
+export async function sync(store, env, id, files = null) {
+  if (!env.DISCORD_WEBHOOK) return false;
+  const save = async fn => { for (let i = 0; i < 6; i++) { const row = await store.get(id); if (!row) return null; if (fn(row.doc) === false) return null; if (await store.update(row.doc, row.ver)) return row.doc; } return null; };
+  // กันสร้าง thread ซ้ำเมื่อกดพร้อมกัน
+  let doc = null;
+  for (let i = 0; i < 5 && !doc; i++) { doc = await save(d => { d.post = d.post || {}; if (d.post.lock > Date.now() - 25000) return false; d.post.lock = Date.now(); return true; }); if (!doc) { if (!await store.get(id)) return false; await wait(700); } }
+  if (!doc) return false;
+  const P = { ...doc.post }, sent = [], link = env.SITE_URL + '#/b/' + id; let err = null;
+  try {
+    if (files) {
+      const payload = headPayload(doc, link, files);
+      for (let i = 0; i < 2; i++) try {
+        if (P.thread && P.msg) await hook(env, 'PATCH', '/messages/' + P.msg, { thread_id: P.thread }, payload, files);
+        else if (P.thread) P.msg = (await hook(env, 'POST', '', { wait: 'true', thread_id: P.thread }, payload, files)).id;
+        else { const r = await hook(env, 'POST', '', { wait: 'true' }, { ...payload, thread_name: cut(doc.name, 95), ...(env.FORUM_TAG ? { applied_tags: [env.FORUM_TAG] } : {}) }, files); P.thread = r.channel_id; P.msg = r.id; }
+        P.v = doc.pv || 0; break;
+      } catch (e) { if (!e.gone || i || !P.thread) throw e; P.thread = P.msg = ''; } // thread หรือหัวโพสต์ถูกลบไปแล้ว สร้างใหม่
+    }
+    if (P.thread) for (const l of doc.log.filter(x => !x.sent).sort((a, b) => a.ts - b.ts).slice(0, 10)) { await hook(env, 'POST', '', { wait: 'true', thread_id: P.thread }, logPayload(doc, l)); sent.push(l.id); }
+  } catch (e) { err = e; console.error(e.message); }
+  await save(d => { d.post = { thread: P.thread || '', msg: P.msg || '', v: P.v || 0, lock: 0 }; if (P.thread) d.thread = `https://discord.com/channels/${env.GUILD_ID}/${P.thread}`; for (const l of d.log) if (sent.includes(l.id)) l.sent = 1; });
+  return !err;
+}
+/** บอกใน thread ว่าฐานถูกลบออกจากเว็บ (ไม่ลบ thread) */
+export async function goodbye(env, doc) {
+  if (env.DISCORD_WEBHOOK && doc.post && doc.post.thread) await hook(env, 'POST', '', { thread_id: doc.post.thread }, { content: '🏚️ Bastion นี้ถูกลบออกจากเว็บแล้ว', allowed_mentions: { parse: [] } }).catch(e => console.error(e.message));
+}
