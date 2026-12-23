@@ -54,7 +54,7 @@ export function makePicker({ dlg, close, toast, done }) {
   const how = () => P.pick.split(':')[0];
   const b = (v, t, cls = '', x = '') => `<button type="button" class="${cls}" data-act="pk" data-v="${esc(v)}" ${x}>${t}</button>`;
   const chips = (k, L) => (L.length > 1 ? `<div class="chips">${b(`${k}|`, 'ทั้งหมด', '', `aria-pressed="${!P[k]}"`)}${L.map(([v, t]) => b(`${k}|${v}`, esc(t), '', `aria-pressed="${P[k] === v}"`)).join('')}</div>` : '');
-  const list = () => { const q = P.q.trim().toLowerCase(), h = how(); return choices(P.pick, P).filter(x => (!q || x[0].toLowerCase().includes(q)) && (!P.cat || (h === 'magic' ? x[1] === P.cat : h === 'spell' ? String(x[1]) === P.cat : h === 'gear' ? x[3].includes(P.cat) : x[2] === P.cat))); };
+  const list = () => { const q = P.q.trim().toLowerCase(), h = how(); return choices(P.pick, P).filter(x => (!q || x[0].toLowerCase().includes(q) || (h === 'spell' && q.length > 1 && x[5].toLowerCase().startsWith(q))) && (!P.cat || (h === 'magic' ? x[1] === P.cat : h === 'spell' ? String(x[1]) === P.cat : h === 'gear' ? x[3].includes(P.cat) : x[2] === P.cat))); };
   const filters = () => {
     const h = how(), L = choices(P.pick, P); if (h === 'magic') return chips('cat', Object.entries(RAR).map(([k, r]) => [k, r[1]])); if (h === 'spell') return chips('cat', [...new Set(L.map(s => s[1]))].map(n => [String(n), LV(n)]));
     if (h === 'cart') return chips('cat', Object.entries(CATS)); const T = P.pick === 'gear:*' ? letters(P.opt) : ''; return chips('cat', [...T].map(k => [k, TOOL[k].replace(/ (Tools|Supplies)$/, '')]));
@@ -69,7 +69,7 @@ export function makePicker({ dlg, close, toast, done }) {
   };
   const LIST = () => { const L = P.base ? BASES[magic.get(P.base)[5]].map(n => gear.get(n)).filter(g => g[0].toLowerCase().includes(P.q.trim().toLowerCase())) : list(); return L.length ? L.map(g => (P.base ? b(`base|${g[0]}`, `<b>${esc(g[0])}</b><small>${CATS[g[2]]}</small><em>${coin(g[1])}</em>`, 'pk') : row(g))).join('') : `<p class="empty">ไม่เจอในรายการ${P.base ? '' : ' พิมพ์เองได้ด้านล่าง'}</p>`; };
   const FOOT = () => { if (how() !== 'cart') return ''; const s = cartSum(P.cart); return `<div class="basket"><span>${P.cart.length ? esc(cartText(P.cart)) : 'ยังไม่ได้เลือก'}</span><b${P.cap && s > P.cap ? ' class="over"' : ''}>${coin(Math.round(s * 100))}${P.cap ? ` / ${P.cap.toLocaleString('en-US')} GP` : ''}</b></div>`; };
-  const note = () => (how() === 'spell' ? 'Spell จากหนังสือ partner ยังไม่มีในรายการ ให้พิมพ์ชื่อเอง' : how() === 'mount' ? 'DM กำหนดว่ามีสัตว์อะไรขาย' : P.pick === 'gear:*' ? 'แสดงเฉพาะของที่ใช้ Tool ในห้องนี้' : '');
+  const note = () => (how() === 'spell' ? 'ตัวย่อด้านขวาคือหนังสือที่ใช้ ค้นด้วยตัวย่อได้ เช่น GH' : how() === 'mount' ? 'DM กำหนดว่ามีสัตว์อะไรขาย' : P.pick === 'gear:*' ? 'แสดงเฉพาะของที่ใช้ Tool ในห้องนี้' : '');
   function draw() {
     const h = how(), keep = document.querySelector('#dlg .plist')?.scrollTop || 0;
     dlg(`<div class="pick"><h2>${P.base ? esc(P.base) + ': เลือกของพื้นฐาน' : TITLE[h]}</h2><p class="mut">${P.base ? 'ราคาของพื้นฐานจ่ายเต็มเพิ่มจากค่าสร้าง (R05)' : note()}</p><input type="search" data-pk placeholder="ค้นหาชื่อ" aria-label="ค้นหาชื่อ" value="${esc(P.q)}">${P.base ? '' : filters()}

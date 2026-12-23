@@ -1,5 +1,5 @@
 // สร้าง js/items.js (ชื่อ ราคา Rarity เท่านั้น ไม่มีคำอธิบายจากหนังสือ) จากโฟลเดอร์ data ที่ดาวน์โหลดไว้นอก repo
-// node scripts/make_items.mjs <โฟลเดอร์ data>   รันใหม่เมื่อ C01/C04/R04/R05 เปลี่ยน หรือมีหนังสือเพิ่ม
+// node scripts/make_items.mjs <โฟลเดอร์ data> <โฟลเดอร์หนังสือ partner>   รันใหม่เมื่อ C01/C04/R04/R05 เปลี่ยน หรือมีหนังสือเพิ่ม
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 const dir = process.argv[2], J = f => JSON.parse(readFileSync(join(dir, f), 'utf8'));
@@ -55,19 +55,24 @@ for (const v of variants) {
 magic.sort((a, b) => a[0].localeCompare(b[0]));
 
 /* ---------- Spell ของ Cleric และ Wizard ---------- */
-// ลำดับหนังสือตาม C04 เล่มที่อยู่บนกว่าใช้ก่อน (หนังสือ partner ไม่มีในข้อมูลชุดนี้ ผู้เล่นพิมพ์ชื่อเอง)
+// ลำดับหนังสือตาม C04 เล่มที่อยู่บนกว่าใช้ก่อน (ทางการยุค 2024 → partner → ทางการยุค 2014)
 const BOOK = { XPHB: "PHB'24", AU: 'AU', FRHoF: 'FRHoF', EFA: 'EFA', WoW: 'WoW', XGE: 'XGE', TCE: 'TCE', FTD: 'FTD', SCC: 'SCC', BMT: 'BMT', AAG: 'AAG', EGW: 'EGW', IDRotF: 'IDRotF', GGR: 'GGR', AI: 'AI' };
-const NEWER = { 'Mold Earth': 'FoEQ', 'Absorb Elements': 'FoEQ' };
+const BREW = [ // [ไฟล์, รหัสในไฟล์, ตัวย่อในแคมเปญ]
+  ['collection/D&D Beyond; D&D Beyond Drops', 'DnDBeyondDrops', 'BndD'], ["collection/Ghostfire Gaming; Grim Hollow - Player's Guide - 2024", 'GrimHollowPG24', "GH:PG'24"], ['collection/Avantris; Crooked Moon', 'CrookedMoon24', "TCM'24"],
+  ["collection/Mage Hand Press; Valda's Spire of Secrets - Player Pack", 'ValdaPlayerPack', 'VSS:PP1'], ["collection/Mage Hand Press; Valda's Spire of Secrets - Player Pack 2", 'ValdaPlayerPack2', 'VSS:PP2'], ['class/Mage Hand Press; Gunslinger', 'ValdaGunslinger', "GC:VSS'24"],
+  ['collection/Kobold Press; Northlands Worldbook', 'NorthlandsWorldbook', 'NWB'], ['collection/Keith Baker; Exploring Eberron - 2024', 'ExploringEberron24', "ExE'24"], ['collection/Keith Baker; Frontiers of Eberron Quickstone', 'FoEQuickstone', 'FoEQ'], ["collection/MonkeyDM; Steinhardt's Guide to the Eldritch Hunt Player Pack", 'SGEHPP', 'SGEHPP'],
+];
+const CUT = /^(Orien Step|Curse of (Conceited Obsession|Crushing Sensation|Damned Aging|Fastidious Pride|Foul Blight|Ill-Fated Fortune|Insatiable Greed|Lost Sentiment|Ravenous Hunger|Uncontrollable Wrath))$/; // Spell ที่ตัดออกใน C04
+const brewDir = process.argv[3]; if (!brewDir) throw new Error('ต้องใส่โฟลเดอร์หนังสือ partner');
 const index = J('spells/index.json'), src = J('spells/sources.json'), spells = new Map();
-for (const s of Object.keys(BOOK)) {
-  if (!index[s]) continue;
-  for (const x of J('spells/' + index[s]).spell) {
-    if (x.source !== s || x.level > 8 || spells.has(x.name) || (x.reprintedAs && s !== 'XPHB')) continue;
-    const q = src[s]?.[x.name] || {}, who = [...(q.class || []), ...(q.classVariant || [])].map(c => c.name), cl = (who.includes('Cleric') ? 'C' : '') + (who.includes('Wizard') ? 'W' : ''); if (!cl) continue;
-    const m = x.components?.m, cost = m && typeof m === 'object' ? Math.ceil((m.cost || 0) / 100) : 0;
-    spells.set(x.name, [x.name, x.level, cl, cost, cost && m.consume ? 1 : 0, NEWER[x.name] || BOOK[s]]);
-  }
+function take(x, who, book) {
+  if (x.level > 8 || spells.has(x.name) || CUT.test(x.name)) return; const cl = (who.includes('Cleric') ? 'C' : '') + (who.includes('Wizard') ? 'W' : ''); if (!cl) return;
+  const m = x.components?.m, cost = m && typeof m === 'object' ? Math.ceil((m.cost || 0) / 100) : 0; spells.set(x.name, [x.name, x.level, cl, cost, cost && m.consume ? 1 : 0, book]);
 }
+const official = L => { for (const s of L) if (index[s]) for (const x of J('spells/' + index[s]).spell) if (x.source === s && !(x.reprintedAs && s !== 'XPHB')) { const q = src[s]?.[x.name] || {}; take(x, [...(q.class || []), ...(q.classVariant || [])].map(c => c.name), BOOK[s]); } };
+const NEW = ['XPHB', 'AU', 'FRHoF', 'EFA', 'WoW']; official(NEW);
+for (const [file, code, book] of BREW) { const L = JSON.parse(readFileSync(join(brewDir, file + '.json'), 'utf8')).spell.filter(x => x.source === code); if (!L.length) throw new Error('ไม่เจอ Spell ใน ' + file); for (const x of L) { if (x._copy) { console.log('ข้าม (คัดลอกจากเล่มอื่น):', x.name, x._copy.source); continue; } take(x, [...(x.classes?.fromClassList || []), ...(x.classes?.fromClassListVariant || [])].map(c => c.name), book); } }
+official(Object.keys(BOOK).filter(s => !NEW.includes(s)));
 const SP = [...spells.values()].sort((a, b) => a[1] - b[1] || a[0].localeCompare(b[0]));
 const rows = L => '[\n' + L.map(r => '  ' + JSON.stringify(r)).join(',\n') + '\n]';
 writeFileSync(new URL('../js/items.js', import.meta.url), `// สร้างด้วย scripts/make_items.mjs อย่าแก้ด้วยมือ: ชื่อ ราคา และ Rarity ของของที่ใช้ได้ตาม C01, C04, R04 และ R05
