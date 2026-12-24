@@ -10,7 +10,7 @@ import { paintLand, snapFree, strokeCells } from '../js/land.js';
 let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
 let n = 0; const id = () => 'smp' + String(++n).padStart(4, '0');
 let row = null; const cp = o => JSON.parse(JSON.stringify(o));
-const store = { list: async () => (row ? [cp(row)] : []), get: async () => cp(row), insert: async d => { row = { ver: 1, doc: cp(d) }; }, update: async d => { row = { ver: row.ver + 1, doc: cp(d) }; return true; } };
+const store = { chars: async () => [{ id: 'demo10', name: 'Maren Holloway' }], list: async () => (row ? [cp(row)] : []), get: async () => cp(row), insert: async d => { row = { ver: 1, doc: cp(d) }; }, update: async d => { row = { ver: row.ver + 1, doc: cp(d) }; return true; } };
 const user = { uid: '1', name: 'ผู้เล่น A', avatar: '' }, api = (m, p, b) => worker._api(store, user, m, p, cp(b || {}));
 const base = {
   name: 'บ้านเงาเอล์ม', place: 'elmshade-wood', kind: 'land', tagline: 'บ้านไม้สองชั้นที่มีกลิ่นสมุนไพรทั้งปี และมีโพรงถ้ำซ่อนอยู่หลังห้องเก็บของใต้ดิน', images: [],
@@ -30,7 +30,7 @@ const G = (m, p, w, x = {}) => ({ id: id(), k: 'g', m, p: T(p), w: Math.round(w 
 const TX = (t, x, y, w, o = 1) => ({ id: id(), k: 't', t, p: T([x, y]), w: Math.round(w * 10), o });
 const box = (x, y, w, h) => [x, y, x + w, y, x + w, y + h, x, y + h];
 
-let D = (await api('POST', '/bastions', { base, member: { char: 'Maren Holloway', level: 9 } })).doc;
+let D = (await api('POST', '/bastions', { base, member: { cid: 'demo10', level: 9 } })).doc;
 const F1 = D.floors[0].id, F2 = 'smpfloor2', B1 = 'smpbase1';
 
 /* ---------- รอบป่า (ตามไปทุกชั้นบนดิน) ---------- */

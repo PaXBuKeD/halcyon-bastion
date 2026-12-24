@@ -170,11 +170,18 @@ function drawList() {
       <div class="dots">${d.specials.map(s => `<i style="background:${hue(s)}" title="${esc(R.roomName(s))}"></i>`).join('')}${d.kind === 'mobile' ? '<span>⚓ เคลื่อนที่</span>' : ''}${d.specials.some(R.isHaunted) ? '<span>👻 ผีสิง</span>' : ''}${d.me ? '<span class="my">ฐานของฉัน</span>' : ''}</div></div></a>`).join('')}</div>
     ${!L.length ? '<div class="empty"><h2>ยังไม่มี Bastion สักแห่ง</h2><p>Character Level 5 ขึ้นไปสร้างได้ เริ่มจากตั้งชื่อฐานและเลือกที่ตั้ง</p></div>' : !show.length ? '<p class="empty">ไม่มีฐานที่ตรงกับที่ค้น</p>' : ''}`;
 }
-function dlgNew() {
+const FORUM = 'https://discord.com/channels/1544425759861375116/1571777814469017600';
+const noChars = () => `<p>ไม่พบ Character ของบัญชี Discord นี้ในทะเบียน</p><p class="mut">โพสต์ Character ใน<a href="${FORUM}" target="_blank" rel="noopener">ห้องตัวละคร</a>ก่อน ถ้าโพสต์แล้วแต่ยังไม่ขึ้น บอก DM ให้เพิ่มในทะเบียน</p>`;
+const charOpts = L => L.map(c => [c.id, c.name + (c.cls ? ` · ${c.cls}` : '')]);
+/** ช่องเลือก Character + Level (Level เติมจากทะเบียน แก้ได้เพราะทะเบียนอาจตามไม่ทัน) */
+const charPick = L => `<div class="two">${field('Character', `<select name="cid" data-act="cid" required>${L.length > 1 ? '<option value="">เลือก Character</option>' : ''}${opts(charOpts(L), '')}</select>`)}${field('Level', `<input name="level" type="number" min="5" max="20" value="${(L.length === 1 && L[0].level) || ''}" required>`, 'ต้อง Level 5 ขึ้นไป')}</div>`;
+async function dlgNew() {
   if (!S.user) return needLogin();
+  const L = S.mine = (await call('GET', '/chars')).list;
+  if (!L.length) return dlg(`<h2>สร้าง Bastion</h2>${noChars()}<div class="row end">${btn('close', 'ปิด', 'ghost')}</div>`);
   dlg(`<form data-act="create"><h2>สร้าง Bastion</h2>
     ${field('ชื่อ Bastion', '<input name="name" required maxlength="80">')}
-    <div class="two">${field('ชื่อ Character', '<input name="char" required maxlength="60">')}${field('Level', '<input name="level" type="number" min="5" max="20" value="5" required>', 'ต้อง Level 5 ขึ้นไป')}</div>
+    ${charPick(L)}
     ${field('แบบของฐาน', '<select name="kind" data-act="new-kind"><option value="land">อยู่กับที่</option><option value="mobile">เคลื่อนที่ (เรือกลไฟหรือเรือใบ)</option></select>', 'ฐานเคลื่อนที่ต้องมี Navigator\'s Helm (Level 9) 1 ห้อง และสร้างกำแพงป้องกันไม่ได้')}
     <div id="places">${placeList('land', '')}</div>
     <label class="chk"><input type="checkbox" name="haunted"> เปิดใช้กติกา Bastion ผีสิง <small>Special Facility ห้องแรกจะเป็นห้องผีสิง เว็บทอยเช็คและคิดผลเหตุการณ์ผีสิงให้เองทั้งหมด</small></label>
@@ -233,9 +240,19 @@ function tabHome() {
 }
 
 /* ---------- แท็บตั้งค่า ---------- */
+/** ตัวละครของสมาชิก m โหลดครั้งแรกที่เปิดแท็บ */
+function charsOf(m) {
+  const k = S.d.id + m.id; S.chars = S.chars || {};
+  if (!S.chars[k]) { S.chars[k] = { wait: true }; call('GET', `/bastions/${S.d.id}/chars/${m.id}`).then(r => { S.chars[k] = r; }, e => { S.chars[k] = { err: e.message }; }).then(() => { if (S.d && S.tab === 'set') re(); }); }
+  return S.chars[k];
+}
+function myChar(m) {
+  const c = charsOf(m), L = c.list || [], at = L.some(x => x.id === m.cid);
+  return field('Character', `<select data-act="my-cid" data-v="${m.id}" ${L.length ? '' : 'disabled'}>${at ? '' : `<option value="">${esc(m.char)}${c.list && !m.cid ? ' (ชื่อเดิม)' : ''}</option>`}${opts(charOpts(L), m.cid || '')}</select>`, c.wait ? 'กำลังโหลดรายชื่อ' : esc(c.err || '') || (L.length ? 'รายชื่อมาจากตัวละครของบัญชี Discord นี้' : 'ไม่พบตัวละครของบัญชี Discord นี้ในทะเบียน'));
+}
 function tabSet() {
   const d = S.d, f = isFounder(), m = who(me());
-  return `<div class="sets"><section class="box"><h2>Character ของฉัน</h2>${field('ชื่อ', `<input maxlength="60" ${bind('members', m.id, 'char')} value="${esc(m.char)}">`)}${field('Level', `<input type="number" min="1" max="20" ${bind('members', m.id, 'level')} data-n value="${m.level}">`, `ได้ Special Facility ${R.slots(m.level)} ห้อง`)}
+  return `<div class="sets"><section class="box"><h2>Character ของฉัน</h2>${myChar(m)}${field('Level', `<input type="number" min="1" max="20" ${bind('members', m.id, 'level')} data-n value="${m.level}">`, `ได้ Special Facility ${R.slots(m.level)} ห้อง`)}
       ${m.freeDone ? '<p class="mut">ปิดช่วงสร้างครั้งแรกแล้ว การก่อสร้างใช้ DT ตามปกติ</p>' : `<p>เวลาก่อสร้างฟรีเหลือ <b>${Math.max(0, 20 * m.freeLevel - m.freeUsed)}</b> จาก ${20 * m.freeLevel} วัน</p>${btn('free-done', 'สร้างครั้งแรกเสร็จแล้ว', 'sm')}<p class="mut">ได้ครั้งเดียวตอนสร้างฐาน (20 × Level) กดปุ่มนี้เมื่อจัดฐานครั้งแรกเสร็จ</p>`}</section>
     ${f ? `<section class="box"><h2>ข้อมูลฐาน</h2>
       ${field('ชื่อ Bastion', `<input maxlength="80" ${bind('', '', 'name')} value="${esc(d.name)}">`)}<div class="f"><span>${d.kind === 'mobile' ? 'ท่าประจำ' : 'ที่ตั้ง'}</span>${placeHtml(d)}${PLACE[d.place] && !(d.kind === 'mobile' && !PLACE[d.place].port) ? '' : '<p class="warn">เลือกที่ตั้งก่อนบันทึก</p>'}${btn('place', 'เลือกที่ตั้ง', 'sm')}</div>
@@ -419,14 +436,15 @@ async function route() {
   if (p !== 'b') { ed.leave(); view.leave(); S.doc = S.d = null; S.as = ''; S.plan = []; }
   drawTop(); $('#dlg').open && close();
   try {
-    if (p === 'b' && id) { if (S.doc?.id !== id) { S.tab = 'home'; S.sel = ''; S.as = ''; S.plan = []; S.doc = S.d = null; setDoc((await call('GET', '/bastions/' + id)).doc); document.title = S.doc.name + ' · Halcyon Bastion'; scrollTo(0, 0); } } else if (p === 'join') { join(id, code); S.list = S.list || (await call('GET', '/bastions')).list; } else if (p === 'help') { document.title = 'วิธีใช้ · Halcyon Bastion'; scrollTo(0, 0); } else if (p !== 'rooms') { S.list = (await call('GET', '/bastions')).list; document.title = 'Halcyon Bastion'; }
+    if (p === 'b' && id) { if (S.doc?.id !== id) { S.tab = 'home'; S.sel = ''; S.as = ''; S.plan = []; S.doc = S.d = null; setDoc((await call('GET', '/bastions/' + id)).doc); document.title = S.doc.name + ' · Halcyon Bastion'; scrollTo(0, 0); } } else if (p === 'join') { await join(id, code); S.list = S.list || (await call('GET', '/bastions')).list; } else if (p === 'help') { document.title = 'วิธีใช้ · Halcyon Bastion'; scrollTo(0, 0); } else if (p !== 'rooms') { S.list = (await call('GET', '/bastions')).list; document.title = 'Halcyon Bastion'; }
     draw();
   } catch (e) { $('#app').innerHTML = `<div class="empty"><h2>${esc(e.message)}</h2><p><a href="#/">กลับไปดูฐานทั้งหมด</a></p></div>`; drawBar(); }
 }
-function join(id, code) {
+async function join(id, code) {
   if (!S.user) return needLogin();
+  const L = S.mine = (await call('GET', '/chars')).list;
   dlg(`<form data-act="join" data-v="${esc(id)}|${esc(code)}"><h2>เข้าร่วม Bastion</h2><p>ห้องและ Bastion turn เป็นของใครของมัน ส่วน Basic Facility กำแพง และ Defender ใช้ร่วมกันในเนื้อเรื่อง</p>
-    <div class="two">${field('ชื่อ Character', '<input name="char" required maxlength="60">')}${field('Level', '<input name="level" type="number" min="5" max="20" value="5" required>')}</div><div class="row end"><button class="main">เข้าร่วม</button></div></form>`);
+    ${L.length ? `${charPick(L)}<div class="row end"><button class="main">เข้าร่วม</button></div>` : noChars()}</form>`);
 }
 
 /* ---------- ปุ่มต่าง ๆ ---------- */
@@ -445,7 +463,7 @@ const A = {
     let doc; try { ({ doc } = await call('POST', '/guide', {})); } catch (e) { close(); throw e.code === 'no_webhook' ? Object.assign(new Error('ยังไม่ได้ตั้งค่า webhook ของ Tally ดูวิธีใน README'), { code: 'no_webhook' }) : e; }
     close(); S.tab = 'home'; S.as = ''; setDoc(doc); await publish(); location.hash = '#/b/' + doc.id; toast(S.doc.posted ? 'โพสต์แล้ว กดเปิด thread เพื่อปักหมุด' : 'โพสต์วิธีใช้แล้ว แต่ตัวอย่างยังไม่ครบ กดส่งอัปเดตไป Discord อีกครั้ง', !S.doc.posted);
   }),
-  close, login: () => login(), logout, new: dlgNew, pick: dlgPick, save: askSave,
+  close, login: () => login(), logout, new: () => run(dlgNew), pick: dlgPick, save: askSave,
   undo: () => { if (confirm('ทิ้งทุกอย่างที่ยังไม่ได้บันทึก?')) { setDoc(S.doc); re(); } },
   'save-go': () => save(),
   tab: v => { S.tab = v; re(); }, floor: v => { S.floor = v; re(); }, tool: v => { S.tool = v; S.ed.art = ''; re(); }, ed: v => ed.act(v), view: v => view.act(v), thread: dlgThread, publish: () => publish(true),
@@ -506,7 +524,7 @@ const A = {
 };
 document.addEventListener('click', e => { const b = e.target.closest('[data-act]'); if (!b || /^(SELECT|INPUT|FORM)$/.test(b.tagName) || b.disabled) return; A[b.dataset.act]?.(b.dataset.v); });
 document.addEventListener('submit', e => {
-  const f = e.target, a = f.dataset.act; if (!a) return; e.preventDefault(); const q = new FormData(f), member = { char: q.get('char'), level: +q.get('level') };
+  const f = e.target, a = f.dataset.act; if (!a) return; e.preventDefault(); const q = new FormData(f), member = { cid: q.get('cid'), level: +q.get('level') };
   if (a === 'create') run(async () => { const { doc } = await call('POST', '/bastions', { base: { name: q.get('name'), place: q.get('place'), kind: q.get('kind') }, member, hauntedStart: !!q.get('haunted') }); close(); S.tab = 'home'; setDoc(doc); publish(); location.hash = '#/b/' + doc.id; });
   if (a === 'crew') { const [room, id] = f.dataset.v.split('|'), L = crewOf(room), v = Object.fromEntries(['name', 'role', 'note', 'img'].map(k => [k, String(q.get(k) || '').trim()])); if (!v.name) return; const c = L.find(x => x.id === id); if (c) Object.assign(c, v); else L.push({ id: nid(), ...v }); close(); re(); }
   if (a === 'place') { S.d.place = q.get('place'); close(); re(); }
@@ -531,6 +549,8 @@ document.addEventListener('input', e => { if ('pk' in e.target.dataset) return p
 document.addEventListener('change', e => {
   const t = e.target, a = t.dataset.act;
   if (a === 'demo-user') { t.value ? login(t.value) : logout(); return; }
+  if (a === 'cid') { const c = S.mine.find(x => x.id === t.value); t.form.elements.level.value = c?.level || ''; return; }
+  if (a === 'my-cid') { const m = who(t.dataset.v), c = charsOf(m).list.find(x => x.id === t.value); if (c) Object.assign(m, { cid: c.id, char: c.name, level: c.level || m.level }); else { const o = S.doc.members.find(x => x.id === m.id); Object.assign(m, { cid: o.cid, char: o.char, level: o.level }); } return re(); }
   if (a === 'as') { S.as = t.value; setDoc(S.doc); S.plan = []; S.sel = ''; return re(); }
   if (t.dataset.ed) return ed.toggle(t.dataset.ed, t.checked);
   if (a === 'new-kind') { $('#places').innerHTML = placeList(t.value, new FormData(t.form).get('place')); return; }
@@ -539,7 +559,7 @@ document.addEventListener('change', e => {
   edit(e, true);
 });
 addEventListener('hashchange', async e => {
-  if (S.d && changed().length && !location.hash.startsWith('#/b/' + S.d.id) && !confirm('มีการแก้ที่ยังไม่ได้บันทึก ออกจากหน้านี้เลยไหม?')) { history.replaceState(null, '', e.oldURL); return drawTop(); }
+  if (S.d && changed().length && !location.hash.startsWith('#/b/' + S.d.id) && !confirm('มีการแก้ที่ยังไม่ได้บันทึก ออกจากหน้านี้เลยไหม?')) { window.history.replaceState(null, '', e.oldURL); return drawTop(); }
   route();
 });
 addEventListener('beforeunload', e => { if (S.d && changed().length) e.preventDefault(); });

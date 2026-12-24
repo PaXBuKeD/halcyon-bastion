@@ -21,3 +21,9 @@ TAG_HAUNTED = "1585285692760531005"   # ฐานผีสิง
 binding = "DB"
 database_name = "halcyon-bastion"
 database_id = "76c1ace6-b57d-41d3-8fd9-d6b83e5a5e7a"
+
+# ถามรายชื่อตัวละครของผู้เล่นจาก Halcyon Desk (ต้อง deploy halcyon-desk ก่อน)
+[[services]]
+binding = "DESK"
+service = "halcyon-desk"
+entrypoint = "Roster"

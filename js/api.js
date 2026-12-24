@@ -8,12 +8,13 @@ const MSG = {
   floor_in_use: 'ลบชั้นนี้ไม่ได้ ยังมีห้องของเพื่อนอยู่', mobile_wall: 'Bastion เคลื่อนที่มีกำแพงป้องกันไม่ได้ ลบกำแพงก่อน', haunted_locked: 'ห้องผีสิงเปลี่ยนหรือรื้อไม่ได้จนกว่าจะหายผีสิง (ใช้ Ancient Altar)',
   bad_invite: 'ลิงก์ชวนใช้ไม่ได้แล้ว ขอลิงก์ใหม่จากเจ้าของฐาน', no_place: 'เลือกที่ตั้งก่อน', no_port: 'ฐานเคลื่อนที่ต้องเลือกท่าประจำที่จอดเรือได้', no_plan: 'เลือก Order ก่อน', bad_choice: 'ห้องที่เลือกใช้ไม่ได้ ลองเลือกใหม่', discord: 'บันทึกในเว็บแล้ว แต่โพสต์ลง Discord ไม่สำเร็จ กดส่งอีกครั้งได้ที่แท็บภาพรวม', bad_image: 'ภาพผังใหญ่เกินไป ส่งไป Discord ไม่ได้',
   full: 'ฐานนี้มีสมาชิกครบ 8 คนแล้ว',
-  too_many: 'มี Bastion ครบ 10 แห่งแล้ว', last_member: 'เหลือคนสุดท้ายแล้ว ให้ลบ Bastion แทน', no_name: 'ใส่ชื่อ Bastion ก่อน', no_char: 'ใส่ชื่อ Character ก่อน', too_big: 'ภาพวาดในผังเยอะเกินไป ลองลบบางส่วนหรือรวมเส้น', no_floor: 'ต้องมีชั้นบนดินอย่างน้อย 1 ชั้น', not_found: 'ไม่พบ Bastion นี้',
+  too_many: 'มี Bastion ครบ 10 แห่งแล้ว', last_member: 'เหลือคนสุดท้ายแล้ว ให้ลบ Bastion แทน', no_name: 'ใส่ชื่อ Bastion ก่อน', no_char: 'เลือก Character ก่อน ถ้าเลือกแล้วยังไม่ได้ ให้โหลดหน้าใหม่', roster: 'ดึงรายชื่อตัวละครไม่ได้ตอนนี้ ลองใหม่อีกครั้ง', too_big: 'ภาพวาดในผังเยอะเกินไป ลองลบบางส่วนหรือรวมเส้น', no_floor: 'ต้องมีชั้นบนดินอย่างน้อย 1 ชั้น', not_found: 'ไม่พบ Bastion นี้',
 };
 export class ApiError extends Error { constructor(code) { super(MSG[code] || 'เชื่อมต่อระบบไม่ได้ ลองใหม่อีกครั้ง'); this.code = code; } }
 
 /* ---------- โหมดทดลอง: ใช้โค้ดชุดเดียวกับ Worker แต่เก็บในเบราว์เซอร์ ---------- */
 export const DEMO_USERS = [{ uid: '1', name: 'ผู้เล่น A' }, { uid: '2', name: 'ผู้เล่น B' }, { uid: '3', name: 'DM ทดลอง', dm: true }];
+const DEMO_CHARS = { 1: [['Maren Holloway', 'Diviner Wizard 9', 9], ['Tobin Ashe', 'Rogue 3', 3], ['Sela Quill', 'Bard', 0]], 2: [['Orrin Vale', 'Battle Master Fighter 7', 7]] }; // ตัวละครสมมติ
 const demoUser = () => DEMO_USERS.find(u => u.uid === ls.get('hb_demo_user')) || null;
 let mem = null;
 const grown = () => JSON.parse(ls.get('hb_growth') || '{}');
@@ -24,6 +25,7 @@ async function demoCall(method, path, body) {
     const { default: x } = await import('./sample.js'), had = mem[x.doc.id]; if (had ? had.doc.updated === x.doc.updated : !ls.get('hb_sample')) { mem[x.doc.id] = { ver: x.ver, doc: x.doc }; const g = grown(); g[x.doc.id] = x.growth; ls.set('hb_growth', JSON.stringify(g)); } ls.set('hb_sample', '5'); ls.set('hb_demo', JSON.stringify(mem)); }
   const save = () => ls.set('hb_demo', JSON.stringify(mem)), cp = o => JSON.parse(JSON.stringify(o));
   const st = {
+    chars: async uid => (DEMO_CHARS[uid] || []).map(([name, cls, level], i) => ({ id: `demo${uid}${i}`, name, cls, level })),
     list: async () => Object.values(mem).map(cp).sort((a, b) => b.doc.updated - a.doc.updated),
     get: async id => (mem[id] ? cp(mem[id]) : null),
     insert: async d => { mem[d.id] = { ver: 1, doc: cp(d) }; save(); },

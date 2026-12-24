@@ -86,7 +86,7 @@ const cleanDef = v => arr(v, 60).filter(d => d && isId(d.id)).map(d => ({
 const withId = v => { const s = new Set(); return x => x && isId(x.id) && !s.has(x.id) && s.add(x.id); };
 /** คนในห้องหรือในฐาน */
 const cleanCrew = v => arr(v, 20).filter(withId()).map(c => ({ id: c.id, name: str(c.name, 60).trim(), role: str(c.role, 60).trim(), note: str(c.note, 400).trim(), img: url(c.img) })).filter(c => c.name || c.role || c.note);
-const cleanMember = m => ({ folk: cleanCrew(m.folk), char: str(m.char, 60).trim() || bad('no_char'), level: int(m.level, 1, 20, 5) });
+const cleanMember = m => ({ folk: cleanCrew(m.folk), cid: str(m.cid, 22), char: str(m.char, 60).trim() || bad('no_char'), level: int(m.level, 1, 20, 5) });
 const cleanBasic = (r, o, old) => ({
   born: old ? old.born || 0 : Date.now(), // วันที่สร้าง (0 = ไม่รู้)
   id: r.id, o, type: str(r.type, 20), name: str(r.name, 60), size: SIZES[r.size] ? r.size : 'cramped', free: SIZES[r.free] ? r.free : '',
@@ -134,6 +134,13 @@ function pub(doc, user) {
   const o = { ...rest, members: members.map(({ uid, avatar, ...m }) => (me || (user && user.dm) ? { ...m, avatar } : m)), me: me ? me.id : '' };
   if (me && doc.founder === me.id) o.invite = invite;
   return o;
+}
+/** ชื่อ Character มาจากทะเบียนของเจ้าของเท่านั้น หน้าเว็บส่งแค่รหัส (ฐานเก่าที่เคยพิมพ์ชื่อเองใช้ชื่อเดิมต่อได้) */
+async function fromRoster(store, uid, m, old) {
+  const cid = str(m && m.cid, 22);
+  if (old && (!cid || cid === old.cid)) return { ...m, char: old.char, cid: old.cid || '' };
+  const c = (cid && (await store.chars(uid)).find(x => x.id === cid)) || bad('no_char');
+  return { ...m, char: c.name, cid };
 }
 const newMember = (user, b) => { const m = cleanMember(b || {}); return { id: newId(), uid: user.uid, dname: str(user.name, 60), avatar: url(user.avatar), ...m, freeLevel: m.level, freeUsed: 0, freeDone: false }; };
 /** จดบันทึก พร้อมจำว่าบรรทัดไหนเป็นของห้องไหน (ประวัติของห้อง) */
@@ -207,6 +214,7 @@ function bump(doc, before) {
 async function api(store, user, method, path, body = {}) {
   const parts = path.split('/').filter(Boolean);
   if (parts[0] === 'me') return { user: user ? { name: user.name, avatar: user.avatar, dm: !!user.dm } : null };
+  if (parts[0] === 'chars' && method === 'GET') return { list: await store.chars((user || bad('login', 401)).uid) };
   if (parts[0] !== 'bastions') bad('not_found', 404);
   const id = parts[1], sub = parts[2];
   if (id && !isId(id)) bad('not_found', 404);
@@ -220,6 +228,10 @@ async function api(store, user, method, path, body = {}) {
       return { doc: (await store.snap(id, int(parts[3], 0, 1e6))) || bad('not_found', 404) };
     }
     const row = await store.get(id); if (!row) bad('not_found', 404);
+    if (sub === 'chars') { // ตัวละครของสมาชิกคนนี้ เจ้าตัวกับ DM ดูได้
+      const m = user && row.doc.members.find(x => x.id === parts[3]); if (!m || !(user.dm || m.uid === user.uid)) bad('forbidden', 403);
+      return { list: await store.chars(m.uid) };
+    }
     return { doc: pub(row.doc, user) };
   }
   if (!user) bad('login', 401);
@@ -227,7 +239,7 @@ async function api(store, user, method, path, body = {}) {
   if (method === 'POST' && !id) {
     const mine = (await store.list()).filter(r => r.doc.members.some(m => m.uid === user.uid)).length;
     if (mine >= MAX_PER_USER) bad('too_many', 409);
-    const m = newMember(user, body.member);
+    const m = newMember(user, await fromRoster(store, user.uid, body.member));
     const now = Date.now();
     const doc = {
       id: newId(), ...cleanBase(body.base || {}), hauntedStart: !!body.hauntedStart, founder: m.id, members: [m], invite: newId(16),
@@ -246,7 +258,10 @@ async function api(store, user, method, path, body = {}) {
       await store.remove(id); return { ok: true };
     }
     if (method === 'DELETE' && sub === 'growth' && parts[3]) { if (!user.dm && !(self && doc.founder === self.id)) bad('forbidden', 403); await store.dropSnap(id, int(parts[3], 0, 1e6)); return { list: await store.snaps(id) }; }
-    if (method === 'PATCH' && !sub) applyPatch(doc, user, body);
+    if (method === 'PATCH' && !sub) {
+      if (body.mine) { const w = memberOf(doc, user, body.as); body.mine.member = await fromRoster(store, w.uid, body.mine.member, w); }
+      applyPatch(doc, user, body);
+    }
     else if (method === 'POST' && sub === 'turn') {
       const m = memberOf(doc, user, body.as), tid = isId(body.id) ? body.id : bad('bad_id');
       if (doc.log.some(l => l.id === tid)) return { doc: pub(doc, user) }; // กดซ้ำ
@@ -261,7 +276,7 @@ async function api(store, user, method, path, body = {}) {
       if (self) return { doc: pub(doc, user) };
       if (!body.code || body.code !== doc.invite) bad('bad_invite', 403);
       if (doc.members.length >= 8) bad('full', 409);
-      doc.members.push(newMember(user, body.member));
+      doc.members.push(newMember(user, await fromRoster(store, user.uid, body.member)));
     } else if (method === 'POST' && sub === 'invite') {
       if (!self || doc.founder !== self.id) bad('forbidden', 403);
       doc.invite = newId(16);
@@ -400,6 +415,11 @@ async function guide(env, store, user) {
   if (err) bad('discord', 502); return { doc: pub((await store.get(id)).doc, user) };
 }
 
+/** ถามรายชื่อตัวละครจาก Worker ของ Halcyon Desk ซึ่งอ่านทะเบียนใน Notion อยู่แล้ว (service binding ใน wrangler.toml) */
+async function roster(env, uid) {
+  try { return (await env.DESK.charsOf(uid)).map(({ id, name, cls, level }) => ({ id, name, cls, level })); } catch (e) { console.error('roster ' + (e && e.message)); return bad('roster', 503); }
+}
+
 async function handle(req, env) {
   const u = new URL(req.url);
   const site = new URL(env.SITE_URL).origin;
@@ -412,7 +432,7 @@ async function handle(req, env) {
   try {
     const auth = /^Bearer (.+)$/.exec(req.headers.get('Authorization') || '');
     const user = auth ? await verify(auth[1], env.SESSION_SECRET, 'session') : null;
-    const store = await d1store(env.DB), at = /^\/bastions\/([a-z0-9]{4,20})(?:\/(\w+))?$/.exec(u.pathname) || [];
+    const store = { ...await d1store(env.DB), chars: uid => roster(env, uid) }, at = /^\/bastions\/([a-z0-9]{4,20})(?:\/(\w+))?$/.exec(u.pathname) || [];
     if (req.method === 'POST' && at[2] === 'post') return json(await post(req, env, store, user, at[1]));
     if (req.method === 'POST' && u.pathname === '/guide') return json(await guide(env, store, user));
     let body = {};

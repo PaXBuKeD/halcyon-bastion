@@ -16,11 +16,12 @@ const cp = o => JSON.parse(JSON.stringify(o));
 /* ---------- D1 จำลองด้วย sqlite ---------- */
 const db = new DatabaseSync(':memory:');
 const DB = { prepare: q => { let a = []; const s = { bind: (...x) => { a = x; return s; }, run: async () => ({ meta: { changes: Number(db.prepare(q).run(...a).changes) } }), all: async () => ({ results: db.prepare(q).all(...a) }), first: async () => db.prepare(q).get(...a) || null }; return s; } };
-const env = { DB, SESSION_SECRET: 'x'.repeat(40), DISCORD_CLIENT_ID: '1', DISCORD_CLIENT_SECRET: 's', SITE_URL: 'https://site.test/b/', GUILD_ID: '99', DM_ROLE_ID: '7' };
+const ROSTER = [...'ABCDEFGH'].map(x => ({ id: x, name: x, cls: 'Wizard 9', level: 9 }));
+const env = { DESK: { charsOf: async uid => (uid === '999' ? [{ id: 'Z', name: 'Zed', cls: 'Bard', level: 0, uid }] : ROSTER) }, DB, SESSION_SECRET: 'x'.repeat(40), DISCORD_CLIENT_ID: '1', DISCORD_CLIENT_SECRET: 's', SITE_URL: 'https://site.test/b/', GUILD_ID: '99', DM_ROLE_ID: '7' };
 const tok = (uid, dm = false, exp = Date.now() + 1e6, use = 'session', sec = env.SESSION_SECRET) => worker._sign({ use, uid, name: 'U' + uid, avatar: '', dm, exp }, sec);
 const T = { a: await tok('111'), b: await tok('222'), c: await tok('333'), dm: await tok('444', true) };
 const api = async (who, method, path, body) => { const r = await worker.fetch(new Request('https://w.test' + path, { method, headers: who ? { Authorization: 'Bearer ' + (T[who] || who) } : {}, body: body && JSON.stringify(body) }), env); return { s: r.status, ...(await r.json()), h: r.headers }; };
-const mk = (o = {}) => ({ base: { name: 'ฐาน', place: 'drywell', kind: 'land' }, member: { char: 'A', level: 9 }, ...o });
+const mk = (o = {}) => ({ base: { name: 'ฐาน', place: 'drywell', kind: 'land' }, member: { cid: 'A', level: 9 }, ...o });
 const mineOf = d => ({ member: d.members.find(m => m.id === d.me), basics: d.basics.filter(r => r.o === d.me), specials: d.specials.filter(r => r.o === d.me), walls: d.walls.filter(r => r.o === d.me), log: d.log.filter(r => r.o === d.me) });
 const sp = (key, x = {}) => ({ id: R.nid(), key, vast: false, name: '', opt: [], crew: [], note: '', haunted: false, roll: '', f: '', cells: [], ...x });
 const bs = (x = {}) => ({ id: R.nid(), type: 'bedroom', name: '', size: 'cramped', free: '', note: '', f: '', cells: [], ...x });
@@ -109,11 +110,11 @@ await t('คนนอกแก้ไม่ได้', async () => {
   assert.equal((await api('b', 'PATCH', '/bastions/' + id, { revs: {}, base: { name: 'hack' } })).s, 403);
   assert.equal((await api('b', 'PATCH', '/bastions/' + id, { as: A.me, revs: {}, mine: mineOf(A) })).s, 403);
   assert.equal((await api('b', 'DELETE', '/bastions/' + id)).s, 403);
-  assert.equal((await api('b', 'POST', `/bastions/${id}/join`, { code: 'nope', member: { char: 'B', level: 5 } })).s, 403);
+  assert.equal((await api('b', 'POST', `/bastions/${id}/join`, { code: 'nope', member: { cid: 'B', level: 5 } })).s, 403);
 });
 let B;
 await t('แชร์ฐาน: แก้ได้เฉพาะของตัวเอง', async () => {
-  B = (await api('b', 'POST', `/bastions/${id}/join`, { code: A.invite, member: { char: 'B', level: 9 } })).doc; assert.ok(B.me && !B.invite);
+  B = (await api('b', 'POST', `/bastions/${id}/join`, { code: A.invite, member: { cid: 'B', level: 9 } })).doc; assert.ok(B.me && !B.invite);
   const f = A.floors[0].id, m = mineOf(A); m.specials = [sp('library', { f, cells: ['1,1', '2,1'] })];
   A = (await api('a', 'PATCH', '/bastions/' + id, { revs: A.revs, mine: m })).doc; assert.equal(A.specials[0].o, A.me);
   assert.equal((await api('b', 'PATCH', '/bastions/' + id, { revs: B.revs, base: { name: 'x' } })).s, 403);
@@ -141,7 +142,7 @@ await t('ผีสิง: เซิร์ฟเวอร์ทอยห้อง
   m = mineOf(D); m.log = []; D = (await go(m)).doc; assert.equal(D.log.length, 0);
 });
 await t('Bastion turn ที่เซิร์ฟเวอร์: ทอยผีสิง, ไล่ผี, กดซ้ำไม่ทำซ้ำ, แก้ของคนอื่นไม่ได้', async () => {
-  let D = (await api('c', 'POST', '/bastions', mk({ member: { char: 'C', level: 13 }, hauntedStart: true }))).doc; let m = mineOf(D);
+  let D = (await api('c', 'POST', '/bastions', mk({ member: { cid: 'C', level: 13 }, hauntedStart: true }))).doc; let m = mineOf(D);
   m.specials = [sp('library'), sp('ancient-altar'), sp('barrack')]; D = (await rigged([1, 1], () => api('c', 'PATCH', '/bastions/' + D.id, { revs: D.revs, mine: m }))).doc;
   const [L, A1, K] = D.specials, turn = (plan, x = {}) => api('c', 'POST', `/bastions/${D.id}/turn`, { id: 'turnn1', plan, ...x });
   assert.equal((await api('b', 'POST', `/bastions/${D.id}/turn`, { id: 'turnn1', plan: [{ sid: L.id, i: 0 }] })).s, 403); assert.equal((await turn([])).error, 'no_plan'); assert.equal((await turn([{ sid: L.id, i: 9 }])).error, 'no_plan');
@@ -423,5 +424,17 @@ await t('โพสต์วิธีใช้: เฉพาะ DM เปิด�
     calls.length = 0; D = (await api('dm', 'POST', '/guide', {})).doc; assert.ok(D.posted && calls.length === GUIDE.length + 1 && calls.every(c => c.m === 'PATCH' && c.th === '501')); assert.equal((await api('dm', 'GET', `/bastions/${D.id}/growth`)).list.length, 3);
     calls.length = 0; gone = true; D = (await api('dm', 'POST', '/guide', {})).doc; assert.equal(calls.filter(c => c.p.thread_name).length, 1); assert.ok(!D.posted && !D.thread.endsWith('/501')); D = await send(); assert.ok(D.posted); await api('dm', 'DELETE', '/bastions/' + D.id);
   } finally { globalThis.fetch = real; delete env.DISCORD_WEBHOOK; }
+});
+await t('Character เลือกได้เฉพาะของตัวเอง ชื่อมาจากทะเบียน และฐานเก่าใช้ชื่อเดิมต่อได้', async () => {
+  T.z = await tok('999'); const l = await api('z', 'GET', '/chars'); assert.deepEqual(l.list, [{ id: 'Z', name: 'Zed', cls: 'Bard', level: 0 }]); assert.equal((await api(null, 'GET', '/chars')).s, 401);
+  for (const member of [{ cid: 'A', level: 9 }, { char: 'พิมพ์เอง', level: 9 }]) assert.equal((await api('z', 'POST', '/bastions', mk({ member }))).error, 'no_char');
+  let D = (await api('z', 'POST', '/bastions', mk({ member: { cid: 'Z', char: 'ปลอม', level: 6 } }))).doc, r; assert.deepEqual([D.members[0].char, D.members[0].cid, D.members[0].level], ['Zed', 'Z', 6]);
+  const id = D.id, mid = D.me, p = '/bastions/' + id, put = (who, m, x = {}) => api(who, 'PATCH', p, { revs: D.revs, mine: { ...mineOf({ ...D, me: mid }), member: { ...D.members[0], ...m } }, ...x });
+  r = await put('z', { char: 'ปลอม', level: 7 }); assert.deepEqual([r.doc.members[0].char, r.doc.members[0].level], ['Zed', 7]); D = r.doc;
+  assert.equal((await put('z', { cid: 'B' })).error, 'no_char'); assert.equal((await put('dm', { cid: 'B' }, { as: mid })).error, 'no_char');
+  const raw = db.prepare('SELECT * FROM bastions WHERE id = ?').get(id), col = Object.keys(raw).find(k => String(raw[k]).startsWith('{')), old = JSON.parse(raw[col]); delete old.members[0].cid; old.members[0].char = 'ชื่อเดิม'; db.prepare(`UPDATE bastions SET ${col} = ? WHERE id = ?`).run(JSON.stringify(old), id);
+  D = (await api('z', 'GET', p)).doc; r = await put('z', { level: 8 }); assert.deepEqual([r.doc.members[0].char, r.doc.members[0].level], ['ชื่อเดิม', 8]); D = r.doc; r = await put('z', { cid: 'Z' }); assert.equal(r.doc.members[0].char, 'Zed');
+  const c = `${p}/chars/${mid}`; assert.equal((await api('dm', 'GET', c)).list[0].id, 'Z'); assert.equal((await api('z', 'GET', c)).s, 200); assert.equal((await api('b', 'GET', c)).s, 403); assert.equal((await api(null, 'GET', c)).s, 403);
+  const was = env.DESK; env.DESK = undefined; assert.equal((await api('z', 'GET', '/chars')).error, 'roster'); D = r.doc; assert.equal((await put('z', { level: 9 })).s, 200); env.DESK = was;
 });
 console.log(`ผ่านทั้งหมด ${n} ข้อ`);
