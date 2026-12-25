@@ -1,4 +1,5 @@
 // วาดผังห้องเป็น SVG (สีและเส้นใส่ในตัว เพื่อให้บันทึกเป็นภาพได้) ผังไม่มีขอบ พิกัดติดลบได้
+import { TILES, tileMap } from './tiles.js';
 import { ROOM } from './rooms.js';
 import { basicName, roomName, isHaunted } from './rules.js';
 import { C, U, DEFS, CARVE, under, over, boxOf, path, sharedFor, isEarth, groundOf } from './art.js';
@@ -85,12 +86,16 @@ export function content(doc, f, { labels = true, sel = '' } = {}) {
     for (const a of art) if (a.k === 'l' && a.f) o.push(`<path d="${path({ ...a, z: 1 })}" fill="${CARVE}" stroke="${CARVE}" stroke-width="15" stroke-linejoin="round"/>`);
   }
   o.push(under(art, solid));
-  for (const c of f.halls) { const [x, y] = xy(c); o.push(`<rect x="${x * C}" y="${y * C}" width="${C + 0.5}" height="${C + 0.5}" fill="#cfd9d2"/><circle cx="${(x + 0.5) * C}" cy="${(y + 0.5) * C}" r="${C * 0.07}" fill="#8a9c98"/>`); }
+  const T = tileMap(f), by = {}; for (const c of f.halls) { const m = T.get(c); if (m && TILES[m]) (by[m] = by[m] || []).push(c); }
+  for (const c of f.halls) { const [x, y] = xy(c); if (!TILES[T.get(c)]) o.push(`<rect x="${x * C}" y="${y * C}" width="${C + 0.5}" height="${C + 0.5}" fill="#cfd9d2"/><circle cx="${(x + 0.5) * C}" cy="${(y + 0.5) * C}" r="${C * 0.07}" fill="#8a9c98"/>`); }
+  for (const [m, cs] of Object.entries(by)) o.push(`<path d="${squares(cs)}" fill="url(#t-${m})" stroke="url(#t-${m})" stroke-width=".6"/>`);
+  if (T.size) { const H = new Set([...f.halls, ...f.stairs.map(c => c.split(',', 2).join(','))]), e = []; for (const c of f.halls) { const [x, y] = xy(c), m = T.get(c) || '', d = k => H.has(k) && (T.get(k) || '') === m; if (!d(`${x},${y - 1}`)) e.push(`M${x * C} ${y * C}h${C}`); if (!d(`${x},${y + 1}`)) e.push(`M${x * C} ${(y + 1) * C}h${C}`); if (!d(`${x - 1},${y}`)) e.push(`M${x * C} ${y * C}v${C}`); if (!d(`${x + 1},${y}`)) e.push(`M${(x + 1) * C} ${y * C}v${C}`); } o.push(`<path d="${e.join('')}" fill="none" stroke="#33251a" stroke-opacity=".4" stroke-width="1.6" stroke-linecap="square"/>`); } // ขอบบาง ๆ ให้ลายดูเป็นผืน
   o.push(...stairs(doc, f));
   const rooms = [...doc.basics, ...doc.specials].filter(r => r.f === f.id && r.cells.length);
   for (const r of rooms) {
-    const set = new Set(r.cells), col = hue(r), on = r.id === sel;
-    for (const c of r.cells) { const [x, y] = xy(c), at = `x="${x * C}" y="${y * C}" width="${C + 0.5}" height="${C + 0.5}"`; o.push(`<rect ${at} fill="${PAPER}"/><rect ${at} fill="${col}" fill-opacity="${on ? 0.62 : r.key ? 0.42 : 0.3}"/>`); }
+    const set = new Set(r.cells), col = hue(r), on = r.id === sel, tx = !r.key && TILES[r.tx] && r.tx;
+    if (tx) o.push(`<path d="${squares(r.cells)}" fill="${PAPER}"/><path d="${squares(r.cells)}" fill="url(#t-${tx})" stroke="url(#t-${tx})" stroke-width=".6"/>${on ? `<path d="${squares(r.cells)}" fill="#7ad3e6" fill-opacity=".14"/>` : ''}`);
+    else for (const c of r.cells) { const [x, y] = xy(c), at = `x="${x * C}" y="${y * C}" width="${C + 0.5}" height="${C + 0.5}"`; o.push(`<rect ${at} fill="${PAPER}"/><rect ${at} fill="${col}" fill-opacity="${on ? 0.62 : r.key ? 0.42 : 0.3}"/>`); }
     for (const c of r.cells) {
       const [x, y] = xy(c), w = on ? 4 : 2.6, ink = on ? '#0c5a6d' : INK, cap = 'stroke-linecap="square"';
       if (!set.has(`${x},${y - 1}`)) L(x, y, x + 1, y, w, ink, cap);

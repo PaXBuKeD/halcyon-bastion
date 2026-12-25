@@ -2,6 +2,7 @@
 // ทุกแบบวางในพิกัดของตัวเองก่อน (จุดกลางอยู่ที่ 0,0) แล้วค่อยย้ายไปที่ว่างที่ใกล้ที่สุดบนผังจริง
 import { ROOM } from './rooms.js';
 import * as R from './rules.js';
+import { layTile } from './tiles.js';
 import * as L from './layout.js';
 import { SHAPES, shapePts, isShared, groundOf, boxOf as artBox } from './art.js';
 import { paintLand } from './land.js';
@@ -206,7 +207,7 @@ for (const k of SHIP) MAKE[k] = (inn, out, { rnd, floors, mobile }) => {
 export function seeded(n) { let s = (Math.abs(Math.floor(n)) % 2147483646) + 1; const f = () => (s = (s * 16807) % 2147483647) / 2147483647; f(); f(); return f; }
 const newFloor = (doc, b) => { const n = doc.floors.filter(x => !!x.b === b).length + 1, f = { id: R.nid(), name: b ? (doc.kind === 'mobile' ? `ใต้ดาดฟ้า ${n}` : `ใต้ดิน ${n}`) : `ชั้น ${n}`, halls: [], stairs: [], doors: [], art: [], ...(b ? { b: 1 } : {}) }; if (b) doc.floors.unshift(f); else doc.floors.push(f); return f; };
 /** จัดห้องของ mid (ว่าง = ของทุกคนในฐาน) ใหม่ทั้งหมด คืนข้อความเมื่อทำไม่ได้ ('' = สำเร็จ) / clear = เอาโครงและของตกแต่งเดิมออก (พื้นที่ธรรมชาติยังอยู่) */
-export function arrange(doc, mid, { style, floors = 0, seed = 1, clear = true, furnish = true } = {}) {
+export function arrange(doc, mid, { style, floors = 0, seed = 1, clear = true, furnish = true, tile = '' } = {}) {
   const mine = L.roomsOf(doc).filter(r => (!mid || r.o === mid) && planned(r)); if (!mine.length) return 'ยังไม่มีห้องให้จัด เลือกห้องในแท็บห้องก่อน';
   const rnd = seeded(seed), out = mine.filter(r => OUT.includes(kindOf(r))), inn = mine.filter(r => !out.includes(r)), use = inn.length ? [inn, out] : [out, []];
   const Fs = MAKE[style](use[0], use[1], { rnd, floors, mobile: doc.kind === 'mobile' }); if (!Fs || Fs.some(F => !F)) return 'จัดแบบนี้ไม่ลงตัว ลองกดอีกครั้งหรือเลือกแบบอื่น';
@@ -229,7 +230,7 @@ export function arrange(doc, mid, { style, floors = 0, seed = 1, clear = true, f
   }
   Fs.forEach((F, i) => {
     const f = to[i], cs = new Set([...foot[i]].map(mv)); f.halls = f.halls.filter(c => !cs.has(c)); f.stairs = f.stairs.filter(c => !cs.has(c.split(',', 2).join(',')));
-    for (const q of F.rooms) { q.r.f = f.id; q.r.cells = q.cells.map(mv); } f.halls.push(...[...F.halls].filter(c => !F.stairs.includes(c)).map(mv)); f.stairs.push(...F.stairs.map(c => `${mv(c)},${F.stairs[0].split(',')[0] === F.stairs[1].split(',')[0] ? 'n' : 'e'}`));
+    const walk = [...F.halls].filter(c => !F.stairs.includes(c)).map(mv); for (const q of F.rooms) { q.r.f = f.id; q.r.cells = q.cells.map(mv); } f.halls.push(...walk); layTile(f, walk, tile); f.stairs.push(...F.stairs.map(c => `${mv(c)},${F.stairs[0].split(',')[0] === F.stairs[1].split(',')[0] ? 'n' : 'e'}`));
     if (F.road.length) f.art = paintLand(f.art, F.road.map(mv), 'road', 1, R.nid); if (F.rail) f.art.push({ ...shift({ k: 'g', m: 'rail', p: F.rail, w: 10, s: 1, a: 1 }), o: 1 }); f.art.push(...F.art.map(shift));
   });
   tidyFloors(doc, to);

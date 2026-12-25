@@ -40,7 +40,7 @@ export const hasPlan = d => d.floors.some(f => drawn(d, f));
 /** ข้อมูลเท่าที่ต้องใช้วาดผังย้อนหลัง */
 export const snapOf = d => ({
   kind: d.kind, floors: d.floors, walls: d.walls, members: d.members.map(({ id, char, level }) => ({ id, char, level })), defenders: [],
-  basics: d.basics.map(({ id, o, type, name, size, f, cells }) => ({ id, o, type, name, size, f, cells })),
+  basics: d.basics.map(({ id, o, type, name, size, f, cells, tx }) => ({ id, o, type, name, size, f, cells, ...(tx ? { tx } : {}) })),
   specials: d.specials.map(({ id, o, key, vast, up, name, haunted, f, cells }) => ({ id, o, key, vast, ...(up ? { up } : {}), name, haunted, opt: [], f, cells })),
 });
 export const metaOf = d => ({ fr: used(d) || frameOf(d), fl: d.floors.filter(f => drawn(d, f)).length, lv: d.members.map(m => [m.char, m.level]), wall: d.walls.length, rooms: all(d).map(r => [r.id, nameOf(r), r.key ? sizeOf(r) : r.size, r.cells.length]) });

@@ -481,7 +481,7 @@ await t('รวมงานที่วาดพร้อมกัน: ห้อ
   const { doc: d, hit } = merge(o, m, h, 'mmmm'), f = d.floors[0], at = id => d.basics.find(r => r.id === id); assert.deepEqual(hit, []);
   assert.deepEqual([...f.halls].sort(), ['3,3', '7,7', '9,9']); assert.deepEqual([at(r1.id).cells, at(r1.id).note, at(r2.id).cells, at(r2.id).name], [['2,2'], 'โน้ต', ['6,6'], 'เพื่อนตั้งชื่อ']); assert.deepEqual(d.floors.map(q => q.id), ['ffff', 'up11', 'dn11']);
   const ids = f.art.map(a => a.id); assert.ok(['land', 'land2', 'new1', 'new2'].every(i => ids.includes(i)) && !ids.includes('tree')); assert.deepEqual([...f.art.find(a => a.id === 'land').p], [20, 20, 2, 23, 20, 1]);
-  assert.deepEqual(moved(h, d, 'mmmm'), [{ id: r2.id, f: 'ffff', cells: ['6,6'] }]);
+  assert.deepEqual(moved(h, d, 'mmmm'), [{ id: r2.id, f: 'ffff', cells: ['6,6'], tx: '' }]);
   const c1 = cp(o), c2 = cp(o); c1.basics[1].cells = ['3,3']; c2.basics[0].cells = ['3,3']; const z = merge(o, c1, c2, 'mmmm'); assert.deepEqual([z.hit.length, z.doc.basics.find(r => r.id === r2.id).cells, z.doc.basics.find(r => r.id === r1.id).cells], [1, ['5,5'], ['3,3']]);
   const e1 = cp(o), e2 = cp(o); e1.basics = e1.basics.filter(r => r.id !== r1.id); e2.basics[0].cells = ['1,1']; assert.ok(!merge(o, e1, e2, 'mmmm').doc.basics.some(r => r.id === r1.id));
 });
@@ -514,5 +514,16 @@ await t('ร่างสด: เห็นพร้อมกัน ไม่แ�
   const sg = sp('garden', { f: F, cells: ['6,6'] }); await wb.say({ t: 'edit', v: s.v, p: { mine: { specials: [sg], basics: [], walls: [] } } }); const q = (await api('b', 'GET', p)).doc; await api('b', 'PATCH', p, { revs: q.revs, mine: { ...mineOf({ ...q, me: b }), specials: [sg] } }); await wait(); assert.ok(wb.last().d.specials[0].born > 0);
   const dm = await conn(A.id, T.dm); await dm.say({ t: 'edit', v: dm.last().v, p: { floors: [] } }); assert.ok(!dm.got.at(-1).ack); await dm.say({ t: 'edit', v: dm.last().v, as: b, p: { mine: { specials: [{ ...sg, name: 'ชื่อใหม่' }], basics: [], walls: [] } } }); assert.equal(wb.last().d.specials[0].name, 'ชื่อใหม่');
   await api('b', 'POST', p + '/leave', {}); await wait(); assert.equal(wb.shut, 4003); assert.equal(wa.last().d.specials.length, 0); await api('a', 'DELETE', p); await wait(); assert.equal(wa.got.at(-1).t, 'gone'); delete env.LIVE;
+});
+await t('ลายพื้นทางเดิน: เก็บเฉพาะลายที่มีจริงบนทางเดิน รวมงานได้ จัดทั้งหลังปูให้ วาดออกมาได้', async () => {
+  const { TILES, layTile, tileMap } = await import('../js/tiles.js'); let D = (await api('a', 'POST', '/bastions', mk())).doc; const fl = cp(D.floors); fl[0].halls = ['0,0', '1,0', '2,0']; fl[0].ht = ['0,0,wood', '1,0,<b>', '1,0,constructor', '9,9,wood', '0,0,stone', 5];
+  D = (await api('a', 'PATCH', '/bastions/' + D.id, { revs: D.revs, floors: fl })).doc; assert.deepEqual(D.floors[0].ht, ['0,0,stone']); assert.ok(!('ht' in (await api('a', 'POST', '/bastions', mk())).doc.floors[0]));
+  const o = { ...doc1(9, []), log: [], images: [] }; o.floors[0].halls = ['0,0', '1,0', '2,0']; o.floors[0].ht = ['0,0,wood', '1,0,wood', '2,0,wood']; const m = cp(o), h = cp(o); layTile(m.floors[0], ['0,0'], 'red'); layTile(h.floors[0], ['1,0'], ''); h.floors[0].halls.push('3,0'); layTile(h.floors[0], ['3,0'], 'marble');
+  const f = merge(o, m, h, 'mmmm').doc.floors[0]; assert.deepEqual([...tileMap(f)].sort(), [['0,0', 'red'], ['2,0', 'wood'], ['3,0', 'marble']]);
+  const a = { ...doc1(9, ['library', 'smithy', 'garden', 'armory'].map(k => sp(k))), log: [] }; a.floors[0].art = []; assert.equal(arr2(a, 'mmmm', { style: 'house', seed: 2, tile: 'parquet' }), ''); const g = a.floors[0]; assert.equal(g.ht.length, g.halls.length);
+  const rb = bs({ tx: 'wood' }), rx = bs({ tx: '__proto__' }); D = (await api('a', 'PATCH', '/bastions/' + D.id, { revs: D.revs, mine: { ...mineOf(D), basics: [rb, rx] } })).doc; assert.deepEqual(D.basics.map(r => r.tx), ['wood', undefined]);
+  const J = (await api('b', 'POST', `/bastions/${D.id}/join`, { code: D.invite, member: { cid: 'B', level: 9 } })).doc, J2 = cp(J); J2.basics[0].tx = 'red'; const pl = moved(J, J2, J.me); assert.deepEqual(pl, [{ id: rb.id, f: '', cells: [], tx: 'red' }]); D = (await api('b', 'PATCH', '/bastions/' + D.id, { revs: J.revs, plan: pl })).doc; assert.equal(D.basics[0].tx, 'red');
+  const J3 = cp(J); J3.basics[0].name = 'ตั้งชื่อ'; assert.deepEqual((r => [r.tx, r.name])(merge(J, J2, J3, J.me).doc.basics[0]), ['red', 'ตั้งชื่อ']); a.basics = [bs({ tx: 'marble', f: g.id, cells: ['50,50'] })];
+  const svg = planSvg(a, g); assert.ok(svg.includes('url(#t-parquet)')); assert.ok(svg.includes('fill="url(#t-marble)"')); for (const k of Object.keys(TILES)) assert.ok(svg.includes(`id="t-${k}"`)); assert.ok(!/NaN|undefined/.test(svg));
 });
 console.log(`ผ่านทั้งหมด ${n} ข้อ`);

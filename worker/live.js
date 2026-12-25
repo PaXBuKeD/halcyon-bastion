@@ -6,6 +6,7 @@
 import { merge, same, partsOf } from '../js/merge.js';
 import { nameOf, roomsOf } from '../js/layout.js';
 import { isOpen, upgrade } from '../js/open.js';
+import { setTx } from '../js/tiles.js';
 import { ROOM } from '../js/rooms.js';
 
 const cp = o => JSON.parse(JSON.stringify(o)), ids = L => new Map(L.map(x => [x.id, x]));
@@ -27,7 +28,7 @@ export function editDraft(X, off, draft, mid, p, dm) {
     const by = {}; for (const w of (Array.isArray(p.mine.walls) ? p.mine.walls : []).slice(0, 3000)) if (w && X.isId(w.f)) (by[w.f] = by[w.f] || []).push(w.c);
     d.walls = [...d.walls.filter(w => w.o !== mid), ...Object.keys(by).flatMap(f => X.cells(by[f], 3000).map(c => ({ o: mid, f, c })))];
   }
-  if (p.spots) { const R = ids(roomsOf(d)); for (const x of p.spots.slice(0, 700)) { const r = x && R.get(x.id); if (!r || r.o === mid) continue; r.cells = X.cells(x.cells, r.key ? 36 : X.SIZES[r.size] || 4); r.f = r.cells.length && X.isId(x.f) ? x.f : ''; } }
+  if (p.spots) { const R = ids(roomsOf(d)); for (const x of p.spots.slice(0, 700)) { const r = x && R.get(x.id); if (!r || r.o === mid) continue; r.cells = X.cells(x.cells, r.key ? 36 : X.SIZES[r.size] || 4); r.f = r.cells.length && X.isId(x.f) ? x.f : ''; if (!r.key && 'tx' in x) setTx(r, x.tx); } }
   return partsOf(X.finish({ ...off, ...d }, mid));
 }
 /** ฐานจริงเปลี่ยน (มีคนบันทึก ทำ turn หรือออกจากฐาน): เอาของจริงเป็นหลัก แล้ววางร่างที่ยังค้างทับ */
@@ -51,7 +52,7 @@ export function whatChanged(a, b) {
   const mv = []; for (const r of B.values()) {
     const o = A.get(r.id), n = nameOf(r); if (!o) { out.push(`เพิ่มห้อง ${n}`); hit.push(r.id); continue; }
     if (o.f !== r.f || !same(o.cells, r.cells)) { hit.push(r.id); at = r.f || o.f; mv.push(!o.cells.length ? `วาง ${n}` : !r.cells.length ? `เก็บ ${n} ออกจากผัง` : o.cells.length === r.cells.length ? `ย้าย ${n}` : `แก้รูป ${n}`); }
-    else if (!same(o, r)) { hit.push(r.id); out.push(`แก้รายละเอียด ${n}`); }
+    else if (!same(o, r)) { hit.push(r.id); out.push(same({ ...o, tx: r.tx }, { ...r, tx: r.tx }) ? `เปลี่ยนพื้นห้อง ${n}` : `แก้รายละเอียด ${n}`); }
   }
   for (const r of A.values()) if (!B.has(r.id)) out.push(`รื้อห้อง ${nameOf(r)}`);
   if (mv.length > 3) out.unshift(`จัดผัง ${mv.length} ห้อง`); else out.unshift(...mv);
@@ -60,7 +61,7 @@ export function whatChanged(a, b) {
   const w = b.walls.length - a.walls.length; if (w) out.push(`${w > 0 ? 'เพิ่ม' : 'ลบ'}กำแพงป้องกัน ${Math.abs(w)} ช่อง`);
   if (mv.length <= 3) {
     const kinds = new Set(); for (const f of fb.values()) {
-      const o = fa.get(f.id); if (!o || same(o, f)) continue; const n = kinds.size; if (!same(o.stairs, f.stairs)) kinds.add('บันได'); else if (!same(o.halls, f.halls)) kinds.add('ทางเดิน');
+      const o = fa.get(f.id); if (!o || same(o, f)) continue; const n = kinds.size; if (!same(o.stairs, f.stairs)) kinds.add('บันได'); else if (!same(o.halls, f.halls)) kinds.add('ทางเดิน'); else if (!same(o.ht, f.ht)) kinds.add('ลายพื้นทางเดิน');
       const pa = ids(o.art || []), pb = ids(f.art || []); for (const id of new Set([...pa.keys(), ...pb.keys()])) { const x = pa.get(id), y = pb.get(id); if (same(x, y)) continue; const z = y || x; kinds.add(z.k === 'c' || z.k === 'g' ? 'พื้นที่' : isOpen(z) ? 'ประตูหรือหน้าต่าง' : z.k === 's' ? 'ของตกแต่ง' : z.k === 't' ? 'ข้อความ' : 'โครงสร้าง'); }
       if (!same(o.fr, f.fr)) kinds.add('ขนาดแผ่นผัง'); if (kinds.size > n) at = at || f.id;
     }

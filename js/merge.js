@@ -1,6 +1,7 @@
 // รวมการแก้ของหลายคนในฐานเดียวกัน (ไม่ยุ่งกับหน้าจอ ทดสอบได้ใน node)
 // base = ฐานตอนที่เราเริ่มแก้, mine = ที่เราแก้อยู่, theirs = ล่าสุดจากเซิร์ฟเวอร์ → ใช้ของล่าสุดเป็นหลัก แล้ววางเฉพาะสิ่งที่เราเปลี่ยนทับลงไป
 import { cellsOf, toRuns } from './land.js';
+import { trimTiles, setTx } from './tiles.js';
 import { nameOf, roomsOf } from './layout.js';
 
 const cp = o => (o === undefined ? undefined : JSON.parse(JSON.stringify(o))), flat = o => JSON.stringify(o, (k, v) => (v && typeof v === 'object' && !Array.isArray(v) ? Object.fromEntries(Object.entries(v).sort((a, b) => (a[0] < b[0] ? -1 : 1))) : v));
@@ -11,7 +12,7 @@ export const partsOf = d => ({ floors: d.floors, basics: d.basics, specials: d.s
 const pick = (b, m, t) => (same(b, m) ? t : m), ids = L => new Map((L || []).map(x => [x.id, x]));
 const spot = r => [r.f, r.cells];
 /** ห้องของคนอื่นที่เราย้าย วาด หรือเก็บ: [{ id, f, cells }] */
-export function moved(doc, now, mid) { const was = ids(roomsOf(doc)); return roomsOf(now).filter(r => r.o !== mid && was.has(r.id) && !same(spot(was.get(r.id)), spot(r))).map(r => ({ id: r.id, f: r.f, cells: r.cells })); }
+export function moved(doc, now, mid) { const was = ids(roomsOf(doc)); return roomsOf(now).filter(r => r.o !== mid && was.has(r.id) && (!same(spot(was.get(r.id)), spot(r)) || (was.get(r.id).tx || '') !== (r.tx || ''))).map(r => ({ id: r.id, f: r.f, cells: r.cells, ...(r.key ? {} : { tx: r.tx || '' }) })); }
 
 /** รายการที่มี id: เพิ่ม ลบ แก้ ทีละชิ้น */
 function list(B, M, T, one = pick, twin = n => n) {
@@ -35,6 +36,7 @@ function land(B, M, T) {
 function floor(b, m, t) {
   const o = fields({ ...b, art: 0 }, { ...m, art: 0 }, { ...t, art: 0 }), of = (f, c) => (f.art || []).filter(a => (a.k === 'c') === c);
   for (const k of ['halls', 'doors']) o[k] = set(b[k] || [], m[k] || [], t[k] || []); o.stairs = stairs(b.stairs || [], m.stairs || [], t.stairs || []);
+  o.ht = stairs(b.ht || [], m.ht || [], t.ht || []); trimTiles(o);
   o.art = same(b.art, m.art) ? t.art || [] : same(b.art, t.art) ? m.art || [] : [...land(of(b, true), of(m, true), of(t, true)), ...list(of(b, false), of(m, false), of(t, false))]; return o;
 }
 function floors(B, M, T) {
@@ -56,7 +58,7 @@ export function merge(base, mine, theirs, mid) {
     const all = mid === '*', own = L => L.filter(r => all || r.o === mid), rest = d[k].filter(r => !all && r.o !== mid); // ลบห้องของตัวเองได้แม้เพื่อนเพิ่งย้ายห้องนั้น
     d[k] = [...rest, ...list(own(B[k]), own(M[k]), own(d[k]).filter(r => !was.has(r.id) || now.has(r.id)), fields, (n, x) => (all ? x : n))]; const seq = theirs[k].map(r => r.id), n = r => (i => (i < 0 ? 1e9 : i))(seq.indexOf(r.id)); d[k].sort((p, q) => n(p) - n(q));
   }
-  for (const r of roomsOf(d)) { const b = was.get(r.id), m = now.get(r.id); if (m && (!b || !same(spot(b), spot(m)))) { [r.f, r.cells] = cp(spot(m)); mv.add(r); } else if (at.has(r.id)) [r.f, r.cells] = at.get(r.id); }
+  for (const r of roomsOf(d)) { const b = was.get(r.id), m = now.get(r.id); if (b && m && !r.key && r.o !== mid && mid !== '*' && (b.tx || '') !== (m.tx || '')) setTx(r, m.tx); if (m && (!b || !same(spot(b), spot(m)))) { [r.f, r.cells] = cp(spot(m)); mv.add(r); } else if (at.has(r.id)) [r.f, r.cells] = at.get(r.id); }
   d.floors = floors(B.floors, M.floors, d.floors);
   // ชั้นที่ยังมีห้องหรือกำแพงของใครอยู่ ลบไม่ได้
   const wk = w => w.o + '|' + w.f + '|' + w.c, bw = new Set(B.walls.map(wk)), mw = new Set(M.walls.map(wk)), tw = new Set(d.walls.map(wk)), fresh = M.walls.filter(w => !bw.has(wk(w)) && !tw.has(wk(w))); d.walls = d.walls.filter(w => !bw.has(wk(w)) || mw.has(wk(w)));
@@ -66,6 +68,6 @@ export function merge(base, mine, theirs, mid) {
   for (const r of roomsOf(d)) if (!mv.has(r)) { if (r.cells.length && !free(r.f, r.cells)) { off(r); hit.push(nameOf(r)); } put(r); }
   for (const r of mv) { if (r.cells.length && !free(r.f, r.cells)) { hit.push(nameOf(r)); const p = at.get(r.id); if (p && p[1].length && free(...p)) [r.f, r.cells] = cp(p); else off(r); } put(r); }
   for (const w of fresh) if (free(w.f, [w.c])) { d.walls.push(w); used.add(w.f + '|' + w.c); }
-  for (const f of d.floors) { f.halls = f.halls.filter(c => !used.has(f.id + '|' + c)); f.stairs = f.stairs.filter(c => !used.has(f.id + '|' + cell(c))); }
+  for (const f of d.floors) { f.halls = f.halls.filter(c => !used.has(f.id + '|' + c)); f.stairs = f.stairs.filter(c => !used.has(f.id + '|' + cell(c))); trimTiles(f); }
   return { doc: d, hit };
 }

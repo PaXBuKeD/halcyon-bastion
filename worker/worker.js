@@ -10,6 +10,7 @@
  * ไฟล์นี้ไม่มีรหัสลับ หน้าเว็บโหมดทดลองใช้ฟังก์ชัน api() ตัวเดียวกันนี้กับข้อมูลในเบราว์เซอร์
  */
 
+import { isTile, setTx, trimTiles } from '../js/tiles.js';
 import { makeLive } from './live.js';
 import { ROOM } from '../js/rooms.js';
 import { PLACE, full } from '../js/places.js';
@@ -68,6 +69,7 @@ const cleanArt = v => arr(v, 800).filter(withId()).filter(a => ['l', 'g', 's', '
   if (a.z) o.z = 1; if (a.s) o.s = 1; if (a.a) o.a = 1; if (a.k === 's') for (const k of ['e', 'h']) if (a[k]) o[k] = 1; if (a.k !== 'l' && (a.o === 0 || a.o === 1)) o.o = a.o;
   return o;
 }).filter(a => a.p.length >= 2 && (a.k === 't' ? a.t : a.m));
+const cleanTiles = v => { const m = new Map(); for (const t of arr(v, 3000)) { const q = /^(-?\d{1,3},-?\d{1,3}),([a-z]{1,12})$/.exec(t); if (q && isTile(q[2])) m.set(q[1], q[2]); } return [...m].map(([c, k]) => c + ',' + k); };
 const cleanStairs = v => { const m = new Map(); for (const c of arr(v, 600)) { const t = /^(-?\d{1,3},-?\d{1,3})(?:,([neswc]))?$/.exec(c); if (t && cells([t[1]], 1).length) m.set(t[1], t[2] || 'n'); } return [...m].slice(0, 400).map(([c, d]) => c + ',' + d); };
 /** ขอบแผ่นผัง [x0, y0, x1, y1] */
 const sheet = v => { if (!Array.isArray(v) || v.length !== 4) return {}; const q = v.map(n => int(n, -REACH, REACH, 0)); return q[2] - q[0] >= 4 && q[3] - q[1] >= 4 ? { fr: q } : {}; };
@@ -76,7 +78,8 @@ const cleanFloors = v => {
   const out = arr(v, MAX_FLOORS).filter(f => f && isId(f.id) && !seen.has(f.id) && seen.add(f.id)).map(f => ({
     id: f.id, name: str(f.name, 40).trim() || 'ชั้น', halls: cells(f.halls, 3000), stairs: cleanStairs(f.stairs),
     doors: [...new Set(arr(f.doors, 400).filter(d => /^-?\d{1,3},-?\d{1,3},[nw]$/.test(d)))], art: cleanArt(f.art), ...(f.b ? { b: 1 } : sheet(f.fr)),
-  })).sort((a, b) => (b.b || 0) - (a.b || 0)); // ชั้นใต้ดินอยู่ก่อนชั้นบนดินเสมอ
+    ...(Array.isArray(f.ht) && f.ht.length ? { ht: cleanTiles(f.ht) } : {}),
+  })).map(f => trimTiles(f)).sort((a, b) => (b.b || 0) - (a.b || 0)); // ชั้นใต้ดินอยู่ก่อนชั้นบนดินเสมอ
   if (out.length && out.every(f => f.b)) bad('no_floor');
   if (JSON.stringify(out).length > 4e5) bad('too_big', 413);
   return out.length ? out : bad('no_floor');
@@ -91,7 +94,7 @@ const cleanMember = m => ({ folk: cleanCrew(m.folk), cid: str(m.cid, 22), char: 
 const cleanBasic = (r, o, old) => ({
   born: old ? old.born || 0 : Date.now(), // วันที่สร้าง (0 = ไม่รู้)
   id: r.id, o, type: str(r.type, 20), name: str(r.name, 60), size: SIZES[r.size] ? r.size : 'cramped', free: SIZES[r.free] ? r.free : '',
-  note: str(r.note, 600), f: isId(r.f) ? r.f : '', cells: cells(r.cells, SIZES[r.size] || 4),
+  note: str(r.note, 600), f: isId(r.f) ? r.f : '', cells: cells(r.cells, SIZES[r.size] || 4), ...(isTile(r.tx) ? { tx: r.tx } : {}),
 });
 const has = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
 // สถานะที่ได้จากเหตุการณ์ผีสิงและ Order เซิร์ฟเวอร์เป็นคนจด หน้าเว็บแก้เองไม่ได้ (ยกเว้นกดว่าแก้คำสาปแล้ว)
@@ -120,7 +123,7 @@ function finish(doc, mid) {
   doc.walls = doc.walls.filter(w => floors.has(w.f) || (w.o !== mid && bad('floor_in_use', 409)));
   for (const w of doc.walls) { const k = w.f + '|' + w.c; if (used.has(k)) bad('overlap', 409); used.set(k, 1); }
   for (const f of doc.floors) {
-    f.halls = f.halls.filter(c => !used.has(f.id + '|' + c));
+    f.halls = f.halls.filter(c => !used.has(f.id + '|' + c)); trimTiles(f);
     f.stairs = f.stairs.filter(c => !used.has(f.id + '|' + c.split(',', 2).join(',')));
   }
   return doc;
@@ -197,7 +200,7 @@ function applyPatch(doc, user, p) {
   if (p.plan) {
     const todo = arr(p.plan, 700).filter(withId()).map(x => ({ x, r: [...doc.specials, ...doc.basics].find(r => r.id === x.id) })).filter(({ r }) => r && r.o !== mid);
     for (const o of new Set(todo.map(({ r }) => r.o))) check('m:' + o);
-    for (const { x, r } of todo) { r.cells = cells(x.cells, r.key ? 36 : SIZES[r.size] || 4); r.f = r.cells.length && isId(x.f) ? x.f : ''; }
+    for (const { x, r } of todo) { r.cells = cells(x.cells, r.key ? 36 : SIZES[r.size] || 4); r.f = r.cells.length && isId(x.f) ? x.f : ''; if (!r.key && 'tx' in x) setTx(r, x.tx); }
   }
   finish(doc, mid);
   if (p.mine) {

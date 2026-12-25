@@ -4,6 +4,7 @@
 //   k 'c' พื้นที่แบบลงช่อง (ดู land.js) ใช้แทน k 'g' ที่เป็นพู่กันอิสระ
 //   k 's' ของตกแต่ง { m, p จุดกลาง, w ขนาด, r องศา } ประตูหน้าต่างดู open.js                k 't' ข้อความ { p, w ขนาด, t }
 import { cellsOf, landBox, landMap, outline } from './land.js';
+import { TILE_DEFS } from './tiles.js';
 export const C = 28, U = C / 10;
 const INK = '#1b3038';
 const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
@@ -60,7 +61,7 @@ const FPAT = {
   plain: [28, '#d5ded9', ''],
 };
 export const EARTH = '#8a7c6b', CARVE = '#54483c';
-export const DEFS = `<defs><pattern id="earth" width="60" height="60" patternUnits="userSpaceOnUse"><rect width="60" height="60" fill="${EARTH}"/><g fill="#7b6d5d"><path d="M8 12l6-4 6 5-4 6-7-1zM38 40l8-3 5 6-6 6-7-3z"/><circle cx="42" cy="12" r="3"/><circle cx="14" cy="44" r="4"/><circle cx="28" cy="28" r="2"/></g><g fill="#9a8c7a"><circle cx="30" cy="8" r="1.6"/><circle cx="52" cy="26" r="2"/><circle cx="26" cy="50" r="1.6"/><circle cx="5" cy="30" r="1.6"/></g></pattern>${Object.entries(PAT).map(([k, s]) => `<pattern id="g-${k}" width="${TILE}" height="${TILE}" patternUnits="userSpaceOnUse"><rect width="${TILE}" height="${TILE}" fill="${GROUND[k][1]}"/>${s}</pattern>`).join('')}${Object.entries(FPAT).map(([k, [n, c, s]]) => `<pattern id="f-${k}" width="${n}" height="${n}" patternUnits="userSpaceOnUse"><rect width="${n}" height="${n}" fill="${c}"/>${s}</pattern>`).join('')}<pattern id="grid" width="${C * 5}" height="${C * 5}" patternUnits="userSpaceOnUse"><path d="${[1, 2, 3, 4].map(i => `M${i * C} 0V${C * 5}M0 ${i * C}H${C * 5}`).join('')}" stroke="#b9c9c4" stroke-width=".6"/><path d="M0 0V${C * 5}M0 0H${C * 5}" stroke="#a5b8b2" stroke-width="1.4"/></pattern></defs>`;
+export const DEFS = `<defs><pattern id="earth" width="60" height="60" patternUnits="userSpaceOnUse"><rect width="60" height="60" fill="${EARTH}"/><g fill="#7b6d5d"><path d="M8 12l6-4 6 5-4 6-7-1zM38 40l8-3 5 6-6 6-7-3z"/><circle cx="42" cy="12" r="3"/><circle cx="14" cy="44" r="4"/><circle cx="28" cy="28" r="2"/></g><g fill="#9a8c7a"><circle cx="30" cy="8" r="1.6"/><circle cx="52" cy="26" r="2"/><circle cx="26" cy="50" r="1.6"/><circle cx="5" cy="30" r="1.6"/></g></pattern>${Object.entries(PAT).map(([k, s]) => `<pattern id="g-${k}" width="${TILE}" height="${TILE}" patternUnits="userSpaceOnUse"><rect width="${TILE}" height="${TILE}" fill="${GROUND[k][1]}"/>${s}</pattern>`).join('')}${Object.entries(FPAT).map(([k, [n, c, s]]) => `<pattern id="f-${k}" width="${n}" height="${n}" patternUnits="userSpaceOnUse"><rect width="${n}" height="${n}" fill="${c}"/>${s}</pattern>`).join('')}${TILE_DEFS}<pattern id="grid" width="${C * 5}" height="${C * 5}" patternUnits="userSpaceOnUse"><path d="${[1, 2, 3, 4].map(i => `M${i * C} 0V${C * 5}M0 ${i * C}H${C * 5}`).join('')}" stroke="#b9c9c4" stroke-width=".6"/><path d="M0 0V${C * 5}M0 0H${C * 5}" stroke="#a5b8b2" stroke-width="1.4"/></pattern></defs>`;
 
 /* ---------- ของตกแต่ง (วาดในกรอบ -50..50) ---------- */
 const o = `stroke="${INK}" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"`;

@@ -1,5 +1,121 @@
 // สร้างด้วย npm run build ห้ามแก้ไฟล์นี้ตรง ๆ วางทั้งไฟล์ใน Cloudflare Worker
 
+// js/tiles.js
+var C = 28;
+var s = 11;
+var rnd = () => (s = s * 16807 % 2147483647) / 2147483647;
+var pick = (L) => L[Math.floor(rnd() * L.length)];
+var n1 = (v) => +v.toFixed(1);
+function planks(tones, line, grain) {
+  const W = C * 6, H = C * 3, h = C / 2;
+  let o2 = "";
+  for (let r = 0; r < H / h; r++) {
+    const cut2 = [0, 1, 2].map((i) => (i * 2 + [0, 0.9, 1.5, 0.4, 1.2, 1.8][r]) * C % W).sort((a, b) => a - b);
+    cut2.forEach((x, i) => {
+      const w = (i < 2 ? cut2[i + 1] : cut2[0] + W) - x, t = pick(tones), y = r * h, g = y + 3 + rnd() * 7, one = (X) => `<rect x="${n1(X)}" y="${y}" width="${n1(w)}" height="${h}" fill="${t}" stroke="${line}" stroke-width="1"/><path d="M${n1(X + 6)} ${n1(g)}q${n1(w / 4)} ${n1(rnd() * 3 - 1.5)} ${n1(w / 2)} 0" fill="none" stroke="${grain}" stroke-width=".8"/><circle cx="${n1(X + 3)}" cy="${y + 7}" r=".9" fill="${line}"/><circle cx="${n1(X + w - 3)}" cy="${y + 7}" r=".9" fill="${line}"/>`;
+      o2 += one(x) + (x + w > W ? one(x - W) : "");
+    });
+  }
+  return [W, H, o2];
+}
+function parquet() {
+  let o2 = "";
+  const T2 = ["#c08a50", "#b67e45", "#ca965c", "#ab733c"];
+  for (let j = 0; j < 4; j++) for (let i = 0; i < 4; i++) for (let k = 0; k < 4; k++) {
+    const f = (i + j) % 2, x = i * C + (f ? k * 7 : 0), y = j * C + (f ? 0 : k * 7);
+    o2 += `<rect x="${x}" y="${y}" width="${f ? 7 : C}" height="${f ? C : 7}" fill="${pick(T2)}" stroke="#8a5a2a" stroke-width=".7"/>`;
+  }
+  return [C * 4, C * 4, o2];
+}
+function flags(tones, line, crack) {
+  const N2 = 6, used2 = /* @__PURE__ */ new Set(), W = C * N2;
+  let o2 = "";
+  const free = (x, y, w, h) => {
+    for (let a = 0; a < w; a++) for (let b = 0; b < h; b++) if (x + a >= N2 * 2 || y + b >= N2 * 2 || used2.has(`${x + a},${y + b}`)) return false;
+    return true;
+  };
+  for (let y = 0; y < N2 * 2; y++) for (let x = 0; x < N2 * 2; x++) {
+    if (used2.has(`${x},${y}`)) continue;
+    const [w, h] = [[3, 2], [2, 3], [2, 2], [3, 3], [2, 1], [1, 2], [1, 1]].sort(() => rnd() - 0.6).find((q) => free(x, y, ...q));
+    for (let a = 0; a < w; a++) for (let b = 0; b < h; b++) used2.add(`${x + a},${y + b}`);
+    const X = x * 14, Y = y * 14, P = w * 14, Q = h * 14;
+    o2 += `<rect x="${X + 1}" y="${Y + 1}" width="${P - 2}" height="${Q - 2}" rx="3.5" fill="${pick(tones)}"/><path d="M${X + 4} ${Y + 2.6}h${P - 8}" stroke="#fff" stroke-opacity=".35" stroke-width="1.2"/>`;
+    if (w * h > 3 && rnd() > 0.45) o2 += `<path d="M${n1(X + P * 0.3)} ${n1(Y + Q * 0.4)}l${n1(4 + rnd() * 5)} ${n1(3 + rnd() * 3)}l5 -2" fill="none" stroke="${crack}" stroke-width="1"/>`;
+  }
+  return [W, W, `<rect width="${W}" height="${W}" fill="${line}"/>${o2}`];
+}
+function cobble() {
+  const W = C * 4, d = 14;
+  let o2 = `<rect width="${W}" height="${W}" fill="#8d918c"/>`;
+  for (let j = 0; j < W / d; j++) for (let i = 0; i < W / d; i++) {
+    const x = i * d + (j % 2 ? 7 : 0) + 7, y = j * d + 7, rx = n1(6 + rnd() * 0.8), ry = n1(5.6 + rnd()), t = pick(["#b9bcb4", "#c6c7bd", "#aeb2ad", "#bdb6a8"]), one = (X) => `<ellipse cx="${X}" cy="${y}" rx="${rx}" ry="${ry}" fill="${t}"/><path d="M${X - 3} ${y - 2.6}q3 -2 6 0" fill="none" stroke="#fff" stroke-opacity=".45"/>`;
+    o2 += one(x) + (x + 7 > W ? one(x - W) : "");
+  }
+  return [W, W, o2];
+}
+function marble() {
+  let o2 = "";
+  for (let j = 0; j < 4; j++) for (let i = 0; i < 4; i++) {
+    const k = (i + j) % 2, x = i * C, y = j * C;
+    o2 += `<rect x="${x}" y="${y}" width="${C}" height="${C}" fill="${k ? "#5d7077" : "#eceae3"}"/><path d="M${n1(x + 3 + rnd() * 6)} ${n1(y + 4 + rnd() * 8)}q${n1(5 + rnd() * 4)} ${n1(2 + rnd() * 6)} ${n1(9 + rnd() * 6)} ${n1(5 + rnd() * 8)}" fill="none" stroke="${k ? "#8fa2a8" : "#c5c3ba"}" stroke-width="1.1"/>`;
+  }
+  return [C * 4, C * 4, o2];
+}
+function brick() {
+  const W = C * 3;
+  let o2 = `<rect width="${W}" height="${W}" fill="#d9c3ad"/>`;
+  for (let j = 0; j < 9; j++) for (let i = 0; i < 4; i++) {
+    const w = 21, h = W / 9, x = i * w + (j % 2 ? 10.5 : 0), t = pick(["#b4664a", "#a95c42", "#c07355", "#9d533c"]), one = (X) => `<rect x="${X + 0.8}" y="${n1(j * h + 0.8)}" width="${w - 1.6}" height="${n1(h - 1.6)}" rx="1" fill="${t}"/>`;
+    o2 += one(x) + (x + w > W ? one(x - W) : "");
+  }
+  return [W, W, o2];
+}
+var mosaic = () => [C, C, `<rect width="${C}" height="${C}" fill="#e8dcc0"/><path d="M14 2L26 14L14 26L2 14Z" fill="#2f7d86"/><path d="M14 7.5L20.5 14L14 20.5L7.5 14Z" fill="#e0b45a"/><circle cx="14" cy="14" r="2.4" fill="#8c3f35"/><path d="M0 0h6L0 6zM28 0v6l-6-6zM0 28v-6l6 6zM28 28h-6l6-6z" fill="#8c3f35"/><path d="M0 0H28V28" fill="none" stroke="#bfae8a" stroke-width=".8"/>`];
+var plate = () => {
+  let o2 = `<rect width="56" height="56" fill="#9fb0b9"/>`;
+  for (let j = 0; j < 8; j++) for (let i = 0; i < 8; i++) o2 += `<path d="M-2.4 0H2.4" transform="translate(${i * 7 + 3.5} ${j * 7 + 3.5}) rotate(${(i + j) % 2 ? 45 : -45})" stroke="#c9d6dc" stroke-width="1.7" stroke-linecap="round"/>`;
+  return [56, 56, `${o2}<path d="M0 0H56V56H0Z" fill="none" stroke="#647783" stroke-width="2"/>${[[4, 4], [52, 4], [4, 52], [52, 52]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="2" fill="#b98328" stroke="#6d4d16" stroke-width=".7"/>`).join("")}`];
+};
+var carpet = (a, b, g) => [C, C, `<rect width="${C}" height="${C}" fill="${a}"/><path d="M14 0L28 14L14 28L0 14Z" fill="${b}"/><path d="M14 5q5 4 0 9q-5 -5 0 -9M14 23q5 -4 0 -9q-5 5 0 9M5 14q4 5 9 0q-5 -5 -9 0M23 14q-4 5 -9 0q5 -5 9 0" fill="${g}"/><path d="M0 -3l3 3l-3 3l-3 -3zM28 -3l3 3l-3 3l-3 -3zM0 25l3 3l-3 3l-3 -3zM28 25l3 3l-3 3l-3 -3z" fill="${g}"/>`];
+var dirt = () => {
+  let o2 = '<rect width="84" height="84" fill="#c7a87c"/>';
+  for (let i = 0; i < 34; i++) {
+    const x = 5 + rnd() * 74, y = 5 + rnd() * 74, k = rnd();
+    o2 += k > 0.4 ? `<circle cx="${n1(x)}" cy="${n1(y)}" r="${n1(0.9 + rnd() * 1.6)}" fill="${pick(["#a98a60", "#dcc39b", "#9c8f7c"])}"/>` : `<path d="M${n1(x)} ${n1(y)}q4 -2 7 0" fill="none" stroke="#b08f63" stroke-width="1.2" stroke-linecap="round"/>`;
+  }
+  return [84, 84, o2];
+};
+var TILES = {
+  wood: ["ไม้", planks(["#d3a870", "#cb9e65", "#dab27c", "#c69860"], "#96693a", "#b0814b")],
+  dark: ["ไม้เข้ม", planks(["#7d5434", "#744c2e", "#865c3b", "#6b452a"], "#46290f", "#5d3a20")],
+  parquet: ["ปาร์เกต์", parquet()],
+  stone: ["แผ่นหิน", flags(["#bfc5c1", "#b3bab7", "#c9cdc6", "#a9b1af"], "#7e8886", "#8b9592")],
+  sand: ["หินทราย", flags(["#e0cba0", "#d8c094", "#e8d6b0", "#cfb588"], "#a58d62", "#b59c70")],
+  cobble: ["หินกรวด", cobble()],
+  brick: ["อิฐ", brick()],
+  marble: ["หินอ่อน", marble()],
+  mosaic: ["โมเสก", mosaic()],
+  plate: ["แผ่นเหล็ก", plate()],
+  red: ["พรมแดง", carpet("#8f2d35", "#a63a41", "#e0b45a")],
+  blue: ["พรมน้ำเงิน", carpet("#274a6b", "#31597f", "#d9c48a")],
+  dirt: ["ดินอัด", dirt()]
+};
+var isTile = (k) => Object.prototype.hasOwnProperty.call(TILES, k);
+var TILE_DEFS = Object.entries(TILES).map(([k, [, [w, h, a]]]) => `<pattern id="t-${k}" width="${w}" height="${h}" patternUnits="userSpaceOnUse">${a}</pattern>`).join("");
+function setTx(r, k) {
+  if (isTile(k)) r.tx = k;
+  else delete r.tx;
+  return r;
+}
+var cell = (c) => c.split(",", 2).join(",");
+function trimTiles(f, L = f.ht) {
+  if (!L) return f;
+  const h = new Set(f.halls), out = L.filter((t) => h.has(cell(t)));
+  if (out.length) f.ht = out;
+  else delete f.ht;
+  return f;
+}
+
 // js/land.js
 var key = (x, y) => `${x},${y}`;
 function cellsOf(a) {
@@ -29,7 +145,7 @@ var landBox = (a) => {
 var N = (v) => Math.max(0, Number(v) || 0);
 var txt = (k, l, ph) => ({ k, l, t: "text", ph });
 var num = (k, l, def = 0, min = 0, max = 1e6, dec = 0) => ({ k, l, t: "num", def, min, max, ...dec ? { dec } : {} });
-var pick = (how, l, ph = "", len = 120) => ({ ...txt("item", l, ph), pick: how, len });
+var pick2 = (how, l, ph = "", len = 120) => ({ ...txt("item", l, ph), pick: how, len });
 var sel = (k, l, opts) => ({ k, l, t: "sel", opts });
 var chk = (k, l) => ({ k, l, t: "chk" });
 var CRAFT = { common: { l: "Common", days: 5, gp: 50 }, uncommon: { l: "Uncommon", days: 10, gp: 200 } };
@@ -43,7 +159,7 @@ var magic = (table, min, helpers = 1) => ({
   min,
   d: helpers > 1 ? "Hireling 2 คนช่วยกันสร้าง Magic Item ระดับ Common หรือ Uncommon ที่เลือกจาก DMG'24 ใช้เวลาครึ่งเดียว ถ้า Item ร่าย Spell ได้ Hireling เตรียม Spell นั้นให้เอง" : `Hireling สร้าง Magic Item ระดับ Common หรือ Uncommon ที่เลือกจากตาราง ${table} ใน DMG'24 เวลาและเงินตามกฎสร้าง Magic Item`,
   in: [
-    pick("magic:" + ({ Arcana: "A", Armaments: "M", Implements: "I", Relics: "R" }[table] || "*"), "Magic Item", "เช่น Cloak of Protection"),
+    pick2("magic:" + ({ Arcana: "A", Armaments: "M", Implements: "I", Relics: "R" }[table] || "*"), "Magic Item", "เช่น Cloak of Protection"),
     sel("r", "Rarity", [["common", "Common"], ["uncommon", "Uncommon"]]),
     chk("use", "เป็น Consumable (ครึ่งเดียว)"),
     num("base", "ราคาของพื้นฐาน (GP)", 0, 0, 1e6, 1),
@@ -57,7 +173,7 @@ var craft = (n, d, tool) => ({
   o: "Craft",
   n,
   d: d + " ค่าวัตถุดิบครึ่งราคา เวลา = ราคา ÷ 10 วัน (R05)",
-  in: [pick("gear:" + tool, "ของที่จะสร้าง", "เช่น Plate Armor"), num("price", "ราคาของ (GP)", 10, 0, 1e6, 1)],
+  in: [pick2("gear:" + tool, "ของที่จะสร้าง", "เช่น Plate Armor"), num("price", "ราคาของ (GP)", 10, 0, 1e6, 1)],
   days: (v) => Math.max(1, Math.ceil(N(v.price) / 10)),
   gp: (v) => Math.floor(N(v.price) / 2)
 });
@@ -155,7 +271,7 @@ var R = [
         o: "Trade",
         n: "ซื้อสินค้า",
         d: "ซื้อของที่ไม่ใช่ Magic Item มูลค่ารวมไม่เกิน 500 GP (Level 9 ขึ้นไป 2,000 GP, Level 13 ขึ้นไป 5,000 GP) Character จ่ายเงินเอง",
-        in: [pick("cart", "สินค้า", "", 400), num("price", "มูลค่ารวม (GP)", 0, 0, 1e6, 1)],
+        in: [pick2("cart", "สินค้า", "", 400), num("price", "มูลค่ารวม (GP)", 0, 0, 1e6, 1)],
         gp: (v) => N(v.price),
         warn: (v, c) => {
           const m = c.level >= 13 ? 5e3 : c.level >= 9 ? 2e3 : 500;
@@ -166,7 +282,7 @@ var R = [
         o: "Trade",
         n: "ขายสินค้า",
         d: "ขายของในโกดังแพงกว่าราคาปกติ 10% (Level 9 ขึ้นไป 20%, Level 13 ขึ้นไป 50%, Level 17 ขึ้นไป 100%)",
-        in: [pick("cart", "สินค้า", "", 400), num("price", "ราคาปกติรวม (GP)", 0, 0, 1e6, 1)],
+        in: [pick2("cart", "สินค้า", "", 400), num("price", "ราคาปกติรวม (GP)", 0, 0, 1e6, 1)],
         gp: (v, c) => -Math.floor(N(v.price) * (100 + (c.level >= 17 ? 100 : c.level >= 13 ? 50 : c.level >= 9 ? 20 : 10)) / 100)
       }
     ]
@@ -277,7 +393,7 @@ var R = [
     d: "ห้องเขียนหนังสือ มีโต๊ะและอุปกรณ์เขียนครบ",
     orders: [
       { o: "Craft", n: "คัดลอกหนังสือ", d: "Hireling ทำสำเนาหนังสือที่ไม่ใช่ของเวทให้ 1 เล่ม ต้องมีสมุดเปล่ามาให้", in: [txt("item", "หนังสือ", "")] },
-      { o: "Craft", n: "Spell Scroll", d: "Hireling เขียน Spell Scroll ของ Spell Cleric หรือ Wizard Level 3 หรือต่ำกว่าให้ 1 ม้วน เวลาและเงินตามตาราง R05", in: [pick("spell:CW:3", "Spell"), sel("l", "Spell Level", [["0", "Cantrip"], ["1", "1"], ["2", "2"], ["3", "3"]]), num("mat", "ค่า Material ที่มีราคา (GP)", 0)], days: (v) => SCROLL[v.l][0], gp: (v) => SCROLL[v.l][1] + N(v.mat) },
+      { o: "Craft", n: "Spell Scroll", d: "Hireling เขียน Spell Scroll ของ Spell Cleric หรือ Wizard Level 3 หรือต่ำกว่าให้ 1 ม้วน เวลาและเงินตามตาราง R05", in: [pick2("spell:CW:3", "Spell"), sel("l", "Spell Level", [["0", "Cantrip"], ["1", "1"], ["2", "2"], ["3", "3"]]), num("mat", "ค่า Material ที่มีราคา (GP)", 0)], days: (v) => SCROLL[v.l][0], gp: (v) => SCROLL[v.l][1] + N(v.mat) },
       { o: "Craft", n: "เอกสาร", d: "พิมพ์ใบปลิว แผ่นพับ หรือเอกสารแผ่นอื่นได้สูงสุด 50 ชุด ชุดละ 1 GP และแจกในรัศมี 50 ไมล์ได้โดยไม่เสียเพิ่ม", in: [txt("item", "เรื่อง", ""), num("n", "จำนวนชุด", 50, 1, 50)], gp: (v) => N(v.n) }
     ]
   }],
@@ -289,15 +405,15 @@ var R = [
     auto: [["สัตว์เชื่องขึ้น", "สัตว์ขี่ที่อยู่ในคอกครบ 14 วันขึ้นไป ทอย Wisdom (Animal Handling) กับมันได้ Advantage"]],
     info: [["ขยายเป็น Vast", "จ่าย 2,000 GP เลี้ยงสัตว์ขนาด Large ได้ 6 ตัว"]],
     orders: [
-      { o: "Trade", n: "ซื้อสัตว์", d: "ซื้อสัตว์ขี่ในราคาปกติมาไว้ในคอก DM กำหนดว่ามีสัตว์อะไรขาย", in: [pick("mount", "สัตว์"), num("price", "ราคา (GP)", 0)], gp: (v) => N(v.price), dm: 1 },
-      { o: "Trade", n: "ขายสัตว์", d: "ขายสัตว์ในคอกแพงกว่าราคาปกติ 20% (Level 13 ขึ้นไป 50%, Level 17 ขึ้นไป 100%)", in: [pick("mount", "สัตว์"), num("price", "ราคาปกติ (GP)", 0)], gp: (v, c) => -Math.floor(N(v.price) * (c.level >= 17 ? 200 : c.level >= 13 ? 150 : 120) / 100) }
+      { o: "Trade", n: "ซื้อสัตว์", d: "ซื้อสัตว์ขี่ในราคาปกติมาไว้ในคอก DM กำหนดว่ามีสัตว์อะไรขาย", in: [pick2("mount", "สัตว์"), num("price", "ราคา (GP)", 0)], gp: (v) => N(v.price), dm: 1 },
+      { o: "Trade", n: "ขายสัตว์", d: "ขายสัตว์ในคอกแพงกว่าราคาปกติ 20% (Level 13 ขึ้นไป 50%, Level 17 ขึ้นไป 100%)", in: [pick2("mount", "สัตว์"), num("price", "ราคาปกติ (GP)", 0)], gp: (v, c) => -Math.floor(N(v.price) * (c.level >= 17 ? 200 : c.level >= 13 ? 150 : 120) / 100) }
     ]
   }],
   ["teleportation-circle", "Teleportation Circle", "วงเวทเคลื่อนย้าย", 9, "roomy", "DMG'24", "429924cae7f88144a9b6e7f644cd6013", {
     hire: "1 คน",
     d: "มีวงเวท Teleportation Circle ถาวรจารึกอยู่บนพื้นห้อง",
     info: [["ขอให้ร่าย Spell", "ขณะ Character อยู่ใน Bastion ขอให้นักเวทร่าย Spell Wizard Level 4 หรือต่ำกว่าให้ 1 ครั้ง (Level 17 ขึ้นไปขอได้ถึง Level 8) Material component ที่มีราคาจ่ายเอง"], ["นักเวท", "อยู่ 14 วัน หรือจนกว่าจะร่าย Spell ให้ ไม่ช่วยป้องกันฐาน"]],
-    orders: [{ o: "Recruit", n: "เชิญนักเวท", d: "เชิญนักเวท NPC ที่เป็นมิตร แล้วทอยเต๋า เลขคี่ปฏิเสธ เลขคู่ตอบรับและมาถึงผ่านวงเวท", dice: 1, in: [{ ...pick("spell:W:4", "Spell ที่จะขอ"), k: "sp" }] }]
+    orders: [{ o: "Recruit", n: "เชิญนักเวท", d: "เชิญนักเวท NPC ที่เป็นมิตร แล้วทอยเต๋า เลขคี่ปฏิเสธ เลขคู่ตอบรับและมาถึงผ่านวงเวท", dice: 1, in: [{ ...pick2("spell:W:4", "Spell ที่จะขอ"), k: "sp" }] }]
   }],
   ["theater", "Theater", "โรงละคร", 9, "vast", "DMG'24", "429924cae7f881f9bf24fc56299544b4", {
     hire: "4 คน",
@@ -593,11 +709,11 @@ var WALL = { gp: 250, days: 10 };
 var VAST_GP = 2e3;
 var TURN = 7;
 var slots = (lv) => lv >= 17 ? 6 : lv >= 13 ? 5 : lv >= 9 ? 4 : lv >= 5 ? 2 : 0;
-var sizeOf = (s) => s.vast ? "vast" : ORDER[Math.min(2, ORDER.indexOf(ROOM[s.key].size) + (s.up || 0))];
-var isHaunted = (s) => !!(s.haunted || ROOM[s.key] && ROOM[s.key].haunted || s.roll === "even");
+var sizeOf = (s2) => s2.vast ? "vast" : ORDER[Math.min(2, ORDER.indexOf(ROOM[s2.key].size) + (s2.up || 0))];
+var isHaunted = (s2) => !!(s2.haunted || ROOM[s2.key] && ROOM[s2.key].haunted || s2.roll === "even");
 var basicType = (b) => BASICS.find((t) => t[0] === b.type) || ["?", b.type, ""];
 var basicName = (b) => b.name || basicType(b)[1];
-var roomName = (s) => s.name || ROOM[s.key].name;
+var roomName = (s2) => s2.name || ROOM[s2.key].name;
 var fmt = (n) => Math.round(n * 100) / 100 === 0 ? "0" : (Math.round(n * 100) / 100).toLocaleString("en-US");
 var defCount = (doc) => doc.defenders.reduce((n, d) => n + d.n, 0);
 var nid = () => Array.from(crypto.getRandomValues(new Uint8Array(10)), (b) => "abcdefghijkmnpqrstuvwxyz23456789"[b % 32]).join("");
@@ -616,9 +732,9 @@ function buildCost(old, now, mid, { mason = false } = {}) {
   const had = new Set(mine(old, "walls").map((w) => w.f + "|" + w.c));
   const n = mine(now, "walls").filter((w) => !had.has(w.f + "|" + w.c)).length;
   if (n) items.push(mason ? { t: `กำแพงป้องกัน ${n} ช่อง (กิลด์ช่างหินสร้างให้)`, gp: 0, days: n, guild: 1 } : { t: `กำแพงป้องกัน ${n} ช่อง`, gp: n * WALL.gp, days: n * WALL.days, free: 1, wall: 1 });
-  for (const s of mine(now, "specials")) {
-    const p = old.specials.find((x) => x.id === s.id);
-    if (s.vast && !(p && p.key === s.key && p.vast)) items.push({ t: `ขยาย ${roomName(s)} เป็น Vast`, gp: VAST_GP, days: 0, sid: s.id });
+  for (const s2 of mine(now, "specials")) {
+    const p = old.specials.find((x) => x.id === s2.id);
+    if (s2.vast && !(p && p.key === s2.key && p.vast)) items.push({ t: `ขยาย ${roomName(s2)} เป็น Vast`, gp: VAST_GP, days: 0, sid: s2.id });
   }
   const me = now.members.find((m) => m.id === mid);
   const left2 = me.freeDone ? 0 : Math.max(0, 20 * me.freeLevel - me.freeUsed);
@@ -626,49 +742,49 @@ function buildCost(old, now, mid, { mason = false } = {}) {
   for (const i of items) if (i.room) job[i.room] = (job[i.room] || 0) + i.days;
   const jobs = Object.values(job), walls = items.filter((i) => i.wall).reduce((n3, i) => n3 + i.days, 0), freeable = Math.max(0, ...jobs) + walls;
   const free = Math.min(left2, freeable);
-  return { items, gp: items.reduce((s, i) => s + i.gp, 0), days: freeable, together: jobs.length > 1, guildDays: items.filter((i) => i.guild).reduce((s, i) => s + i.days, 0), free, dt: freeable - free, left: left2 };
+  return { items, gp: items.reduce((s2, i) => s2 + i.gp, 0), days: freeable, together: jobs.length > 1, guildDays: items.filter((i) => i.guild).reduce((s2, i) => s2 + i.days, 0), free, dt: freeable - free, left: left2 };
 }
-var ctxOf = (doc, s) => ({
-  level: doc.members.find((m) => m.id === s.o).level,
-  vast: s.vast,
-  opt: s.opt.slice(0, ROOM[s.key].opt ? ROOM[s.key].opt.n(s.vast) : 0).filter(Boolean),
+var ctxOf = (doc, s2) => ({
+  level: doc.members.find((m) => m.id === s2.o).level,
+  vast: s2.vast,
+  opt: s2.opt.slice(0, ROOM[s2.key].opt ? ROOM[s2.key].opt.n(s2.vast) : 0).filter(Boolean),
   // ฐานที่แชร์กัน: Defender ใช้ร่วมกันทั้งฐาน (R06) ส่วน Special Facility นับเฉพาะของเจ้าของห้อง
   defenders: defCount(doc),
-  smithy: doc.specials.some((x) => x.key === "smithy" && x.o === s.o),
-  haunted: doc.specials.filter((x) => x.o === s.o && isHaunted(x)).length
+  smithy: doc.specials.some((x) => x.key === "smithy" && x.o === s2.o),
+  haunted: doc.specials.filter((x) => x.o === s2.o && isHaunted(x)).length
 });
 function defaults(order) {
   const v = {};
   for (const f of order.in || []) v[f.k] = f.t === "sel" ? f.opts[0][0] : f.t === "num" ? f.def : f.t === "chk" ? false : "";
   return v;
 }
-function orderCost(doc, s, i, v) {
-  const o2 = ROOM[s.key].orders[i], c = ctxOf(doc, s);
-  const days = (o2.days ? o2.days(v, c) : 7) * (s.curse ? 2 : 1);
+function orderCost(doc, s2, i, v) {
+  const o2 = ROOM[s2.key].orders[i], c = ctxOf(doc, s2);
+  const days = (o2.days ? o2.days(v, c) : 7) * (s2.curse ? 2 : 1);
   const warn = [o2.min && c.level < o2.min ? `ต้อง Character Level ${o2.min} ขึ้นไป` : "", o2.warn ? o2.warn(v, c) : ""].filter(Boolean);
   if (o2.fx === "barrack") {
-    const cap = s.vast ? 25 : 12, have = doc.defenders.filter((d) => d.src === s.id).reduce((n, d) => n + d.n, 0);
+    const cap = s2.vast ? 25 : 12, have = doc.defenders.filter((d) => d.src === s2.id).reduce((n, d) => n + d.n, 0);
     if (have + Number(v.n) > cap) warn.push(`ค่ายนี้รับได้ ${cap} คน ตอนนี้มี ${have} คน`);
   }
   if (o2.fx === "beast") {
-    const use = doc.defenders.filter((d) => d.src === s.id).reduce((n, d) => n + d.n * beastRoom(d.name), 0) + beastRoom(v.b);
+    const use = doc.defenders.filter((d) => d.src === s2.id).reduce((n, d) => n + d.n * beastRoom(d.name), 0) + beastRoom(v.b);
     if (use > 4) warn.push("Menagerie มีที่พอสำหรับสัตว์ขนาด Large 4 ตัวเท่านั้น");
   }
-  if (o2.fx === "men" && 2 + (s.men || 0) >= 10) warn.push("มีนายทหารครบ 10 คนแล้ว");
-  if (s.curse) warn.push("Hireling ต้องคำสาป งานห้องนี้ใช้เวลา 2 เท่า");
-  if (o2.fx === "garden" && v.plot === "1" && !s.vast) warn.push("สวนนี้มีสวนเดียว");
+  if (o2.fx === "men" && 2 + (s2.men || 0) >= 10) warn.push("มีนายทหารครบ 10 คนแล้ว");
+  if (s2.curse) warn.push("Hireling ต้องคำสาป งานห้องนี้ใช้เวลา 2 เท่า");
+  if (o2.fx === "garden" && v.plot === "1" && !s2.vast) warn.push("สวนนี้มีสวนเดียว");
   if (o2.fx === "cleanse" && !v.room) warn.push("เลือกห้องที่จะไล่ผีก่อน");
   return { o: o2, days, turns: Math.max(1, Math.ceil(days / TURN)), gp: o2.gp ? o2.gp(v, c) : 0, warn, show: o2.show ? o2.show(v, c) : "" };
 }
 function turnCost(doc, plan, extra = 0) {
   const per = {}, lines = [];
   for (const p of plan) {
-    const s = doc.specials.find((x) => x.id === p.sid);
-    if (!s) continue;
-    const k = orderCost(doc, s, p.i, p.v);
-    const at = per[p.sid] ?? (s.shut || 0);
+    const s2 = doc.specials.find((x) => x.id === p.sid);
+    if (!s2) continue;
+    const k = orderCost(doc, s2, p.i, p.v);
+    const at = per[p.sid] ?? (s2.shut || 0);
     per[p.sid] = at + k.turns;
-    lines.push({ p, s, start: at + 1, ...k });
+    lines.push({ p, s: s2, start: at + 1, ...k });
   }
   const turns = Math.max(plan.length ? 1 : 0, Number(extra) || 0, ...Object.values(per));
   return {
@@ -695,8 +811,8 @@ function detail(doc, l) {
       if (r) bits.push(`${f.l}: ${roomName(r)}`);
       continue;
     }
-    const s = f.t === "sel" ? (f.opts.find((o2) => o2[0] === v) || [, v])[1] : f.t === "num" ? fmt(Number(v)) : v;
-    bits.push(f.t === "text" && ["item", "name"].includes(f.k) ? s : `${f.l}: ${s}`);
+    const s2 = f.t === "sel" ? (f.opts.find((o2) => o2[0] === v) || [, v])[1] : f.t === "num" ? fmt(Number(v)) : v;
+    bits.push(f.t === "text" && ["item", "name"].includes(f.k) ? s2 : `${f.l}: ${s2}`);
   }
   return bits.join(", ");
 }
@@ -746,7 +862,7 @@ function placeLines(doc) {
   if (!p) return [doc.location || "ยังไม่ได้เลือกที่ตั้ง"];
   return [(doc.kind === "mobile" ? "ท่าประจำ: " : "") + full(p), miles(p) + (p.mi ? " · " + travel(p).join(" · ") : "")];
 }
-var crewNames = (s) => s.crew ? s.crew.map((c) => c.name).filter(Boolean).join(", ") : s.hire || "";
+var crewNames = (s2) => s2.crew ? s2.crew.map((c) => c.name).filter(Boolean).join(", ") : s2.hire || "";
 function postText(doc) {
   const many = doc.members.length > 1, by = (r) => {
     const m = doc.members.find((x) => x.id === r.o);
@@ -759,7 +875,7 @@ function postText(doc) {
     `**เจ้าของ:** ${doc.members.map((m) => `${m.char} (Level ${m.level})`).join(", ")}`,
     "",
     "**Special Facility**",
-    ...doc.specials.length ? doc.specials.map((s) => `- ${roomName(s)}${s.name ? ` (${ROOM[s.key].name})` : ""} · ${SIZE[sizeOf(s)].l}${isHaunted(s) ? " · 👻 ผีสิง" : ""}${s.opt.filter(Boolean).length ? " · " + s.opt.filter(Boolean).join(", ") : ""}${crewNames(s) ? " · Hireling: " + crewNames(s) : ""}${by(s)}`) : ["- ยังไม่มี"],
+    ...doc.specials.length ? doc.specials.map((s2) => `- ${roomName(s2)}${s2.name ? ` (${ROOM[s2.key].name})` : ""} · ${SIZE[sizeOf(s2)].l}${isHaunted(s2) ? " · 👻 ผีสิง" : ""}${s2.opt.filter(Boolean).length ? " · " + s2.opt.filter(Boolean).join(", ") : ""}${crewNames(s2) ? " · Hireling: " + crewNames(s2) : ""}${by(s2)}`) : ["- ยังไม่มี"],
     "",
     "**Basic Facility**",
     ...doc.basics.length ? doc.basics.map((b) => `- ${basicName(b)} · ${SIZE[b.size].l}${by(b)}`) : ["- ยังไม่มี"]
@@ -768,12 +884,12 @@ function postText(doc) {
   L.push("", `**Bastion Defender** ${defCount(doc)}`, ...doc.defenders.map((d) => `- ${d.name || "Defender"} × ${d.n}${d.note ? ` (${d.note})` : ""}`));
   return L.filter((x, i, a) => x !== "" || i && a[i - 1] !== "").join("\n");
 }
-function applyLine(doc, { s, o: o2, p: { v } }, me) {
-  if (o2.fx === "barrack" && Number(v.n)) doc.defenders.push({ id: nid(), name: v.names || "Guard", n: Number(v.n), src: s.id, note: roomName(s) });
-  if (o2.fx === "beast" || o2.fx === "construct") doc.defenders.push({ id: nid(), name: [v.name, v.b === "*" ? "สัตว์ที่ DM อนุญาต" : v.b].filter(Boolean).join(" · "), n: 1, src: s.id, note: roomName(s) });
+function applyLine(doc, { s: s2, o: o2, p: { v } }, me) {
+  if (o2.fx === "barrack" && Number(v.n)) doc.defenders.push({ id: nid(), name: v.names || "Guard", n: Number(v.n), src: s2.id, note: roomName(s2) });
+  if (o2.fx === "beast" || o2.fx === "construct") doc.defenders.push({ id: nid(), name: [v.name, v.b === "*" ? "สัตว์ที่ DM อนุญาต" : v.b].filter(Boolean).join(" · "), n: 1, src: s2.id, note: roomName(s2) });
   if (o2.fx === "garden") {
-    while (s.opt.length < 2) s.opt.push("");
-    s.opt[Number(v.plot)] = v.to;
+    while (s2.opt.length < 2) s2.opt.push("");
+    s2.opt[Number(v.plot)] = v.to;
   }
   if (o2.fx === "cleanse") {
     const r = doc.specials.find((x) => x.id === v.room);
@@ -782,14 +898,14 @@ function applyLine(doc, { s, o: o2, p: { v } }, me) {
       r.roll = "";
     }
   }
-  if (o2.fx === "stock") s.stock = 1;
-  if (o2.fx === "men") s.men = Math.min(8, (s.men || 0) + 1);
+  if (o2.fx === "stock") s2.stock = 1;
+  if (o2.fx === "men") s2.men = Math.min(8, (s2.men || 0) + 1);
   if (o2.fx === "calm") me.calm = 1;
 }
 
 // js/art.js
-var C = 28;
-var U = C / 10;
+var C2 = 28;
+var U = C2 / 10;
 var INK = "#1b3038";
 var GROUND = {
   grass: ["หญ้า", "#d5e0bd", "#9db07c"],
@@ -807,59 +923,59 @@ var GROUND = {
   cave: ["โพรงถ้ำ", "#d9d0c0", "#54483c"],
   moss: ["ตะไคร่เรืองแสง", "#a9d9c4", "#5a9a83", "#c8ecdc"]
 };
-var TILE = C * 5;
+var TILE = C2 * 5;
 function scatter(seed, n, gap2, draw) {
-  let s = seed;
-  const rnd = () => (s = s * 16807 % 2147483647) / 2147483647, P = [];
+  let s2 = seed;
+  const rnd2 = () => (s2 = s2 * 16807 % 2147483647) / 2147483647, P = [];
   let out = "";
   for (let t = 0; t < n * 60 && P.length < n; t++) {
-    const x = rnd() * TILE, y = rnd() * TILE, far = P.every((q) => {
+    const x = rnd2() * TILE, y = rnd2() * TILE, far = P.every((q) => {
       const dx = Math.abs(q[0] - x), dy = Math.abs(q[1] - y);
       return Math.hypot(Math.min(dx, TILE - dx), Math.min(dy, TILE - dy)) >= gap2;
     });
-    if (far) P.push([x, y, rnd(), rnd()]);
+    if (far) P.push([x, y, rnd2(), rnd2()]);
   }
   P.sort((a, b) => a[1] - b[1]);
   for (const [x, y, a, b] of P) for (const dx of [-TILE, 0, TILE]) for (const dy of [-TILE, 0, TILE]) if (x + dx > -26 && x + dx < TILE + 26 && y + dy > -26 && y + dy < TILE + 26) out += `<g transform="translate(${(x + dx).toFixed(1)} ${(y + dy).toFixed(1)})">${draw(a, b)}</g>`;
   return out;
 }
 var pen = (c, w = 1.2) => `fill="none" stroke="${c}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"`;
-var n1 = (v) => v.toFixed(1);
+var n12 = (v) => v.toFixed(1);
 var wave = (c) => (a, b) => {
   const l = 5 + a * 4;
-  return `<path d="M${n1(-l)} 0q${n1(l / 2)} -3 ${n1(l)} 0t${n1(l)} 0${b > 0.6 ? `M${n1(-l + 5)} 4.5q${n1(l / 3)} -2.4 ${n1(l * 0.66)} 0` : ""}" ${pen(c, 1.3)}/>`;
+  return `<path d="M${n12(-l)} 0q${n12(l / 2)} -3 ${n12(l)} 0t${n12(l)} 0${b > 0.6 ? `M${n12(-l + 5)} 4.5q${n12(l / 3)} -2.4 ${n12(l * 0.66)} 0` : ""}" ${pen(c, 1.3)}/>`;
 };
-var tuft = (c, k = 1) => (a, b) => `<path transform="scale(${n1(k * (0.8 + a * 0.45))})" d="M-3 0Q-3.4 -3 -5 -4.6M0 0V${n1(-6 - b * 1.5)}M3 0Q3.4 -3 5 -4.6" ${pen(c, 1.15)}/>`;
+var tuft = (c, k = 1) => (a, b) => `<path transform="scale(${n12(k * (0.8 + a * 0.45))})" d="M-3 0Q-3.4 -3 -5 -4.6M0 0V${n12(-6 - b * 1.5)}M3 0Q3.4 -3 5 -4.6" ${pen(c, 1.15)}/>`;
 var crown = (a, b) => {
   const r = 8 + a * 3.6;
-  return `<ellipse cx="1.2" cy="2.6" rx="${n1(r)}" ry="${n1(r * 0.94)}" fill="#6f8f62" opacity=".35"/><path d="${Array.from({ length: 9 }, (_, i) => {
-    const t = i * Math.PI * 2 / 9 + b * 2, u = t + Math.PI * 2 / 9, m = (t + u) / 2, p = (q, k) => `${n1(Math.cos(q) * r * k)} ${n1(Math.sin(q) * r * k)}`;
+  return `<ellipse cx="1.2" cy="2.6" rx="${n12(r)}" ry="${n12(r * 0.94)}" fill="#6f8f62" opacity=".35"/><path d="${Array.from({ length: 9 }, (_, i) => {
+    const t = i * Math.PI * 2 / 9 + b * 2, u = t + Math.PI * 2 / 9, m = (t + u) / 2, p = (q, k) => `${n12(Math.cos(q) * r * k)} ${n12(Math.sin(q) * r * k)}`;
     return `${i ? "" : "M" + p(t, 0.93)}Q${p(m, 1.22)} ${p(u, 0.93)}`;
-  }).join("")}Z" fill="${b > 0.5 ? "#9bb989" : "#8fb07e"}" stroke="#688a5b" stroke-width="1"/><path d="M${n1(-r * 0.45)} ${n1(-r * 0.2)}q${n1(r * 0.2)} ${n1(-r * 0.4)} ${n1(r * 0.6)} ${n1(-r * 0.32)}" ${pen("#c3d8b3", 1.3)}/>`;
+  }).join("")}Z" fill="${b > 0.5 ? "#9bb989" : "#8fb07e"}" stroke="#688a5b" stroke-width="1"/><path d="M${n12(-r * 0.45)} ${n12(-r * 0.2)}q${n12(r * 0.2)} ${n12(-r * 0.4)} ${n12(r * 0.6)} ${n12(-r * 0.32)}" ${pen("#c3d8b3", 1.3)}/>`;
 };
 var PAT = {
   grass: scatter(11, 13, 26, tuft("#93a972")),
   forest: scatter(29, 52, 15, crown),
   water: scatter(7, 12, 28, wave("#82adbd")),
   deep: scatter(19, 15, 25, wave("#6698ad")),
-  marsh: scatter(5, 6, 40, (a, b) => `<ellipse rx="${n1(8 + a * 5)}" ry="${n1(3.4 + b * 2)}" fill="#b7cdd0" stroke="#8ea9a8" stroke-width=".9"/>`) + scatter(23, 13, 24, (a, b) => tuft("#73855f", 1.05)(a, b) + (b > 0.55 ? '<ellipse cy="-8" rx="1.4" ry="2.8" fill="#8a6a48"/>' : "")),
-  road: scatter(31, 22, 18, (a, b) => b > 0.4 ? `<ellipse rx="${n1(1.4 + a * 1.4)}" ry="${n1(0.9 + a)}" fill="#c9b18a"/>` : `<path d="M-4 0q4 ${n1(1 + a * 2)} 8 0" ${pen("#c9b18a", 1)}/>`),
-  sand: scatter(41, 46, 13, (a, b) => b > 0.86 ? `<path d="M-7 0q3.5 -2.6 7 0t7 0" ${pen("#d3be8b", 1)}/>` : `<circle r="${n1(0.7 + a * 0.5)}" fill="#cbb57f"/>`),
+  marsh: scatter(5, 6, 40, (a, b) => `<ellipse rx="${n12(8 + a * 5)}" ry="${n12(3.4 + b * 2)}" fill="#b7cdd0" stroke="#8ea9a8" stroke-width=".9"/>`) + scatter(23, 13, 24, (a, b) => tuft("#73855f", 1.05)(a, b) + (b > 0.55 ? '<ellipse cy="-8" rx="1.4" ry="2.8" fill="#8a6a48"/>' : "")),
+  road: scatter(31, 22, 18, (a, b) => b > 0.4 ? `<ellipse rx="${n12(1.4 + a * 1.4)}" ry="${n12(0.9 + a)}" fill="#c9b18a"/>` : `<path d="M-4 0q4 ${n12(1 + a * 2)} 8 0" ${pen("#c9b18a", 1)}/>`),
+  sand: scatter(41, 46, 13, (a, b) => b > 0.86 ? `<path d="M-7 0q3.5 -2.6 7 0t7 0" ${pen("#d3be8b", 1)}/>` : `<circle r="${n12(0.7 + a * 0.5)}" fill="#cbb57f"/>`),
   rock: scatter(53, 11, 30, (a, b) => {
     const r = 5 + a * 4;
-    return `<path transform="rotate(${Math.round(b * 90 - 45)})" d="M${n1(-r)} ${n1(r * 0.4)}L${n1(-r * 0.7)} ${n1(-r * 0.6)}L${n1(r * 0.2)} ${n1(-r * 0.8)}L${n1(r)} ${n1(-r * 0.1)}L${n1(r * 0.6)} ${n1(r * 0.6)}Z" fill="#dde0dc" stroke="#a3aaa6" stroke-width="1"/><path d="M${n1(-r * 0.3)} ${n1(-r * 0.3)}L${n1(r * 0.2)} ${n1(r * 0.2)}" ${pen("#a3aaa6", 0.9)}/>`;
-  }) + scatter(61, 14, 20, (a, b) => `<path d="M-3 0l${n1(3 + a * 3)} ${n1(b * 4 - 2)}" ${pen("#afb6b2", 1)}/>`),
-  snow: scatter(67, 14, 25, (a, b) => b > 0.5 ? `<path d="M${n1(-6 - a * 4)} 0q${n1(6 + a * 4)} -4 ${n1(12 + a * 8)} 0" ${pen("#d3e0e5", 1.3)}/>` : '<circle r="1.1" fill="#cddbe1"/>'),
+    return `<path transform="rotate(${Math.round(b * 90 - 45)})" d="M${n12(-r)} ${n12(r * 0.4)}L${n12(-r * 0.7)} ${n12(-r * 0.6)}L${n12(r * 0.2)} ${n12(-r * 0.8)}L${n12(r)} ${n12(-r * 0.1)}L${n12(r * 0.6)} ${n12(r * 0.6)}Z" fill="#dde0dc" stroke="#a3aaa6" stroke-width="1"/><path d="M${n12(-r * 0.3)} ${n12(-r * 0.3)}L${n12(r * 0.2)} ${n12(r * 0.2)}" ${pen("#a3aaa6", 0.9)}/>`;
+  }) + scatter(61, 14, 20, (a, b) => `<path d="M-3 0l${n12(3 + a * 3)} ${n12(b * 4 - 2)}" ${pen("#afb6b2", 1)}/>`),
+  snow: scatter(67, 14, 25, (a, b) => b > 0.5 ? `<path d="M${n12(-6 - a * 4)} 0q${n12(6 + a * 4)} -4 ${n12(12 + a * 8)} 0" ${pen("#d3e0e5", 1.3)}/>` : '<circle r="1.1" fill="#cddbe1"/>'),
   lava: scatter(71, 9, 32, (a, b) => {
     const r = 6 + a * 5;
-    return `<path d="M${n1(-r)} 0L${n1(-r * 0.3)} ${n1(-r * 0.6)}L${n1(r * 0.8)} ${n1(-r * 0.4)}L${n1(r)} ${n1(r * 0.3)}L${n1(-r * 0.2)} ${n1(r * 0.6)}Z" fill="#a85a3c" stroke="#7d3a22" stroke-width="1"/>`;
+    return `<path d="M${n12(-r)} 0L${n12(-r * 0.3)} ${n12(-r * 0.6)}L${n12(r * 0.8)} ${n12(-r * 0.4)}L${n12(r)} ${n12(r * 0.3)}L${n12(-r * 0.2)} ${n12(r * 0.6)}Z" fill="#a85a3c" stroke="#7d3a22" stroke-width="1"/>`;
   }) + scatter(73, 9, 28, wave("#f8d58c")),
   cloud: scatter(79, 8, 38, (a, b) => {
     const k = 0.8 + a * 0.5;
-    return `<path transform="scale(${n1(k)})" d="M-11 3a4.5 4.5 0 0 1 3-7 6 6 0 0 1 11-1 4.6 4.6 0 0 1 7 8" ${pen("#c3d1d9", 1.2)}/>`;
+    return `<path transform="scale(${n12(k)})" d="M-11 3a4.5 4.5 0 0 1 3-7 6 6 0 0 1 11-1 4.6 4.6 0 0 1 7 8" ${pen("#c3d1d9", 1.2)}/>`;
   }),
-  cave: scatter(83, 12, 28, (a, b) => b > 0.45 ? `<path d="M-5 -1l4 ${n1(2 + a * 2)}l5 -2" ${pen("#b9ad99", 1.2)}/>` : `<circle r="${n1(1 + a)}" fill="#bfb39f"/>`),
-  moss: scatter(89, 13, 22, (a, b) => `<circle r="${n1(1.6 + a * 2)}" fill="#cdf3e1" stroke="#7dbda5" stroke-width=".8"/>`) + scatter(97, 9, 28, tuft("#5fa58c", 0.9))
+  cave: scatter(83, 12, 28, (a, b) => b > 0.45 ? `<path d="M-5 -1l4 ${n12(2 + a * 2)}l5 -2" ${pen("#b9ad99", 1.2)}/>` : `<circle r="${n12(1 + a)}" fill="#bfb39f"/>`),
+  moss: scatter(89, 13, 22, (a, b) => `<circle r="${n12(1.6 + a * 2)}" fill="#cdf3e1" stroke="#7dbda5" stroke-width=".8"/>`) + scatter(97, 9, 28, tuft("#5fa58c", 0.9))
 };
 var FPAT = {
   wood: [28, "#d9b98d", '<path d="M0 7H28M0 14H28M0 21H28M0 28H28M9 0V7M20 7V14M6 14V21M17 21V28" stroke="#b9945f" stroke-width="1"/>'],
@@ -869,7 +985,7 @@ var FPAT = {
   plain: [28, "#d5ded9", ""]
 };
 var EARTH = "#8a7c6b";
-var DEFS = `<defs><pattern id="earth" width="60" height="60" patternUnits="userSpaceOnUse"><rect width="60" height="60" fill="${EARTH}"/><g fill="#7b6d5d"><path d="M8 12l6-4 6 5-4 6-7-1zM38 40l8-3 5 6-6 6-7-3z"/><circle cx="42" cy="12" r="3"/><circle cx="14" cy="44" r="4"/><circle cx="28" cy="28" r="2"/></g><g fill="#9a8c7a"><circle cx="30" cy="8" r="1.6"/><circle cx="52" cy="26" r="2"/><circle cx="26" cy="50" r="1.6"/><circle cx="5" cy="30" r="1.6"/></g></pattern>${Object.entries(PAT).map(([k, s]) => `<pattern id="g-${k}" width="${TILE}" height="${TILE}" patternUnits="userSpaceOnUse"><rect width="${TILE}" height="${TILE}" fill="${GROUND[k][1]}"/>${s}</pattern>`).join("")}${Object.entries(FPAT).map(([k, [n, c, s]]) => `<pattern id="f-${k}" width="${n}" height="${n}" patternUnits="userSpaceOnUse"><rect width="${n}" height="${n}" fill="${c}"/>${s}</pattern>`).join("")}<pattern id="grid" width="${C * 5}" height="${C * 5}" patternUnits="userSpaceOnUse"><path d="${[1, 2, 3, 4].map((i) => `M${i * C} 0V${C * 5}M0 ${i * C}H${C * 5}`).join("")}" stroke="#b9c9c4" stroke-width=".6"/><path d="M0 0V${C * 5}M0 0H${C * 5}" stroke="#a5b8b2" stroke-width="1.4"/></pattern></defs>`;
+var DEFS = `<defs><pattern id="earth" width="60" height="60" patternUnits="userSpaceOnUse"><rect width="60" height="60" fill="${EARTH}"/><g fill="#7b6d5d"><path d="M8 12l6-4 6 5-4 6-7-1zM38 40l8-3 5 6-6 6-7-3z"/><circle cx="42" cy="12" r="3"/><circle cx="14" cy="44" r="4"/><circle cx="28" cy="28" r="2"/></g><g fill="#9a8c7a"><circle cx="30" cy="8" r="1.6"/><circle cx="52" cy="26" r="2"/><circle cx="26" cy="50" r="1.6"/><circle cx="5" cy="30" r="1.6"/></g></pattern>${Object.entries(PAT).map(([k, s2]) => `<pattern id="g-${k}" width="${TILE}" height="${TILE}" patternUnits="userSpaceOnUse"><rect width="${TILE}" height="${TILE}" fill="${GROUND[k][1]}"/>${s2}</pattern>`).join("")}${Object.entries(FPAT).map(([k, [n, c, s2]]) => `<pattern id="f-${k}" width="${n}" height="${n}" patternUnits="userSpaceOnUse"><rect width="${n}" height="${n}" fill="${c}"/>${s2}</pattern>`).join("")}${TILE_DEFS}<pattern id="grid" width="${C2 * 5}" height="${C2 * 5}" patternUnits="userSpaceOnUse"><path d="${[1, 2, 3, 4].map((i) => `M${i * C2} 0V${C2 * 5}M0 ${i * C2}H${C2 * 5}`).join("")}" stroke="#b9c9c4" stroke-width=".6"/><path d="M0 0V${C2 * 5}M0 0H${C2 * 5}" stroke="#a5b8b2" stroke-width="1.4"/></pattern></defs>`;
 var o = `stroke="${INK}" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"`;
 var star = (n, r1, r2) => Array.from({ length: n * 2 }, (_, i) => {
   const a = i * Math.PI / n, r = i % 2 ? r2 : r1;
@@ -940,7 +1056,7 @@ var PLY = "#e4ebe6";
 var GLASS = "#bfe5ef";
 var n2 = (v) => +v.toFixed(1);
 var bar = (x, y, w, h, f, x2 = "") => `<rect x="${n2(x)}" y="${n2(y)}" width="${n2(w)}" height="${n2(h)}" fill="${f}" ${x2}/>`;
-var T = C * 0.42;
+var T = C2 * 0.42;
 var edge = `stroke="${INK}" stroke-width="1.2"`;
 var gap = (L, f = PLY) => bar(-L / 2, -T / 2, L, T, f);
 var jamb = (L) => `<path d="M${n2(-L / 2)} ${n2(-T / 2)}v${n2(T)}M${n2(L / 2)} ${n2(-T / 2)}v${n2(T)}" stroke="${INK}" stroke-width="2" stroke-linecap="square"/>`;
@@ -948,13 +1064,13 @@ var each = (L, step, fn) => {
   const n = Math.max(1, Math.round(L / step));
   return Array.from({ length: n }, (_, i) => fn(-L / 2 + (i + 0.5) * L / n, L / n, i)).join("");
 };
-var swing = (x, l, s) => `<path d="M${n2(x)} 0V${n2(-l)}" stroke="${LEAF}" stroke-width="2.6" stroke-linecap="round"/><path d="M${n2(x)} ${n2(-l)}A${n2(l)} ${n2(l)} 0 0 ${s > 0 ? 1 : 0} ${n2(x + s * l)} 0" fill="none" stroke="${LEAF}" stroke-width="1" stroke-dasharray="3 2.5"/>`;
+var swing = (x, l, s2) => `<path d="M${n2(x)} 0V${n2(-l)}" stroke="${LEAF}" stroke-width="2.6" stroke-linecap="round"/><path d="M${n2(x)} ${n2(-l)}A${n2(l)} ${n2(l)} 0 0 ${s2 > 0 ? 1 : 0} ${n2(x + s2 * l)} 0" fill="none" stroke="${LEAF}" stroke-width="1" stroke-dasharray="3 2.5"/>`;
 var OPEN = {
   door: ["ประตูเดี่ยว", "d", 10, (L) => gap(L) + jamb(L) + swing(-L / 2 + 1, L - 2, 1)],
   ddoor: ["ประตูคู่", "d", 20, (L) => gap(L) + jamb(L) + swing(-L / 2 + 1, L / 2 - 1.5, 1) + swing(L / 2 - 1, L / 2 - 1.5, -1)],
   slide: ["บานเลื่อน", "d", 20, (L) => gap(L) + jamb(L) + bar(-L / 2 + 1, -3.6, L * 0.56, 3.2, LEAF, edge) + bar(L / 2 - 1 - L * 0.56, 0.4, L * 0.56, 3.2, LEAF, edge)],
   arch: ["ช่องเปิด", "d", 10, (L) => gap(L) + jamb(L) + `<path d="M${n2(-L / 2)} ${n2(-T / 2)}h${n2(L)}M${n2(-L / 2)} ${n2(T / 2)}h${n2(L)}" stroke="${INK}" stroke-width="1" stroke-dasharray="3 3"/>`],
-  gate: ["ประตูใหญ่", "d", 20, (L) => gap(L) + bar(-L / 2, -4, L, 8, "#a8733c", edge) + each(L, 7, (x, w, i) => i ? `<path d="M${n2(x - w / 2)} -4v8" stroke="#6b4522" stroke-width="1"/>` : "") + `<path d="M0 -4v8" stroke="${INK}" stroke-width="2"/>` + [-1, 1].map((s) => bar(s * L / 2 - 4.5, -7.5, 9, 15, "#8d9796", edge)).join("")],
+  gate: ["ประตูใหญ่", "d", 20, (L) => gap(L) + bar(-L / 2, -4, L, 8, "#a8733c", edge) + each(L, 7, (x, w, i) => i ? `<path d="M${n2(x - w / 2)} -4v8" stroke="#6b4522" stroke-width="1"/>` : "") + `<path d="M0 -4v8" stroke="${INK}" stroke-width="2"/>` + [-1, 1].map((s2) => bar(s2 * L / 2 - 4.5, -7.5, 9, 15, "#8d9796", edge)).join("")],
   grate: ["ลูกกรงเหล็ก", "d", 10, (L) => gap(L) + jamb(L) + `<path d="M${n2(-L / 2)} 0h${n2(L)}" stroke="#64798a" stroke-width="2"/>` + each(L, 5.6, (x) => `<circle cx="${n2(x)}" r="2" fill="#64798a" stroke="${INK}" stroke-width=".9"/>`)],
   secret: ["ประตูลับ", "d", 10, (L) => gap(L, "#52666d") + `<path d="M${n2(-L / 2)} ${n2(-T / 2)}h${n2(L)}M${n2(-L / 2)} ${n2(T / 2)}h${n2(L)}" stroke="${INK}" stroke-width="1.4" stroke-dasharray="4 2.5"/><circle r="6.2" fill="${PLY}" ${edge}/><text y="3.4" font-size="9.5" font-weight="700" text-anchor="middle" fill="${INK}" font-family="sans-serif">S</text>`],
   window: ["หน้าต่าง", "w", 10, (L) => gap(L) + bar(-L / 2, -3.6, L, 7.2, GLASS, edge) + `<path d="M${n2(-L / 2)} 0h${n2(L)}" stroke="${INK}" stroke-width="1"/>` + jamb(L)],
@@ -964,8 +1080,8 @@ var OPEN = {
     return gap(L) + `<path d="${P}V${n2(T / 2)}H${n2(-L / 2)}Z" fill="${PLY}"/><path d="${P}" fill="none" stroke="${INK}" stroke-width="5.4" stroke-linejoin="round"/><path d="${P}" fill="none" stroke="${GLASS}" stroke-width="3" stroke-linejoin="round"/>` + jamb(L);
   }],
   stained: ["กระจกสี", "w", 10, (L) => gap(L) + each(L, 5.6, (x, w, i) => bar(x - w / 2, -3.8, w, 7.6, ["#d9747f", "#e8c35a", "#5fa9c9", "#7cb98a"][i % 4], `stroke="${INK}" stroke-width=".9"`)) + jamb(L)],
-  port: ["ช่องกลม", "w", 10, (L) => each(L, C, (x) => `<circle cx="${n2(x)}" r="7" fill="#b98328" ${edge}/><circle cx="${n2(x)}" r="4.4" fill="${GLASS}" ${edge}/>`)],
-  slit: ["ช่องยิงธนู", "w", 10, (L) => each(L, C, (x) => `<path d="M${n2(x - 1.6)} ${n2(-T / 2)}h3.2L${n2(x + 6)} ${n2(T / 2)}h-12z" fill="${PLY}" ${edge}/>`)]
+  port: ["ช่องกลม", "w", 10, (L) => each(L, C2, (x) => `<circle cx="${n2(x)}" r="7" fill="#b98328" ${edge}/><circle cx="${n2(x)}" r="4.4" fill="${GLASS}" ${edge}/>`)],
+  slit: ["ช่องยิงธนู", "w", 10, (L) => each(L, C2, (x) => `<path d="M${n2(x - 1.6)} ${n2(-T / 2)}h3.2L${n2(x + 6)} ${n2(T / 2)}h-12z" fill="${PLY}" ${edge}/>`)]
 };
 var pairs = (p) => {
   const r = [];
@@ -975,7 +1091,7 @@ var pairs = (p) => {
 function boxOf(a) {
   if (a.k === "c") return landBox(a);
   if (a.k === "s" && OPEN[a.m]) {
-    const t = (a.r || 0) * Math.PI / 180, c = Math.abs(Math.cos(t)), s = Math.abs(Math.sin(t)), x = c * a.w / 2 + s * 2, y = s * a.w / 2 + c * 2;
+    const t = (a.r || 0) * Math.PI / 180, c = Math.abs(Math.cos(t)), s2 = Math.abs(Math.sin(t)), x = c * a.w / 2 + s2 * 2, y = s2 * a.w / 2 + c * 2;
     return [a.p[0] - x, a.p[1] - y, a.p[0] + x, a.p[1] + y];
   }
   if (a.k === "s") {
@@ -997,15 +1113,15 @@ function used(doc, floors2 = doc.floors, pad = 0, land2 = true) {
   const add = (x0, y0, x1, y1) => {
     b = b ? [Math.min(b[0], x0), Math.min(b[1], y0), Math.max(b[2], x1), Math.max(b[3], y1)] : [x0, y0, x1, y1];
   }, ids3 = new Set(floors2.map((f) => f.id));
-  const cell2 = (c) => {
+  const cell3 = (c) => {
     const [x, y] = c.split(",", 2).map(Number);
     add(x - pad, y - pad, x + 1 + pad, y + 1 + pad);
   };
-  for (const r of [...doc.basics, ...doc.specials]) if (ids3.has(r.f)) r.cells.forEach(cell2);
-  for (const w of doc.walls) if (ids3.has(w.f)) cell2(w.c);
+  for (const r of [...doc.basics, ...doc.specials]) if (ids3.has(r.f)) r.cells.forEach(cell3);
+  for (const w of doc.walls) if (ids3.has(w.f)) cell3(w.c);
   for (const f of floors2) {
-    f.halls.forEach(cell2);
-    f.stairs.forEach(cell2);
+    f.halls.forEach(cell3);
+    f.stairs.forEach(cell3);
     for (const a of f.art || []) {
       if (!land2 && a.k === "c") continue;
       const q = boxOf(a).map((n) => n / 10), k = a.k === "c" ? 0 : a.k === "t" ? Math.max(0, (q[2] - q[0]) / 2 - 0.5) : Math.min(0.6, (q[2] - q[0]) / 2, (q[3] - q[1]) / 2);
@@ -1049,7 +1165,7 @@ var snapOf = (d) => ({
   walls: d.walls,
   members: d.members.map(({ id, char, level }) => ({ id, char, level })),
   defenders: [],
-  basics: d.basics.map(({ id, o: o2, type, name, size, f, cells: cells2 }) => ({ id, o: o2, type, name, size, f, cells: cells2 })),
+  basics: d.basics.map(({ id, o: o2, type, name, size, f, cells: cells2, tx }) => ({ id, o: o2, type, name, size, f, cells: cells2, ...tx ? { tx } : {} })),
   specials: d.specials.map(({ id, o: o2, key: key2, vast, up, name, haunted, f, cells: cells2 }) => ({ id, o: o2, key: key2, vast, ...up ? { up } : {}, name, haunted, opt: [], f, cells: cells2 }))
 });
 var metaOf = (d) => ({ fr: used(d) || frameOf(d), fl: d.floors.filter((f) => drawn(d, f)).length, lv: d.members.map((m) => [m.char, m.level]), wall: d.walls.length, rooms: all(d).map((r) => [r.id, nameOf(r), r.key ? sizeOf(r) : r.size, r.cells.length]) });
@@ -1075,14 +1191,14 @@ async function record(store, before, doc, now = Date.now()) {
 // js/open.js
 var isOpen = (a) => a.k === "s" && !!OPEN[a.m];
 function upgrade(doc) {
-  for (const s of doc.specials || []) if (!s.crew) {
-    s.crew = toCrew(s.hire);
-    delete s.hire;
+  for (const s2 of doc.specials || []) if (!s2.crew) {
+    s2.crew = toCrew(s2.hire);
+    delete s2.hire;
   }
   for (const f of doc.floors) if (f.doors?.length) {
     f.art = [...f.art || [], ...f.doors.map((k) => {
-      const [x, y, s] = k.split(",");
-      return { id: nid(), k: "s", m: "door", p: s === "n" ? [+x * 10 + 5, +y * 10] : [+x * 10, +y * 10 + 5], w: 10, r: s === "n" ? 0 : 90, o: 1, e: 1 };
+      const [x, y, s2] = k.split(",");
+      return { id: nid(), k: "s", m: "door", p: s2 === "n" ? [+x * 10 + 5, +y * 10] : [+x * 10, +y * 10 + 5], w: 10, r: s2 === "n" ? 0 : 90, o: 1, e: 1 };
     })];
     f.doors = [];
   }
@@ -1107,9 +1223,9 @@ function roll(n) {
   while (a[0] >= top);
   return a[0] % n + 1;
 }
-var pick2 = (L) => L[die(L.length) - 1];
-var mineOf = (doc, mid) => doc.specials.filter((s) => s.o === mid);
-var has = (L, ...keys) => L.filter((s) => keys.includes(s.key));
+var pick3 = (L) => L[die(L.length) - 1];
+var mineOf = (doc, mid) => doc.specials.filter((s2) => s2.o === mid);
+var has = (L, ...keys) => L.filter((s2) => keys.includes(s2.key));
 var HAUNTS = [
   [7, "curse", "Hireling ต้องคำสาป", "Hireling 1 ห้องต้องคำสาป งานของห้องนั้นใช้เวลา 2 เท่าจนกว่าจะแก้คำสาป"],
   [15, "roam", "วิญญาณเร่ร่อน", "ห้องที่ยังไม่ผีสิง 1 ห้องกลายเป็นห้องผีสิง"],
@@ -1131,7 +1247,7 @@ function rollTable(doc, mid, me, picks) {
   const once = () => {
     for (; ; ) {
       const n = die(100);
-      if (hauntAt(n)[1] !== "roam" || mineOf(doc, mid).some((s) => !isHaunted(s))) return n;
+      if (hauntAt(n)[1] !== "roam" || mineOf(doc, mid).some((s2) => !isHaunted(s2))) return n;
     }
   }, nm = (n) => `${n} (${hauntAt(n)[2]})`;
   if (!me.calm) {
@@ -1166,12 +1282,12 @@ function enclosed(doc) {
 function attack(doc, mid) {
   const L = mineOf(doc, mid), D = doc.defenders.filter((d) => d.n > 0), O = [];
   if (!D.length) {
-    const s = pick2(L);
-    s.shut = 1;
-    return ["ไม่มี Bastion Defender คอยรับมือ", `**${roomName(s)}** เสียหาย ใช้ไม่ได้ใน Bastion turn ถัดไป แล้วซ่อมเสร็จเองโดยไม่เสียเงิน`];
+    const s2 = pick3(L);
+    s2.shut = 1;
+    return ["ไม่มี Bastion Defender คอยรับมือ", `**${roomName(s2)}** เสียหาย ใช้ไม่ได้ใน Bastion turn ถัดไป แล้วซ่อมเสร็จเองโดยไม่เสียเงิน`];
   }
-  const wall = enclosed(doc) ? 2 : 0, men = has(L, "war-room").reduce((n3, s) => n3 + 2 + (s.men || 0), 0), weird = D.filter((d) => /unspeakable/i.test(d.name)).reduce((n3, d) => n3 + d.n, 0);
-  const dice = Math.max(0, 3 - wall - men - weird), arm = has(L, "armory").find((s) => s.stock), n = arm ? 8 : 6;
+  const wall = enclosed(doc) ? 2 : 0, men = has(L, "war-room").reduce((n3, s2) => n3 + 2 + (s2.men || 0), 0), weird = D.filter((d) => /unspeakable/i.test(d.name)).reduce((n3, d) => n3 + d.n, 0);
+  const dice = Math.max(0, 3 - wall - men - weird), arm = has(L, "armory").find((s2) => s2.stock), n = arm ? 8 : 6;
   const cut2 = [wall && "กำแพงล้อมรอบฐาน −2 ลูก", men && `นายทหาร −${men} ลูก`, weird && `สิ่งจาก Liminal Space −${weird} ลูก`].filter(Boolean);
   if (cut2.length) O.push(cut2.join(", "));
   let r = Array.from({ length: dice }, () => die(n));
@@ -1191,7 +1307,7 @@ function attack(doc, mid) {
   while (lost-- > 0) {
     const live = D.filter((d2) => d2.n > 0);
     if (!live.length) break;
-    const d = pick2(live.flatMap((x) => Array(Math.min(x.n, 50)).fill(x)));
+    const d = pick3(live.flatMap((x) => Array(Math.min(x.n, 50)).fill(x)));
     d.n--;
     gone.push(d.name || "Defender");
   }
@@ -1200,24 +1316,24 @@ function attack(doc, mid) {
   return O;
 }
 function resolve(doc, mid, me, kind, hit) {
-  const L = mineOf(doc, mid), free = L.filter((s) => !isHaunted(s)), ask = (o2) => {
+  const L = mineOf(doc, mid), free = L.filter((s2) => !isHaunted(s2)), ask = (o2) => {
     me.pend = [...me.pend || [], { id: nid(), ...o2 }].slice(-8);
   };
   if (kind === "curse") {
-    const s = pick2(L);
-    s.curse = 1;
-    return [`Hireling ของ **${roomName(s)}** ต้องคำสาป ออกจากห้องไม่ได้ และงานของห้องนี้ใช้เวลา 2 เท่าจนกว่าจะแก้คำสาป (เช่น Remove Curse)`];
+    const s2 = pick3(L);
+    s2.curse = 1;
+    return [`Hireling ของ **${roomName(s2)}** ต้องคำสาป ออกจากห้องไม่ได้ และงานของห้องนี้ใช้เวลา 2 เท่าจนกว่าจะแก้คำสาป (เช่น Remove Curse)`];
   }
   if (kind === "roam") {
     if (!free.length) return ["ทุกห้องผีสิงอยู่แล้ว"];
-    const s = pick2(free);
-    s.haunted = true;
-    return [`**${roomName(s)}** กลายเป็นห้องผีสิง`];
+    const s2 = pick3(free);
+    s2.haunted = true;
+    return [`**${roomName(s2)}** กลายเป็นห้องผีสิง`];
   }
   if (kind === "friend") {
-    const s = pick2(L);
-    s.ghost = 2;
-    return [`วิญญาณใจดีเข้าสิง Hireling ของ **${roomName(s)}** ถ้าห้องนี้ผลิตของหรือ GP จะได้ 2 เท่า นาน 14 วัน (2 turn)`];
+    const s2 = pick3(L);
+    s2.ghost = 2;
+    return [`วิญญาณใจดีเข้าสิง Hireling ของ **${roomName(s2)}** ถ้าห้องนี้ผลิตของหรือ GP จะได้ 2 เท่า นาน 14 วัน (2 turn)`];
   }
   if (kind === "closet") return ["เจอช่องลับขนาด 5 ฟุตในฐาน วาดเพิ่มในผังได้ 1 ช่อง ข้างในอาจมีบางอย่าง แล้วแต่ DM"];
   if (VOID[kind]) {
@@ -1234,11 +1350,11 @@ function resolve(doc, mid, me, kind, hit) {
     if (n % 2 === 0) {
       const T3 = has(L, "ancient-altar", "arcane-study", "cabinet-of-curiosities", "seance-parlor");
       if (!T3.length) return [`${top} (เลขคู่): เป็นนักล่าแม่มด แต่ฐานไม่มีห้องที่เขาตามหา`, "ตามหนังสือจะเกิด Extraordinary Opportunity จากตาราง Bastion Events ซึ่งแคมเปญนี้ไม่ใช้ จึงไม่มีผล"];
-      const s = pick2(T3);
-      doc.specials = doc.specials.filter((x) => x !== s);
-      return [`${top} (เลขคู่): เป็นนักล่าแม่มด และทำลาย **${roomName(s)}**`, `เลือก Special Facility ห้องอื่นมาแทนได้ที่แท็บห้อง (ห้ามเป็น ${ROOM[s.key].name})`];
+      const s2 = pick3(T3);
+      doc.specials = doc.specials.filter((x) => x !== s2);
+      return [`${top} (เลขคู่): เป็นนักล่าแม่มด และทำลาย **${roomName(s2)}**`, `เลือก Special Facility ห้องอื่นมาแทนได้ที่แท็บห้อง (ห้ามเป็น ${ROOM[s2.key].name})`];
     }
-    const T2 = has(L, "reliquary", "sacristy", "sanctuary", "sanctum"), H = L.filter((s) => isHaunted(s) && !ROOM[s.key].haunted);
+    const T2 = has(L, "reliquary", "sacristy", "sanctuary", "sanctum"), H = L.filter((s2) => isHaunted(s2) && !ROOM[s2.key].haunted);
     if (!T2.length || !H.length) return [`${top} (เลขคี่): เป็นนักไล่ผี`, T2.length ? "ไม่มีห้องที่ไล่ผีได้ เขาจึงเดินทางต่อ" : "แต่ฐานไม่มี Reliquary, Sacristy, Sanctuary หรือ Sanctum เขาจึงเดินทางต่อ"];
     ask({ t: "exorcist" });
     return [`${top} (เลขคี่): เป็นนักไล่ผี เสนอไล่ผีให้ 1 ห้อง`, "เลือกห้องได้ที่แท็บ Bastion turn"];
@@ -1249,19 +1365,19 @@ function resolve(doc, mid, me, kind, hit) {
       ask({ t: "warp" });
       return ["ทอย 1d4 ได้ 4: Special Facility 1 ห้องเปลี่ยนเป็นห้องอื่นที่มีคุณสมบัติ", "เลือกห้องได้ที่แท็บ Bastion turn"];
     }
-    const T2 = L.filter((s2) => sizeOf(s2) !== "vast" && !ROOM[s2.key].noplan);
+    const T2 = L.filter((s3) => sizeOf(s3) !== "vast" && !ROOM[s3.key].noplan);
     if (!T2.length) return [`ทอย 1d4 ได้ ${n}: ทุกห้องเป็น Vast อยู่แล้ว ไม่มีผล`];
-    const s = pick2(T2);
-    if (sizeOf(s) === "roomy" && ROOM[s.key].vast) s.vast = true;
-    else s.up = (s.up || 0) + 1;
-    return [`ทอย 1d4 ได้ ${n}: **${roomName(s)}** ขยายเป็น ${sizeOf(s) === "vast" ? "Vast" : "Roomy"} ฟรี`];
+    const s2 = pick3(T2);
+    if (sizeOf(s2) === "roomy" && ROOM[s2.key].vast) s2.vast = true;
+    else s2.up = (s2.up || 0) + 1;
+    return [`ทอย 1d4 ได้ ${n}: **${roomName(s2)}** ขยายเป็น ${sizeOf(s2) === "vast" ? "Vast" : "Roomy"} ฟรี`];
   }
   if (kind === "vision") return ["เห็นภาพเหตุการณ์ในอดีต ได้รู้เรื่องของวิญญาณในฐานหรือประวัติของที่ดินแถบนี้ เหมือนได้ผลของ Legend Lore (ถามรายละเอียดจาก DM ได้ทีหลัง)"];
   return ["คาราวานพเนจรที่ได้ยินเรื่องวิญญาณของฐานแวะมาขอพักหนึ่งคืน และตอบแทนด้วยการทำนายดวง ได้ผลเหมือน Augury 1 ครั้ง"];
 }
 function cleanPlan(doc, mid, raw) {
   return (Array.isArray(raw) ? raw : []).slice(0, 60).map((p) => {
-    const s = p && doc.specials.find((x) => x.id === p.sid && x.o === mid), o2 = s && ROOM[s.key].orders[p.i];
+    const s2 = p && doc.specials.find((x) => x.id === p.sid && x.o === mid), o2 = s2 && ROOM[s2.key].orders[p.i];
     if (!o2 || !Number.isInteger(p.i)) return null;
     const v = defaults(o2), q = p.v || {};
     for (const f of o2.in || []) {
@@ -1275,7 +1391,7 @@ function cleanPlan(doc, mid, raw) {
         if (doc.specials.some((r) => r.id === x && isHaunted(r) && !ROOM[r.key].haunted)) v[f.k] = x;
       } else v[f.k] = String(x).replace(/[\u0000-\u001f]/g, " ").slice(0, f.len || 120);
     }
-    return { id: nid(), sid: s.id, i: p.i, v };
+    return { id: nid(), sid: s2.id, i: p.i, v };
   }).filter(Boolean);
 }
 function runTurn(doc, mid, plan, { dice = [], picks = [], ...o2 } = {}) {
@@ -1292,9 +1408,9 @@ function runTurn(doc, mid, plan, { dice = [], picks = [], ...o2 } = {}) {
 }
 function playTurn(doc, mid, plan, picks, { extra = 0, ...say2 }) {
   const me = doc.members.find((m) => m.id === mid), t = turnCost(doc, plan, extra), E = [];
-  for (const s of mineOf(doc, mid)) s.shut = 0;
+  for (const s2 of mineOf(doc, mid)) s2.shut = 0;
   for (let T2 = 1; T2 <= t.turns; T2++) {
-    const here = t.lines.filter((l) => l.start === T2), spook = mineOf(doc, mid).filter((s) => s.ghost > 0), R2 = [], tag = t.turns > 1 ? `turn ${T2}: ` : "";
+    const here = t.lines.filter((l) => l.start === T2), spook = mineOf(doc, mid).filter((s2) => s2.ghost > 0), R2 = [], tag = t.turns > 1 ? `turn ${T2}: ` : "";
     let on = false;
     for (const l of here) {
       if (isHaunted(l.s)) {
@@ -1316,48 +1432,48 @@ function playTurn(doc, mid, plan, picks, { extra = 0, ...say2 }) {
     for (const l of hit) l.void = 1;
     for (const l of here) if (!l.void) applyLine(doc, l, me);
     if (ev) E.push(`👻 **${tag}${ev.h[2]}** (${ev.say})`, ...resolve(doc, mid, me, kind, hit).map((x) => `- ${x}`));
-    for (const s of spook) s.ghost--;
+    for (const s2 of spook) s2.ghost--;
   }
   t.pay = t.lines.reduce((n, l) => n + (l.void ? 0 : Math.max(0, l.gp)), 0);
   t.gain = t.lines.reduce((n, l) => n + (l.void ? 0 : Math.max(0, -l.gp)), 0);
   const refs = {};
   return { t, refs, text: turnText(doc, mid, t, { ...say2, events: E, refs }) };
 }
-function hauntNew(doc, s, first) {
-  s.roll = "";
-  s.haunted = !!ROOM[s.key].haunted;
-  if (s.haunted) return "";
+function hauntNew(doc, s2, first) {
+  s2.roll = "";
+  s2.haunted = !!ROOM[s2.key].haunted;
+  if (s2.haunted) return "";
   if (first) {
-    s.haunted = true;
-    return `**${roomName(s)}** เป็นห้องผีสิงห้องแรกของฐาน`;
+    s2.haunted = true;
+    return `**${roomName(s2)}** เป็นห้องผีสิงห้องแรกของฐาน`;
   }
-  if (!mineOf(doc, s.o).some((x) => x !== s && isHaunted(x))) return "";
+  if (!mineOf(doc, s2.o).some((x) => x !== s2 && isHaunted(x))) return "";
   const n = die(6);
-  s.roll = n % 2 ? "odd" : "even";
-  s.haunted = n % 2 === 0;
-  return `**${roomName(s)}** ทอยเต๋าได้ ${n} (${s.haunted ? "เลขคู่): กลายเป็นห้องผีสิง" : "เลขคี่): ไม่ผีสิง"}`;
+  s2.roll = n % 2 ? "odd" : "even";
+  s2.haunted = n % 2 === 0;
+  return `**${roomName(s2)}** ทอยเต๋าได้ ${n} (${s2.haunted ? "เลขคู่): กลายเป็นห้องผีสิง" : "เลขคี่): ไม่ผีสิง"}`;
 }
 function choose(doc, mid, pid, { room: room2 = "", to = "" } = {}) {
-  const me = doc.members.find((m) => m.id === mid), p = (me.pend || []).find((x) => x.id === pid), s = doc.specials.find((x) => x.id === room2 && x.o === mid);
+  const me = doc.members.find((m) => m.id === mid), p = (me.pend || []).find((x) => x.id === pid), s2 = doc.specials.find((x) => x.id === room2 && x.o === mid);
   if (!p) return "";
   let text = "";
   if (p.t === "exorcist") {
     if (!room2) text = "ไม่รับข้อเสนอของนักไล่ผี";
     else {
-      if (!s || !isHaunted(s) || ROOM[s.key].haunted) return "";
-      s.haunted = false;
-      s.roll = "";
-      text = `นักไล่ผีไล่ผีออกจาก **${roomName(s)}** แล้ว`;
+      if (!s2 || !isHaunted(s2) || ROOM[s2.key].haunted) return "";
+      s2.haunted = false;
+      s2.roll = "";
+      text = `นักไล่ผีไล่ผีออกจาก **${roomName(s2)}** แล้ว`;
     }
   } else {
     const r = ROOM[to];
-    if (!s || !r || r.key === s.key || r.level > me.level || r.mobile && doc.kind !== "mobile" || !r.multi && doc.specials.some((x) => x.o === mid && x !== s && x.key === to) || mineOf(doc, mid).length > slots(20)) return "";
-    const n = { id: nid(), o: mid, key: to, vast: false, name: "", opt: [], crew: [], note: "", haunted: false, roll: "", f: "", cells: [] }, was = roomName(s);
-    if (!r.noplan && sizeOf(n) === sizeOf(s)) {
-      n.f = s.f;
-      n.cells = s.cells;
+    if (!s2 || !r || r.key === s2.key || r.level > me.level || r.mobile && doc.kind !== "mobile" || !r.multi && doc.specials.some((x) => x.o === mid && x !== s2 && x.key === to) || mineOf(doc, mid).length > slots(20)) return "";
+    const n = { id: nid(), o: mid, key: to, vast: false, name: "", opt: [], crew: [], note: "", haunted: false, roll: "", f: "", cells: [] }, was = roomName(s2);
+    if (!r.noplan && sizeOf(n) === sizeOf(s2)) {
+      n.f = s2.f;
+      n.cells = s2.cells;
     }
-    doc.specials[doc.specials.indexOf(s)] = n;
+    doc.specials[doc.specials.indexOf(s2)] = n;
     text = [`**${was}** บิดเบี้ยวกลายเป็น **${r.name}**`, hauntNew(doc, n, false)].filter(Boolean).join("\n");
   }
   me.pend = me.pend.filter((x) => x !== p);
@@ -1373,10 +1489,10 @@ var cp = (o2) => o2 === void 0 ? void 0 : JSON.parse(JSON.stringify(o2));
 var flat = (o2) => JSON.stringify(o2, (k, v) => v && typeof v === "object" && !Array.isArray(v) ? Object.fromEntries(Object.entries(v).sort((a, b) => a[0] < b[0] ? -1 : 1)) : v);
 var same = (a, b) => a === b || JSON.stringify(a) === JSON.stringify(b) || !!a && !!b && typeof a === "object" && typeof b === "object" && flat(a) === flat(b);
 var partsOf = (d) => ({ floors: d.floors, basics: d.basics, specials: d.specials, walls: d.walls });
-var pick3 = (b, m, t) => same(b, m) ? t : m;
+var pick4 = (b, m, t) => same(b, m) ? t : m;
 var ids = (L) => new Map((L || []).map((x) => [x.id, x]));
 var spot = (r) => [r.f, r.cells];
-function list(B, M, T2, one = pick3, twin = (n) => n) {
+function list(B, M, T2, one = pick4, twin = (n) => n) {
   const b = ids(B), m = ids(M), t = ids(T2), out = [];
   for (const x of T2 || []) {
     const o2 = b.get(x.id), n = m.get(x.id);
@@ -1394,7 +1510,7 @@ function list(B, M, T2, one = pick3, twin = (n) => n) {
 var fields = (b, m, t) => {
   const o2 = {};
   for (const k of /* @__PURE__ */ new Set([...Object.keys(t), ...Object.keys(m)])) {
-    const v = pick3(b[k], m[k], t[k]);
+    const v = pick4(b[k], m[k], t[k]);
     if (v !== void 0) o2[k] = v;
   }
   return o2;
@@ -1403,8 +1519,8 @@ var set = (B, M, T2) => {
   const b = new Set(B), m = new Set(M), t = new Set(T2);
   return [...T2.filter((c) => !b.has(c) || m.has(c)), ...M.filter((c) => !b.has(c) && !t.has(c))];
 };
-var cell = (c) => c.split(",", 2).join(",");
-var stairs = (B, M, T2) => [...new Map(set(B, M, T2).map((c) => [cell(c), c])).values()];
+var cell2 = (c) => c.split(",", 2).join(",");
+var stairs = (B, M, T2) => [...new Map(set(B, M, T2).map((c) => [cell2(c), c])).values()];
 function land(B, M, T2) {
   const map = (L) => {
     const o2 = /* @__PURE__ */ new Map();
@@ -1415,7 +1531,7 @@ function land(B, M, T2) {
   if (same(B, T2)) return M;
   const b = map(B), m = map(M), t = map(T2), by = /* @__PURE__ */ new Map();
   for (const k of /* @__PURE__ */ new Set([...m.keys(), ...t.keys()])) {
-    const v = pick3(b.get(k) || "", m.get(k) || "", t.get(k) || "");
+    const v = pick4(b.get(k) || "", m.get(k) || "", t.get(k) || "");
     if (!v) continue;
     const g = k[0] + v;
     if (!by.has(g)) by.set(g, []);
@@ -1430,6 +1546,8 @@ function floor(b, m, t) {
   const o2 = fields({ ...b, art: 0 }, { ...m, art: 0 }, { ...t, art: 0 }), of = (f, c) => (f.art || []).filter((a) => a.k === "c" === c);
   for (const k of ["halls", "doors"]) o2[k] = set(b[k] || [], m[k] || [], t[k] || []);
   o2.stairs = stairs(b.stairs || [], m.stairs || [], t.stairs || []);
+  o2.ht = stairs(b.ht || [], m.ht || [], t.ht || []);
+  trimTiles(o2);
   o2.art = same(b.art, m.art) ? t.art || [] : same(b.art, t.art) ? m.art || [] : [...land(of(b, true), of(m, true), of(t, true)), ...list(of(b, false), of(m, false), of(t, false))];
   return o2;
 }
@@ -1460,6 +1578,7 @@ function merge(base, mine, theirs, mid) {
   }
   for (const r of roomsOf(d)) {
     const b = was.get(r.id), m = now.get(r.id);
+    if (b && m && !r.key && r.o !== mid && mid !== "*" && (b.tx || "") !== (m.tx || "")) setTx(r, m.tx);
     if (m && (!b || !same(spot(b), spot(m)))) {
       [r.f, r.cells] = cp(spot(m));
       mv.add(r);
@@ -1496,7 +1615,8 @@ function merge(base, mine, theirs, mid) {
   }
   for (const f of d.floors) {
     f.halls = f.halls.filter((c) => !used2.has(f.id + "|" + c));
-    f.stairs = f.stairs.filter((c) => !used2.has(f.id + "|" + cell(c)));
+    f.stairs = f.stairs.filter((c) => !used2.has(f.id + "|" + cell2(c)));
+    trimTiles(f);
   }
   return { doc: d, hit };
 }
@@ -1537,6 +1657,7 @@ function editDraft(X, off, draft, mid, p, dm) {
       if (!r || r.o === mid) continue;
       r.cells = X.cells(x.cells, r.key ? 36 : X.SIZES[r.size] || 4);
       r.f = r.cells.length && X.isId(x.f) ? x.f : "";
+      if (!r.key && "tx" in x) setTx(r, x.tx);
     }
   }
   return partsOf(X.finish({ ...off, ...d }, mid));
@@ -1584,7 +1705,7 @@ function whatChanged(a, b) {
       mv.push(!o2.cells.length ? `วาง ${n}` : !r.cells.length ? `เก็บ ${n} ออกจากผัง` : o2.cells.length === r.cells.length ? `ย้าย ${n}` : `แก้รูป ${n}`);
     } else if (!same(o2, r)) {
       hit.push(r.id);
-      out.push(`แก้รายละเอียด ${n}`);
+      out.push(same({ ...o2, tx: r.tx }, { ...r, tx: r.tx }) ? `เปลี่ยนพื้นห้อง ${n}` : `แก้รายละเอียด ${n}`);
     }
   }
   for (const r of A.values()) if (!B.has(r.id)) out.push(`รื้อห้อง ${nameOf2(r)}`);
@@ -1603,6 +1724,7 @@ function whatChanged(a, b) {
       const n = kinds.size;
       if (!same(o2.stairs, f.stairs)) kinds.add("บันได");
       else if (!same(o2.halls, f.halls)) kinds.add("ทางเดิน");
+      else if (!same(o2.ht, f.ht)) kinds.add("ลายพื้นทางเดิน");
       const pa = ids2(o2.art || []), pb = ids2(f.art || []);
       for (const id of /* @__PURE__ */ new Set([...pa.keys(), ...pb.keys()])) {
         const x = pa.get(id), y = pb.get(id);
@@ -1836,7 +1958,8 @@ var GUIDE = [
 **วาดเอง**
 - **ห้อง** กดวางให้เว็บหาที่ให้ หรือเลือกห้องแล้วลากบนผัง 1 ช่อง = 5 ฟุต ขนาดไม่เกินที่ห้องนั้นมีได้
 - **ประตู/หน้าต่าง** เลือกแบบและขนาดก่อน แล้วเลื่อนไปใกล้ผนัง จะดูดเข้าขอบเอง
-- **บันได/ทางเดิน** บันไดวางครั้งเดียวเชื่อมสองชั้น
+- **บันได/ทางเดิน** บันไดวางครั้งเดียวเชื่อมสองชั้น พื้นทางเดินเลือกลายได้ เช่น ไม้ หิน พรม
+- **ลายพื้นห้อง** แตะ Basic Facility ในผังแล้วเลือกลายที่แผงขวา
 - **โครงสร้าง, พื้นที่, ตกแต่ง** วาดผนัง ภูมิประเทศ และวางของได้อิสระ ฟรีทั้งหมด
 - เพิ่มชั้นบนหรือชั้นใต้ดินได้จากปุ่มข้างชื่อชั้น
 
@@ -1891,7 +2014,7 @@ var UA = "DiscordBot (https://github.com/PaXBuKeD/halcyon-bastion, 1.0)";
 var GOLD = 14723402;
 var COLOR = { build: 4624591, turn: 6464850, haunt: 10123485 };
 var TITLE = { build: "🔨 ก่อสร้าง", turn: "🏡 Bastion turn", haunt: "👻 เหตุการณ์ผีสิง" };
-var cut = (s, n) => s.length > n ? s.slice(0, n - 1) + "…" : s;
+var cut = (s2, n) => s2.length > n ? s2.slice(0, n - 1) + "…" : s2;
 var wait = (ms) => new Promise((r) => setTimeout(r, ms));
 var tagsOf = (env, doc) => [doc.members.length > 1 ? env.TAG_SHARED : env.TAG_SOLO, doc.kind === "mobile" && env.TAG_MOBILE, (doc.specials.some(isHaunted) || doc.hauntedStart && !doc.specials.length) && env.TAG_HAUNTED].filter(Boolean);
 async function retag(env, thread, body) {
@@ -2056,8 +2179,8 @@ var int = (v, lo, hi, def = lo) => {
 var isId = (v) => typeof v === "string" && /^[a-z0-9]{4,20}$/.test(v);
 var arr = (v, max) => Array.isArray(v) ? v.slice(0, max) : [];
 var url = (v) => {
-  const s = str(v, 600).trim();
-  return /^https:\/\/[^\s"'<>]+$/.test(s) ? s : "";
+  const s2 = str(v, 600).trim();
+  return /^https:\/\/[^\s"'<>]+$/.test(s2) ? s2 : "";
 };
 var newId = (n = 10) => {
   const a = crypto.getRandomValues(new Uint8Array(n));
@@ -2113,6 +2236,14 @@ var cleanArt = (v) => arr(v, 800).filter(withId()).filter((a) => ["l", "g", "s",
   if (a.k !== "l" && (a.o === 0 || a.o === 1)) o2.o = a.o;
   return o2;
 }).filter((a) => a.p.length >= 2 && (a.k === "t" ? a.t : a.m));
+var cleanTiles = (v) => {
+  const m = /* @__PURE__ */ new Map();
+  for (const t of arr(v, 3e3)) {
+    const q = /^(-?\d{1,3},-?\d{1,3}),([a-z]{1,12})$/.exec(t);
+    if (q && isTile(q[2])) m.set(q[1], q[2]);
+  }
+  return [...m].map(([c, k]) => c + "," + k);
+};
 var cleanStairs = (v) => {
   const m = /* @__PURE__ */ new Map();
   for (const c of arr(v, 600)) {
@@ -2135,8 +2266,9 @@ var cleanFloors = (v) => {
     stairs: cleanStairs(f.stairs),
     doors: [...new Set(arr(f.doors, 400).filter((d) => /^-?\d{1,3},-?\d{1,3},[nw]$/.test(d)))],
     art: cleanArt(f.art),
-    ...f.b ? { b: 1 } : sheet(f.fr)
-  })).sort((a, b) => (b.b || 0) - (a.b || 0));
+    ...f.b ? { b: 1 } : sheet(f.fr),
+    ...Array.isArray(f.ht) && f.ht.length ? { ht: cleanTiles(f.ht) } : {}
+  })).map((f) => trimTiles(f)).sort((a, b) => (b.b || 0) - (a.b || 0));
   if (out.length && out.every((f) => f.b)) bad("no_floor");
   if (JSON.stringify(out).length > 4e5) bad("too_big", 413);
   return out.length ? out : bad("no_floor");
@@ -2149,8 +2281,8 @@ var cleanDef = (v) => arr(v, 60).filter((d) => d && isId(d.id)).map((d) => ({
   note: str(d.note, 200)
 }));
 var withId = (v) => {
-  const s = /* @__PURE__ */ new Set();
-  return (x) => x && isId(x.id) && !s.has(x.id) && s.add(x.id);
+  const s2 = /* @__PURE__ */ new Set();
+  return (x) => x && isId(x.id) && !s2.has(x.id) && s2.add(x.id);
 };
 var cleanCrew = (v) => arr(v, 20).filter(withId()).map((c) => ({ id: c.id, name: str(c.name, 60).trim(), role: str(c.role, 60).trim(), note: str(c.note, 400).trim(), img: url(c.img) })).filter((c) => c.name || c.role || c.note);
 var cleanMember = (m) => ({ folk: cleanCrew(m.folk), cid: str(m.cid, 22), char: str(m.char, 60).trim() || bad("no_char"), level: int(m.level, 1, 20, 5) });
@@ -2165,14 +2297,15 @@ var cleanBasic = (r, o2, old) => ({
   free: SIZES[r.free] ? r.free : "",
   note: str(r.note, 600),
   f: isId(r.f) ? r.f : "",
-  cells: cells(r.cells, SIZES[r.size] || 4)
+  cells: cells(r.cells, SIZES[r.size] || 4),
+  ...isTile(r.tx) ? { tx: r.tx } : {}
 });
 var has2 = (o2, k) => Object.prototype.hasOwnProperty.call(o2, k);
 var STATE = ["up", "ghost", "shut", "stock", "men"];
 var cleanSpecial = (r, o2, old, dm) => {
   if (!has2(ROOM, r.key)) bad("bad_room");
   const was = old && old.key === r.key ? old : null;
-  const s = {
+  const s2 = {
     id: r.id,
     o: o2,
     key: r.key,
@@ -2188,10 +2321,10 @@ var cleanSpecial = (r, o2, old, dm) => {
     born: was ? was.born || 0 : Date.now()
   };
   if (was) {
-    for (const k of STATE) if (was[k]) s[k] = was[k];
-    if (was.curse && r.curse) s.curse = 1;
+    for (const k of STATE) if (was[k]) s2[k] = was[k];
+    if (was.curse && r.curse) s2.curse = 1;
   }
-  return s;
+  return s2;
 };
 function finish(doc, mid) {
   const floors2 = new Set(doc.floors.map((f) => f.id)), used2 = /* @__PURE__ */ new Map();
@@ -2216,6 +2349,7 @@ function finish(doc, mid) {
   }
   for (const f of doc.floors) {
     f.halls = f.halls.filter((c) => !used2.has(f.id + "|" + c));
+    trimTiles(f);
     f.stairs = f.stairs.filter((c) => !used2.has(f.id + "|" + c.split(",", 2).join(",")));
   }
   return doc;
@@ -2284,12 +2418,12 @@ function applyPatch(doc, user, p) {
       if (!now || !now.haunted || now.key !== old.key) bad("haunted_locked", 409);
     }
     if (!user.dm && who.hold && Object.values(olds).some((old) => !specials.some((r) => r.id === old.id && r.key === old.key))) bad("turn_held", 409);
-    const fresh = specials.filter((s) => !olds[s.id] || olds[s.id].key !== s.key), says = [];
-    doc.specials = [...doc.specials.filter((r) => r.o !== mid), ...specials.filter((s) => !fresh.includes(s))];
-    for (const s of fresh) {
+    const fresh = specials.filter((s2) => !olds[s2.id] || olds[s2.id].key !== s2.key), says = [];
+    doc.specials = [...doc.specials.filter((r) => r.o !== mid), ...specials.filter((s2) => !fresh.includes(s2))];
+    for (const s2 of fresh) {
       const first = doc.hauntedStart && mid === doc.founder && !doc.specials.some((r) => r.o === mid);
-      doc.specials.push(s);
-      const t = hauntNew(doc, s, first);
+      doc.specials.push(s2);
+      const t = hauntNew(doc, s2, first);
       if (t) says.push("- " + t);
     }
     if (says.length) addLog(doc, mid, { kind: "haunt", text: "ห้องใหม่ของฐานผีสิง\n" + says.join("\n") });
@@ -2310,6 +2444,7 @@ function applyPatch(doc, user, p) {
     for (const { x, r } of todo) {
       r.cells = cells(x.cells, r.key ? 36 : SIZES[r.size] || 4);
       r.f = r.cells.length && isId(x.f) ? x.f : "";
+      if (!r.key && "tx" in x) setTx(r, x.tx);
     }
   }
   finish(doc, mid);
@@ -2497,16 +2632,16 @@ async function d1store(db) {
 }
 var enc = new TextEncoder();
 var b64 = (buf) => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
-var unb64 = (s) => Uint8Array.from(atob(s.replace(/-/g, "+").replace(/_/g, "/")), (c) => c.charCodeAt(0));
-var hkey = (s) => crypto.subtle.importKey("raw", enc.encode(s), { name: "HMAC", hash: "SHA-256" }, false, ["sign", "verify"]);
+var unb64 = (s2) => Uint8Array.from(atob(s2.replace(/-/g, "+").replace(/_/g, "/")), (c) => c.charCodeAt(0));
+var hkey = (s2) => crypto.subtle.importKey("raw", enc.encode(s2), { name: "HMAC", hash: "SHA-256" }, false, ["sign", "verify"]);
 async function sign(o2, secret) {
   const p = b64(enc.encode(JSON.stringify(o2)));
   return p + "." + b64(await crypto.subtle.sign("HMAC", await hkey(secret), enc.encode(p)));
 }
 async function verify(t, secret, use) {
   try {
-    const [p, s] = String(t).split(".");
-    if (!await crypto.subtle.verify("HMAC", await hkey(secret), unb64(s), enc.encode(p))) return null;
+    const [p, s2] = String(t).split(".");
+    if (!await crypto.subtle.verify("HMAC", await hkey(secret), unb64(s2), enc.encode(p))) return null;
     const o2 = JSON.parse(new TextDecoder().decode(unb64(p)));
     return o2.use === use && o2.exp > Date.now() ? o2 : null;
   } catch {

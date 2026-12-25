@@ -1,5 +1,6 @@
 // แท็บผัง: กระดานที่เลื่อนและซูมได้ เครื่องมือห้อง และเครื่องมือวาดฟรี
 import { merge } from './merge.js';
+import { TILES, layTile, setTx, trimTiles } from './tiles.js';
 import { ROOM } from './rooms.js';
 import * as R from './rules.js';
 import { content, blueprint, used, frameOf, hue, PAPER } from './plan.js';
@@ -18,7 +19,7 @@ const MODES = [
   ['select', 'เลือก', '<path d="M5 3l14 8-6 2-3 6z"/>', [['move', '', 'แตะห้อง บันได หรือภาพวาดเพื่อเลือก แล้วลากเพื่อย้าย ลากที่ว่างเพื่อเลื่อนผัง']]],
   ['room', 'ห้อง', '<path d="M4 4h16v16H4zM4 12h7M14 12h6M11 4v8M14 20v-5"/>', [['arr', 'จัดให้ทั้งหลัง', 'เลือกรูปแบบแล้วกดจัด เว็บเรียงห้องที่เลือกไว้ทุกห้อง ใส่ทางเดิน บันได ประตู และของในห้องให้ ไม่ชอบก็กดซ้ำได้'], ['draw', 'วางเอง', 'กด "วาง" ให้เว็บวางให้ หรือเลือกห้องแล้วลากบนผังเพื่อวาดรูปห้องเอง']]],
   ['open', 'ประตู/หน้าต่าง', '<path d="M3 21h18M6 21V4h9v17M12 12v1M18 8v5M15 8h6v5h-6"/>', [['door', '', 'เลือกแบบและขนาด แล้วเลื่อนไปใกล้ผนัง จะดูดเข้าขอบให้เอง แตะเพื่อวาง']]],
-  ['part', 'บันได/ทางเดิน', '<path d="M4 20h4v-4h4v-4h4V8h4V4"/>', [['stair', 'บันได', 'เลือกทิศที่เดินขึ้น แล้วลากวาง แตะบันไดเดิมเพื่อหมุน'], ['hall', 'ทางเดิน', 'ลากเพื่อวาดทางเดิน ไม่นับเป็นพื้นที่ห้อง'], ['wall', 'กำแพงป้องกัน', 'กำแพงใหญ่ตามกฎ R06 ช่องละ 250 GP และ 10 วัน ผนังบ้านทั่วไปใช้โหมดโครงสร้าง (ฟรี)']]],
+  ['part', 'บันได/ทางเดิน', '<path d="M4 20h4v-4h4v-4h4V8h4V4"/>', [['stair', 'บันได', 'เลือกทิศที่เดินขึ้น แล้วลากวาง แตะบันไดเดิมเพื่อหมุน'], ['hall', 'ทางเดิน', 'เลือกลายแล้วลากเพื่อวาดทางเดิน ลากทับทางเดินเดิมเพื่อเปลี่ยนลาย'], ['wall', 'กำแพงป้องกัน', 'กำแพงใหญ่ตามกฎ R06 ช่องละ 250 GP และ 10 วัน ผนังบ้านทั่วไปใช้โหมดโครงสร้าง (ฟรี)']]],
   ['build', 'โครงสร้าง', '<path d="M3 11l9-7 9 7M6 9v11h12V9"/>', [['shape', 'รูปทรง', 'เลือกทรงแล้วลากให้ได้ขนาดที่ต้องการ'], ['line', 'เส้นตรง', 'ลากทีละเส้น ลากต่อจากปลายเดิมเพื่อต่อเส้น กลับมาจุดเริ่มเพื่อปิดรูป'], ['pen', 'วาดมือ', 'วาดเส้นโค้งได้อิสระ วาดกลับมาจุดเริ่มเพื่อปิดรูป']]],
   ['ground', 'พื้นที่', '<path d="M3 17q3-3 6 0t6 0 6 0M3 21q3-3 6 0t6 0 6 0M12 13V9M12 3l5 7H7z"/>', [['scene', 'สุ่มให้', 'เลือกลักษณะที่ดิน แล้วกดสุ่มจนกว่าจะถูกใจ เลิกทำได้ทุกครั้ง'], ['ground', 'ระบายเอง', 'ลากเพื่อระบายทีละช่อง ไม่ล้นช่อง ระบายชนิดใหม่ทับของเดิมได้เลย']]],
   ['decor', 'ตกแต่ง', '<path d="M12 21v-7M12 14c-9 0-8-11 0-11s9 11 0 11z"/>', [['stamp', 'ของตกแต่ง', 'แตะเพื่อวาง ต้นไม้และหินลากเพื่อโรยเป็นแนวได้'], ['text', 'ข้อความ', 'แตะจุดที่ต้องการแล้วพิมพ์']]],
@@ -33,7 +34,7 @@ const SIZES = [['0.6', 'เล็ก'], ['1', 'กลาง'], ['1.6', 'ให�
 /** ctx = { S, me, own, who, toast, refresh, askText, peers, onPoint } peers() = คนอื่นที่อยู่ในผัง, onPoint = เมาส์ของเรา
     own(r) = แก้บนผังได้ไหม: ห้องของทุกคนในฐานแก้ได้ กำแพงป้องกัน (เสียเงิน) เฉพาะของตัวเอง */
 export function makeEditor({ S, me, own, who, toast, refresh, askText, peers = () => ({ at: [], rooms: [] }), onPoint = () => {} }) {
-  const E = S.ed = { view: null, vfor: '', art: '', full: false, dir: 'n', line: 'wall', fill: '', shape: 'rect', ground: 'grass', brush: '2', stamp: 'tree', size: '1', open: 'door', lens: {}, hinge: 0, snap: true, ghost: { up: true, base: false, below: true }, only: {}, last: {}, st: '', link: '', space: false, undo: [], redo: [], style: '', high: '0', fur: true, wild: null, land: '', feats: null, trees: '2', room: '10', keep: null, whose: 'all' };
+  const E = S.ed = { view: null, vfor: '', art: '', full: false, dir: 'n', line: 'wall', fill: '', shape: 'rect', ground: 'grass', brush: '2', stamp: 'tree', size: '1', open: 'door', lens: {}, hinge: 0, snap: true, ghost: { up: true, base: false, below: true }, only: {}, last: {}, st: '', link: '', space: false, undo: [], redo: [], style: '', high: '0', fur: true, wild: null, land: '', feats: null, trees: '2', room: '10', keep: null, whose: 'all', tile: '' };
   const shared = () => S.d.members.length > 1, isMine = r => r.o === me(), pool = r => own(r) && (E.whose === 'all' || !shared() || isMine(r)); // pool = ห้องที่จัดทั้งหลังแตะ
   let holding = false;
   const floor = () => S.d.floors.find(f => f.id === S.floor) || groundOf(S.d);
@@ -59,8 +60,8 @@ export function makeEditor({ S, me, own, who, toast, refresh, askText, peers = (
   function settle() { for (const f of S.d.floors) { const h = baseOf(S.d, f); if (h === f || !f.art?.some(isShared)) continue; h.art = [...(h.art || []), ...f.art.filter(isShared)]; f.art = f.art.filter(a => !isShared(a)); } }
 
   /* ---------- เลิกทำ / ทำซ้ำ ---------- */
-  const snap = () => JSON.stringify({ floors: S.d.floors, walls: S.d.walls, at: rooms().filter(own).map(r => [r.id, r.f, r.cells]) });
-  const restore = j => { const o = JSON.parse(j); S.d.floors = o.floors; S.d.walls = o.walls; for (const [id, f, cells] of o.at) { const r = find(id); if (r) { r.f = f; r.cells = cells.slice(0, capOf(r)); } } if (!S.d.floors.some(f => f.id === S.floor)) S.floor = groundOf(S.d).id; E.art = ''; };
+  const snap = () => JSON.stringify({ floors: S.d.floors, walls: S.d.walls, at: rooms().filter(own).map(r => [r.id, r.f, r.cells, r.tx || '']) });
+  const restore = j => { const o = JSON.parse(j); S.d.floors = o.floors; S.d.walls = o.walls; for (const [id, f, cells, tx] of o.at) { const r = find(id); if (r) { if (!r.key) setTx(r, tx); r.f = f; r.cells = cells.slice(0, capOf(r)); } } if (!S.d.floors.some(f => f.id === S.floor)) S.floor = groundOf(S.d).id; E.art = ''; };
   function commit(fn) {
     const b = snap(), g = groundOf(S.d), had = frameOf(S.d), own4 = g.fr, r = fn(); tidy();
     { const h = groundOf(S.d); if (!own4 && !h.fr) h.fr = had; h.fr = frameOf(S.d); } // ของที่วางนอกแผ่นทำให้แผ่นขยายตาม
@@ -71,7 +72,7 @@ export function makeEditor({ S, me, own, who, toast, refresh, askText, peers = (
   /** เอาประตูหน้าต่างที่ติดขอบห้องแต่ขอบนั้นไม่มีแล้วออก */
   function tidy() {
     for (const f of S.d.floors) {
-      const x = new Set(loose(S.d, f)); if (x.size) f.art = f.art.filter(a => !x.has(a));
+      trimTiles(f); const x = new Set(loose(S.d, f)); if (x.size) f.art = f.art.filter(a => !x.has(a));
     }
   }
   const clean = (f, cs) => { const x = new Set(cs); f.halls = f.halls.filter(c => !x.has(c)); f.stairs = f.stairs.filter(c => !x.has(c.split(',', 2).join(','))); };
@@ -83,6 +84,8 @@ export function makeEditor({ S, me, own, who, toast, refresh, askText, peers = (
   const does = list => `<div class="chips">${list.map(([k, l, c]) => b('ed', l, c || '', `data-v="sel|${k}"`)).join('')}</div>`;
   const nameOf = L.nameOf, artName = a => (a.k === 's' ? (OPEN[a.m] || STAMPS[a.m])?.[0] : a.k === 'g' ? GROUND[a.m]?.[0] : a.k === 't' ? 'ข้อความ' : 'เส้น/รูปทรง') || '';
   const swatch = () => `<div class="grp"><h4>ชนิดพื้นที่</h4><div class="sw">${mats().map(([k, n]) => `<button type="button" data-act="ed" data-v="ground|${k}" aria-pressed="${E.ground === k}"><svg viewBox="0 0 56 40" aria-hidden="true">${k === 'rail' ? `<rect width="56" height="40" fill="${PAPER}"/>${under([{ k: 'g', m: 'rail', p: [-10, 7, 40, 7], w: 10 }])}` : `<rect width="56" height="40" fill="url(#g-${k})"/>`}</svg>${n}</button>`).join('')}<button type="button" data-act="ed" data-v="ground|none" aria-pressed="${E.ground === 'none'}"><svg viewBox="0 0 56 40" aria-hidden="true"><rect width="56" height="40" fill="${PAPER}"/><path d="M18 10l20 20M38 10L18 30" stroke="#cf5656" stroke-width="4" stroke-linecap="round"/></svg>ลบพื้นที่</button></div></div>`;
+  const tiles = (title, act = 'tile', now = E.tile, none = 'พื้นเรียบ') => `<div class="grp">${title ? `<h4>${title}</h4>` : ''}<div class="sw">${[['', none], ...Object.entries(TILES).map(([k, t]) => [k, t[0]])].map(([k, n]) => `<button type="button" data-act="ed" data-v="${act}|${k}" aria-pressed="${now === k}"><svg viewBox="0 0 84 60" aria-hidden="true"><rect width="84" height="60" fill="${k ? `url(#t-${k})` : '#cfd9d2'}"/></svg>${n}</button>`).join('')}</div></div>`;
+  const roomTiles = r => (r && !r.key && own(r) ? `${tiles('ลายพื้นห้อง', 'rtile', r.tx || '', 'สีปกติ')}<div class="stack">${b('ed', 'ใช้ลายนี้กับทุก Basic Facility ในชั้นนี้', 'sm', 'data-v="rtileall|"')}</div>` : '');
   const olen = () => +(E.lens[E.open] || OPEN[E.open][2]);
   const openPick = (act, v) => [['d', 'ประตู'], ['w', 'หน้าต่าง']].map(([g, n]) => `<div class="grp"><h4>${n}</h4><div class="stamps">${Object.keys(OPEN).filter(k => OPEN[k][1] === g).map(k => `<button type="button" data-act="ed" data-v="${act}|${k}" aria-pressed="${v === k}"><svg viewBox="-20 ${k === 'door' ? -29 : -18} 40 ${k === 'door' ? 38 : 30}" aria-hidden="true"><path d="M-20 0H20" stroke="#33464d" stroke-width="7"/>${openSvg({ m: k, p: [0, 0], w: 10 })}</svg><span>${OPEN[k][0]}</span></button>`).join('')}</div></div>`).join('');
   function roomList() {
@@ -113,7 +116,7 @@ export function makeEditor({ S, me, own, who, toast, refresh, askText, peers = (
       return `<h3>${esc(artName(a))}</h3><p class="hint">ลากหรือกดลูกศรเพื่อย้าย ลากมุมสีฟ้าเพื่อปรับขนาด</p>${does([...(a.k === 't' ? [['retext', 'แก้ข้อความ']] : [['rot', 'หมุน'], ['flip', 'กลับด้าน']]), ['big', 'ใหญ่ขึ้น'], ['small', 'เล็กลง'], ['dup', 'ทำสำเนา'], ['front', 'ไว้บนสุด'], ['back', 'ไว้ล่างสุด']])}${a.k === 'l' ? '' : `<div class="grp">${onlyBox('aonly', !isShared(a))}</div>`}
         ${a.k === 'l' ? chips('วัสดุ', 'aline', names(LINES), a.m) + (a.z ? chips('พื้นข้างใน', 'afill', names(FILLS), a.f || '') : '') : a.k === 'g' ? chips('ชนิดพื้นที่', 'aground', mats(), a.m) : ''}<div class="grp">${b('ed', 'ลบชิ้นนี้', 'sm danger', 'data-v="sel|del"')}</div>`;
     }
-    if (t === 'move' && sel) return `<h3>${esc(nameOf(sel))}</h3><p class="hint">${sel.cells.length}/${capOf(sel)} ช่อง ${L.rectOf(sel) ? 'ลากมุมหรือขอบสีฟ้าเพื่อปรับขนาด ลากหรือกดลูกศรเพื่อย้าย ประตูและของในห้องตามไปด้วย' : 'ลากหรือกดลูกศรเพื่อย้าย'}</p><div class="stack">${b('ed', 'จัดของในห้อง', 'main sm', `data-v="deco|${sel.id}"`)}</div><div class="grp chips">${b('ed', 'แก้รูปห้อง', '', 'data-v="mode|room"')}${b('ed', 'เอาของที่เว็บจัดออก', '', `data-v="undeco|${sel.id}"`)}${b('ed', 'เก็บออกจากผัง', '', `data-v="unplace|${sel.id}"`)}</div>${S.d.floors.length > 1 ? `<div class="grp"><h4>ย้ายไปชั้น</h4><div class="chips">${S.d.floors.filter(x => x !== f).map(x => b('ed', esc(x.name), '', `data-v="tofloor|${x.id}"`)).join('')}</div></div>` : ''}`;
+    if (t === 'move' && sel) return `<h3>${esc(nameOf(sel))}</h3><p class="hint">${sel.cells.length}/${capOf(sel)} ช่อง ${L.rectOf(sel) ? 'ลากมุมหรือขอบสีฟ้าเพื่อปรับขนาด ลากหรือกดลูกศรเพื่อย้าย ประตูและของในห้องตามไปด้วย' : 'ลากหรือกดลูกศรเพื่อย้าย'}</p><div class="stack">${b('ed', 'จัดของในห้อง', 'main sm', `data-v="deco|${sel.id}"`)}</div><div class="grp chips">${b('ed', 'แก้รูปห้อง', '', 'data-v="mode|room"')}${b('ed', 'เอาของที่เว็บจัดออก', '', `data-v="undeco|${sel.id}"`)}${b('ed', 'เก็บออกจากผัง', '', `data-v="unplace|${sel.id}"`)}</div>${S.d.floors.length > 1 ? `<div class="grp"><h4>ย้ายไปชั้น</h4><div class="chips">${S.d.floors.filter(x => x !== f).map(x => b('ed', esc(x.name), '', `data-v="tofloor|${x.id}"`)).join('')}</div></div>` : ''}${roomTiles(sel)}`;
     if (t === 'move' && stairNow()) { const s = stairNow(), i = S.d.floors.indexOf(f), up = S.d.floors[i + 1], dn = S.d.floors[i - 1]; return `<h3>บันได</h3><p class="hint">ลากหรือกดลูกศรเพื่อย้าย ทุกชั้นที่เชื่อมกันย้ายพร้อมกัน</p>${up || dn ? `<div class="grp"><h4>เชื่อมกับ</h4><div class="chips">${up ? `<button type="button" data-act="ed" data-v="stlink|up" aria-pressed="${s.up}">↑ ${esc(up.name)}</button>` : ''}${dn ? `<button type="button" data-act="ed" data-v="stlink|down" aria-pressed="${s.down}">↓ ${esc(dn.name)}</button>` : ''}</div></div>` : ''}<div class="grp chips">${b('ed', 'หมุน', '', 'data-v="strot|"')}${b('ed', 'ลบทุกชั้นที่เชื่อมกัน', 'danger', 'data-v="stdel|"')}</div>`; }
     if (t === 'move') return `<h3>${esc(f.name)}</h3><p class="hint">${tool[2]}</p><label class="f"><span>ชื่อชั้น</span><input maxlength="40" data-b="floors|${f.id}|name" value="${esc(f.name)}"></label>
         <div class="grp"><h4>ขนาดแผ่นผัง ${(q => `${q[2] - q[0]}×${q[3] - q[1]} ช่อง`)(frameOf(S.d))}</h4><p class="mut">ลากขอบสีทองเพื่อขยายหรือหด พื้นที่ริมขอบจะยืดหรือถูกตัดตาม ใช้ร่วมกันทุกชั้น</p>${b('ed', 'ตัดให้พอดีกับที่วาด', 'sm', 'data-v="trim|"')}</div>
@@ -121,15 +124,16 @@ export function makeEditor({ S, me, own, who, toast, refresh, askText, peers = (
         <div class="stack">${ref?.art?.some(x => x.k === 'l') ? b('ed', `ลอกโครงจาก${esc(ref.name)}`, 'sm', 'data-v="copyart|"') : ''}${b('png', 'บันทึกภาพผัง', 'sm')}${S.d.floors.length > 1 && (f.b || S.d.floors.filter(x => !x.b).length > 1) ? b('floor-del', 'ลบชั้นนี้', 'ghost sm danger') : ''}</div>`;
     if (t === 'arr') {
       const L2 = rooms().filter(r => pool(r) && !(r.key && ROOM[r.key].noplan)), st = styleNow(), mates = rooms().some(r => !pool(r) && r.cells.length), who2 = shared() ? chips('จัดห้องของ', 'whose', [['all', 'ทุกคนในฐาน'], ['me', 'ฉันคนเดียว']], E.whose) : '';
-      o = who2; o += L2.length ? `<div class="grp"><h4>รูปแบบ</h4><div class="styles">${stylesFor(S.d.kind).map(k => `<button type="button" data-act="ed" data-v="style|${k}" aria-pressed="${st === k}"><b>${STYLES[k][0]}</b><small>${STYLES[k][1]}</small></button>`).join('')}</div></div>${STYLES[st][3] ? chips('จำนวนชั้น', 'high', [['0', 'ให้เว็บเลือก'], ['1', '1'], ['2', '2'], ['3', '3']], E.high) : ''}<div class="grp">${tick('fur', E.fur, 'จัดของในห้องให้ด้วย')}${tick('wild', wild(), 'สุ่มพื้นที่รอบฐานใหม่ด้วย')}</div>
+      o = who2; o += L2.length ? `<div class="grp"><h4>รูปแบบ</h4><div class="styles">${stylesFor(S.d.kind).map(k => `<button type="button" data-act="ed" data-v="style|${k}" aria-pressed="${st === k}"><b>${STYLES[k][0]}</b><small>${STYLES[k][1]}</small></button>`).join('')}</div></div>${STYLES[st][3] ? chips('จำนวนชั้น', 'high', [['0', 'ให้เว็บเลือก'], ['1', '1'], ['2', '2'], ['3', '3']], E.high) : ''}<details class="tl"><summary>ลายพื้นทางเดิน: ${E.tile ? TILES[E.tile][0] : 'พื้นเรียบ'}</summary>${tiles('')}</details><div class="grp">${tick('fur', E.fur, 'จัดของในห้องให้ด้วย')}${tick('wild', wild(), 'สุ่มพื้นที่รอบฐานใหม่ด้วย')}</div>
         <div class="stack">${b('ed', L2.some(r => r.cells.length) ? 'จัดใหม่' : `จัด ${L2.length} ห้อง`, 'main', 'data-v="arrange|"')}</div><p class="mut">${mates ? 'ห้องของเพื่อนและกำแพงป้องกันอยู่ที่เดิม' : 'ห้อง ผนัง และของตกแต่งที่วางไว้เดิมจะถูกจัดใหม่ทั้งหมด กำแพงป้องกันอยู่ที่เดิม'} กดเลิกทำเพื่อย้อนกลับได้</p>` : roomList();
     }
     if (t === 'scene') {
       const q = sceneNow(); o = `${chips('ลักษณะที่ดิน', 'land', landsFor(S.d, f).map(k => [k, LANDS[k][0]]), q.type)}<p class="mut">${LANDS[q.type][1]}</p>${earth() || ['sea', 'sky'].includes(q.type) ? '' : `<div class="grp">${Object.entries(FEATS).filter(([k]) => !(k === 'river' && (['river', 'lake', 'coast'].includes(q.type) || craftOf(S.d) === 'sea'))).map(([k, n]) => tick('ft-' + k, q.feats.includes(k), n)).join('')}</div>`}${['sea', 'sky'].includes(q.type) ? '' : chips(earth() ? 'หินงอกและของตกแต่ง' : 'ต้นไม้และหิน', 'trees', [['0', 'ไม่มี'], ['1', 'น้อย'], ['2', 'กลาง'], ['3', 'มาก']], E.trees)}${chips('ระยะรอบฐาน', 'room', [['0', 'เท่าแผ่นเดิม'], ['6', '6 ช่อง'], ['10', '10 ช่อง'], ['16', '16 ช่อง']], E.room)}
         <div class="grp">${tick('keep', keep(), 'เก็บพื้นที่และต้นไม้ที่วาดไว้แล้ว')}</div><div class="stack">${b('ed', 'สุ่ม', 'main', 'data-v="scene|"')}</div>`;
     }
-    if (t === 'draw') o = `${roomList()}<div class="stack">${b('ed', 'จัดของทุกห้องในชั้นนี้', 'sm', 'data-v="decoall|"')}${L.doorless(S.d, own).length ? b('ed', 'ใส่ประตูให้ห้องที่ยังไม่มี', 'sm', 'data-v="doors|"') : ''}</div>`;
+    if (t === 'draw') o = `${roomList()}<div class="stack">${b('ed', 'จัดของทุกห้องในชั้นนี้', 'sm', 'data-v="decoall|"')}${L.doorless(S.d, own).length ? b('ed', 'ใส่ประตูให้ห้องที่ยังไม่มี', 'sm', 'data-v="doors|"') : ''}</div>${roomTiles(find(S.sel))}`;
     if (t === 'stair') { const c = linkTo(); o = chips('เดินขึ้นไปทาง', 'dir', DIRS, E.dir) + '<p class="mut">ลูกศรส้ม = ทางขึ้น ลูกศรน้ำเงิน = ทางลง ชั้นบนกลับทิศให้เอง</p>' + (c[1].length > 1 ? chips('วางให้ทั้งสองชั้น', 'link', c[1], c[0]) : '<p class="mut">ฐานมีชั้นเดียว เพิ่มชั้นแล้วบันไดจะเชื่อมกันได้</p>'); }
+    if (t === 'hall') o = tiles('ลายพื้น') + (f.halls.length ? `<div class="stack">${b('ed', 'ปูลายนี้ทั้งชั้น', 'sm', 'data-v="tileall|"')}</div>` : '') + '<p class="mut">ตกแต่งอย่างเดียว ไม่คิดเงินและไม่มีผลทางกฎ</p>';
     if (t === 'shape') o = chips('ทรง', 'shape', names(SHAPES), E.shape);
     if (m[0] === 'build') o += chips('วัสดุของเส้น', 'line', names(LINES), E.line) + (t === 'shape' ? chips('พื้นข้างใน', 'fill', names(FILLS), E.fill) : '') + (t === 'pen' ? '' : sn);
     if (t === 'ground') o = onlyBox('only', only()) + (E.ground === 'rail' ? '<p class="mut">ลากไปตามทาง รางจะอยู่กลางช่องเสมอ</p>' : chips('วิธีระบาย', 'brush', GMODE, E.brush)) + swatch() + (seen().some(a => a.k === 'g' && a.m !== 'rail') ? `<div class="stack">${b('ed', 'จัดพื้นที่แบบเดิมให้ลงช่อง', 'sm', 'data-v="snapland|"')}</div>` : '');
@@ -277,7 +281,7 @@ export function makeEditor({ S, me, own, who, toast, refresh, askText, peers = (
         }));
       }
       if (t === 'wall') return rectOp(p, '#4a5d63', cs => commit(() => { const n = cs.filter(c => !occ.has(c)); S.d.walls.push(...n.map(c => ({ o: me(), f: f.id, c }))); clean(f, n); }));
-      if (t === 'hall') return rectOp(p, '#0c5a6d', cs => commit(() => { const n = cs.filter(c => !occ.has(c)); clean(f, n); f.halls.push(...n); }));
+      if (t === 'hall') return rectOp(p, '#0c5a6d', cs => commit(() => { const n = cs.filter(c => !occ.has(c)); clean(f, n); f.halls.push(...n); layTile(f, n, E.tile); }));
       if (t === 'stair') return rectOp(p, '#a5620c', (cs, a, b) => commit(() => {
         const old = cs.length === 1 && L.stairAt(S.d, f, cs[0]); void a; void b;
         if (old) { // แตะบันไดเดิม = หมุนทุกชั้นที่เชื่อมกัน
@@ -421,6 +425,8 @@ export function makeEditor({ S, me, own, who, toast, refresh, askText, peers = (
   const DO = {
     olen: v => { E.lens[E.open] = v; refresh(); }, olen2: v => commit(() => reOpen(picked(), { w: +v })), open2: v => commit(() => reOpen(picked(), { m: v })),
     oturn: v => commit(() => { const a = picked(); reOpen(a, v === 'side' ? { side: -1 } : { h: a.h ? 0 : 1 }); }),
+    rtile: k => commit(() => setTx(find(S.sel), k)), rtileall: () => commit(() => { const k = find(S.sel).tx, L2 = S.d.basics.filter(r => r.f === floor().id && r.cells.length); L2.forEach(r => setTx(r, k)); toast(`เปลี่ยนพื้น ${L2.length} ห้องแล้ว`); }),
+    tileall: () => commit(() => { const f = floor(); layTile(f, f.halls, E.tile); toast(`ปู${E.tile ? TILES[E.tile][0] : 'พื้นเรียบ'}ทั้ง${f.name} แล้ว`); }),
     undo: () => step(E.undo, E.redo), redo: () => step(E.redo, E.undo),
     full: () => { E.full = !E.full; document.body.classList.toggle('nofull', E.full); refresh(); },
     zoom: v => { if (v === 'fit') { fit(); paint(); } else { zoom(v === 'in' ? 1.35 : 1 / 1.35); paint(); } },
@@ -434,7 +440,7 @@ export function makeEditor({ S, me, own, who, toast, refresh, askText, peers = (
     deco: id => deco(find(id), true), undeco: id => deco(find(id), false), tofloor: id => toFloor(find(S.sel), id),
     decoall: () => commit(() => { const L2 = rooms().filter(r => own(r) && r.f === floor().id && r.cells.length); L2.forEach(r => L.furnish(S.d, floor(), r)); toast(L2.length ? `จัดของให้ ${L2.length} ห้องแล้ว กดเลิกทำได้` : 'ชั้นนี้ยังไม่มีห้อง', !L2.length); }),
     arrange: () => { let why = ''; const st = styleNow(), was = snap(); commit(() => {
-      why = arrange(S.d, shared() && E.whose === 'all' ? '' : me(), { style: st, floors: STYLES[st][3] ? +E.high : 0, seed: seedNow(), furnish: E.fur }); if (why) return restore(was); if (!S.d.floors.some(x => x.id === S.floor) || !rooms().some(r => pool(r) && r.f === S.floor)) S.floor = (S.d.floors.find(x => !x.b && rooms().some(r => pool(r) && r.f === x.id)) || S.d.floors.find(x => rooms().some(r => pool(r) && r.f === x.id)) || groundOf(S.d)).id;
+      why = arrange(S.d, shared() && E.whose === 'all' ? '' : me(), { style: st, floors: STYLES[st][3] ? +E.high : 0, seed: seedNow(), furnish: E.fur, tile: E.tile }); if (why) return restore(was); if (!S.d.floors.some(x => x.id === S.floor) || !rooms().some(r => pool(r) && r.f === S.floor)) S.floor = (S.d.floors.find(x => !x.b && rooms().some(r => pool(r) && r.f === x.id)) || S.d.floors.find(x => rooms().some(r => pool(r) && r.f === x.id)) || groundOf(S.d)).id;
       if (wild()) { const g = groundOf(S.d), q = landOf(S.d, g); scenery(S.d, g, { ...q, type: st === 'air' ? 'sky' : q.type, trees: +E.trees, room: 10, seed: seedNow() }); E.made = landKey(g); }
     }); if (why) return toast(why, true); fit(); paint(); if (aground(S.d)) toast('เรือยังอยู่บนพื้นที่เดิม ติ๊ก "สุ่มพื้นที่รอบฐานใหม่ด้วย" แล้วจัดอีกครั้ง เรือจะลงน้ำ', true); else toast(`จัดเป็น${STYLES[st][0]}แล้ว กดอีกครั้งเพื่อดูแบบอื่น`); },
     scene: () => { const q = sceneNow(), f = floor(), h = earth() ? f : groundOf(S.d); const k0 = keep(); let why = ''; commit(() => { why = scenery(S.d, f, { ...q, trees: +E.trees, room: +E.room, keep: k0, seed: seedNow() }); if (!why && !k0) E.made = landKey(h); }); if (why) return toast(why, true); fit(); paint(); if (k0 && !earth() && aground(S.d)) toast('เรือยังอยู่บนพื้นที่เดิมที่เก็บไว้ เอาติ๊ก "เก็บพื้นที่และต้นไม้ที่วาดไว้แล้ว" ออกแล้วสุ่มอีกครั้ง เรือจะลงน้ำ', true); },
@@ -471,7 +477,7 @@ export function makeEditor({ S, me, own, who, toast, refresh, askText, peers = (
   addEventListener('blur', () => { E.space = false; box?.classList.remove('grab'); });
   /** มีของใหม่จากเพื่อนระหว่างที่เราแก้อยู่: ใส่ของเพื่อนลงในประวัติเลิกทำด้วย กดเลิกทำแล้วงานของเพื่อนจะไม่หาย */
   function rebase(base, doc) {
-    const fix = j => { const o = JSON.parse(j), at = new Map(o.at.map(x => [x[0], x])), past = k => S.d[k].map(r => (at.has(r.id) ? { ...r, f: at.get(r.id)[1], cells: at.get(r.id)[2] } : r)), d = merge(base, { ...S.d, floors: o.floors, walls: o.walls, specials: past('specials'), basics: past('basics') }, doc, me()).doc; return JSON.stringify({ floors: d.floors, walls: d.walls, at: L.roomsOf(d).filter(own).map(r => [r.id, r.f, r.cells]) }); };
+    const fix = j => { const o = JSON.parse(j), at = new Map(o.at.map(x => [x[0], x])), past = k => S.d[k].map(r => (at.has(r.id) ? (q => (r.key ? q : setTx(q, at.get(r.id)[3])))({ ...r, f: at.get(r.id)[1], cells: at.get(r.id)[2] }) : r)), d = merge(base, { ...S.d, floors: o.floors, walls: o.walls, specials: past('specials'), basics: past('basics') }, doc, me()).doc; return JSON.stringify({ floors: d.floors, walls: d.walls, at: L.roomsOf(d).filter(own).map(r => [r.id, r.f, r.cells, r.tx || '']) }); };
     E.undo = E.undo.slice(-20).map(fix); E.redo = E.redo.slice(-20).map(fix);
   }
   return { html, wire, act, tidy, floor, rebase, drawPeers, busy: () => holding || !!ctx, reset: () => { E.undo = []; E.redo = []; E.art = ''; E.st = ''; shutMenu(); }, leave: () => { holding = false; shutMenu(); E.full = false; document.body.classList.remove('nofull'); }, toggle: (k, v) => {
