@@ -461,4 +461,58 @@ await t('Character เลือกได้เฉพาะของตัวเ�
   const c = `${p}/chars/${mid}`; assert.equal((await api('dm', 'GET', c)).list[0].id, 'Z'); assert.equal((await api('z', 'GET', c)).s, 200); assert.equal((await api('b', 'GET', c)).s, 403); assert.equal((await api(null, 'GET', c)).s, 403);
   const was = env.DESK; env.DESK = undefined; assert.equal((await api('z', 'GET', '/chars')).error, 'roster'); D = r.doc; assert.equal((await put('z', { level: 9 })).s, 200); env.DESK = was;
 });
+const { merge, moved } = await import('../js/merge.js'), { arrange: arr2, stylesFor: sf2 } = await import('../js/arrange.js');
+await t('ช่วยกันวาดผัง: ย้ายห้องเพื่อนได้ แต่แก้อย่างอื่นของเพื่อนไม่ได้ คนนอกแก้ไม่ได้', async () => {
+  let A = (await api('a', 'POST', '/bastions', mk())).doc; const p = '/bastions/' + A.id, a = A.me; let B = (await api('b', 'POST', p + '/join', { code: A.invite, member: { cid: 'B', level: 9 } })).doc; const b = B.me, F = A.floors[0].id;
+  const rb = bs({ f: F, cells: ['0,0', '1,0'], name: 'ของบี' }), sb = sp('garden', { note: 'ลับ' }); B = (await api('b', 'PATCH', p, { revs: B.revs, mine: { ...mineOf(B), basics: [rb], specials: [sb] } })).doc; const logs = B.log.length;
+  A = (await api('a', 'GET', p)).doc; const go = (who, d, x) => api(who, 'PATCH', p, { revs: d.revs, ...x });
+  let r = await go('a', A, { plan: [{ id: rb.id, f: F, cells: ['5,5', '6,5'], name: 'แฮก', size: 'vast' }, { id: sb.id, f: F, cells: ['8,8'], key: 'smithy' }] }); assert.equal(r.s, 200);
+  const x = r.doc.basics.find(q => q.id === rb.id), y = r.doc.specials.find(q => q.id === sb.id); assert.deepEqual([x.cells, x.name, x.size, x.o, y.cells, y.key, y.note, y.o], [['5,5', '6,5'], 'ของบี', 'cramped', b, ['8,8'], 'garden', 'ลับ', b]); assert.equal(r.doc.log.length, logs);
+  assert.equal((await go('b', B, { mine: mineOf(B) })).error, 'conflict'); assert.equal((await go('a', A, { plan: [{ id: rb.id, f: F, cells: [] }] })).error, 'conflict'); assert.equal((await go('c', r.doc, { plan: [{ id: rb.id, f: '', cells: [] }] })).s, 403);
+  assert.equal((await go('a', r.doc, { plan: [{ id: rb.id, f: F, cells: ['8,8'] }] })).error, 'overlap'); assert.equal((await go('a', r.doc, { plan: [{ id: rb.id, f: F, cells: ['1,1', '1,2', '1,3', '1,4', '1,5', '1,6'] }] })).doc.basics[0].cells.length, 4);
+  assert.equal((await api('a', 'GET', p + '/rev')).updated, (await api('a', 'GET', p)).doc.updated);
+});
+await t('รวมงานที่วาดพร้อมกัน: ห้อง ทางเดิน พื้นที่ ของตกแต่ง ชั้น ไม่หายทั้งสองฝั่ง', () => {
+  const G = () => ({ ...doc1(9, [sp('garden')]), log: [], images: [] }), o = G(); o.members.push({ id: 'nnnn', level: 9, char: 'B' }); const r1 = bs({ o: 'mmmm', f: 'ffff', cells: ['0,0'] }), r2 = bs({ o: 'nnnn', f: 'ffff', cells: ['5,5'] }); o.basics = [r1, r2];
+  o.floors[0].halls = ['9,9', '9,8']; o.floors[0].art = [{ id: 'land', k: 'c', m: 'grass', o: 0, p: [20, 20, 3] }, { id: 'tree', k: 's', m: 'tree', p: [1, 1], w: 10 }];
+  const m = cp(o), h = cp(o); assert.deepEqual(merge(o, o, o, 'mmmm').doc, o);
+  m.floors[0].halls = ['9,9', '3,3']; m.floors[0].art = [{ id: 'land', k: 'c', m: 'grass', o: 0, p: [20, 20, 4] }, { id: 'new1', k: 's', m: 'rock', p: [2, 2], w: 10 }]; m.basics[1].cells = ['6,6']; m.floors.push({ id: 'up11', name: 'ชั้น 2', halls: ['1,1'], stairs: [], doors: [], art: [] }); m.basics[0].note = 'โน้ต';
+  h.floors[0].halls.push('7,7'); h.floors[0].art[0].p = [20, 20, 2]; h.floors[0].art.push({ id: 'land2', k: 'c', m: 'water', o: 0, p: [30, 30, 2] }, { id: 'new2', k: 's', m: 'tree', p: [3, 3], w: 10 }); h.basics[0].cells = ['2,2']; h.basics[1].name = 'เพื่อนตั้งชื่อ'; h.floors.push({ id: 'dn11', name: 'หอ', halls: [], stairs: [], doors: [], art: [] });
+  const { doc: d, hit } = merge(o, m, h, 'mmmm'), f = d.floors[0], at = id => d.basics.find(r => r.id === id); assert.deepEqual(hit, []);
+  assert.deepEqual([...f.halls].sort(), ['3,3', '7,7', '9,9']); assert.deepEqual([at(r1.id).cells, at(r1.id).note, at(r2.id).cells, at(r2.id).name], [['2,2'], 'โน้ต', ['6,6'], 'เพื่อนตั้งชื่อ']); assert.deepEqual(d.floors.map(q => q.id), ['ffff', 'up11', 'dn11']);
+  const ids = f.art.map(a => a.id); assert.ok(['land', 'land2', 'new1', 'new2'].every(i => ids.includes(i)) && !ids.includes('tree')); assert.deepEqual([...f.art.find(a => a.id === 'land').p], [20, 20, 2, 23, 20, 1]);
+  assert.deepEqual(moved(h, d, 'mmmm'), [{ id: r2.id, f: 'ffff', cells: ['6,6'] }]);
+  const c1 = cp(o), c2 = cp(o); c1.basics[1].cells = ['3,3']; c2.basics[0].cells = ['3,3']; const z = merge(o, c1, c2, 'mmmm'); assert.deepEqual([z.hit.length, z.doc.basics.find(r => r.id === r2.id).cells, z.doc.basics.find(r => r.id === r1.id).cells], [1, ['5,5'], ['3,3']]);
+  const e1 = cp(o), e2 = cp(o); e1.basics = e1.basics.filter(r => r.id !== r1.id); e2.basics[0].cells = ['1,1']; assert.ok(!merge(o, e1, e2, 'mmmm').doc.basics.some(r => r.id === r1.id));
+});
+await t('จัดทั้งหลังให้ทุกคนในฐาน: ครบทุกห้อง ไม่ทับกัน ขนาดและเจ้าของเดิม', () => {
+  for (const [n, kind] of [[2, 'land'], [4, 'land'], [8, 'land'], [3, 'mobile']]) for (const style of sf2(kind)) for (const seed of [1, 7]) {
+    const M = Array.from({ length: n }, (_, i) => 'mem' + i), d = { ...doc1(9, []), kind, log: [], members: M.map(id => ({ id, level: 9, char: id })) }; d.floors[0].art = [];
+    d.specials = M.flatMap(o => ['library', 'smithy', 'garden', 'armory'].map(k => sp(k, { o }))); d.basics = M.flatMap(o => [bs({ o }), bs({ o, size: 'roomy', type: 'dining' })]);
+    const why = arr2(d, '', { style, seed }); if (why) { console.log('  จัดไม่ได้', n, style, why); assert.ok(n > 4, `${n} ${style} ${why}`); continue; } const u = new Set(); for (const r of [...d.specials, ...d.basics]) { assert.ok(r.cells.length, style); for (const c of r.cells) { const k = r.f + c; assert.ok(!u.has(k)); u.add(k); } }
+  }
+});
+await t('ร่างสด: เห็นพร้อมกัน ไม่แตะฐานจริง สิทธิ์ถูกคน แก้ชนกันแล้วไม่หาย บันทึกจริงแล้วร่างของเพื่อนยังอยู่', async () => {
+  const { Live } = await import('../worker/worker.js'), objs = new Map(), sk = [], wait = () => new Promise(r => setTimeout(r, 15));
+  const mkState = () => { const kv = new Map(), ws = []; return { ws, storage: { get: async k => kv.get(k), put: async (k, v) => void kv.set(k, v), deleteAll: async () => kv.clear() }, getWebSockets: () => ws.filter(w => !w.shut), acceptWebSocket: w => ws.push(w) }; };
+  env.LIVE = { idFromName: x => x, get: x => { if (!objs.has(x)) { const st = mkState(); objs.set(x, Object.assign(new Live(st, env), { st })); } const o = objs.get(x); return { fetch: u => o.fetch(new Request(u)) }; } };
+  const conn = async (id, token) => { env.LIVE.get(id); const o = objs.get(id); let att = { id }; const w = { got: [], send: x => w.got.push(JSON.parse(x)), close: c => { w.shut = c || 1; }, serializeAttachment: a => { att = a; }, deserializeAttachment: () => att }; o.st.acceptWebSocket(w); w.say = m => o.webSocketMessage(w, JSON.stringify(m)); await w.say({ t: 'hi', token }); w.last = () => w.got.filter(m => m.t === 'state').at(-1); sk.push(w); return w; };
+  let A = (await api('a', 'POST', '/bastions', mk())).doc; const p = '/bastions/' + A.id, a = A.me; let B = (await api('b', 'POST', p + '/join', { code: A.invite, member: { cid: 'B', level: 9 } })).doc; const b = B.me, F = A.floors[0].id, r1 = bs({ f: F, cells: ['0,0'], name: 'หนึ่ง' });
+  A = (await api('a', 'PATCH', p, { revs: B.revs, mine: { ...mineOf({ ...B, me: a }), basics: [r1] } })).doc; const out = await conn(A.id, T.c), non = await conn(A.id, 'x'); assert.equal(out.shut, 4003); assert.equal(non.shut, 4003); assert.equal(out.got.length, 0);
+  const wa = await conn(A.id, T.a), wb = await conn(A.id, T.b), up = (await api('a', 'GET', p)).updated; let s = wa.last(); assert.equal(JSON.stringify(s).includes('"uid"') || JSON.stringify(wb.got).includes('222'), false); assert.deepEqual(wa.got.at(-1).list.map(x => x.mid), [a, b]);
+  const nb = bs({ f: F, cells: ['3,3'], name: 'ร่างของบี' }), fl = cp(s.d.floors); fl[0].halls = ['9,9'];
+  await wb.say({ t: 'edit', v: s.v, p: { floors: fl, mine: { specials: [], basics: [nb, { ...r1, name: 'ยึด' }], walls: [{ f: F, c: '4,4', o: a }] }, spots: [{ id: r1.id, f: F, cells: ['1,1'], name: 'แฮก' }] } });
+  s = wa.last(); const x = s.d.basics.find(r => r.id === r1.id); assert.deepEqual([x.cells, x.name, x.o, s.d.basics.length, s.d.walls, s.d.floors[0].halls], [['1,1'], 'หนึ่ง', a, 2, [{ o: b, f: F, c: '4,4' }], ['9,9']]); assert.match(s.note.t, /ร่างของบี/); assert.equal(s.note.mid, b);
+  assert.deepEqual((await api('a', 'GET', p)).doc.basics.map(r => r.cells), [['0,0']]); // ฐานจริงยังไม่เปลี่ยน
+  await wa.say({ t: 'edit', v: s.v - 1, p: { spots: [{ id: nb.id, f: F, cells: [] }] } }); assert.ok(wa.last().stale); assert.equal(wa.last().v, s.v);
+  await wa.say({ t: 'edit', v: s.v, p: { spots: [{ id: nb.id, f: F, cells: ['1,1'] }] } }); assert.equal(wa.got.at(-1).code, 'overlap'); assert.equal(objs.get(A.id).m.v, s.v);
+  // เอบันทึกจริง: ส่วนกลางกับของเอเป็นของจริง ห้องและกำแพงใหม่ของบียังเป็นร่าง
+  const now = (await api('a', 'GET', p)).doc; const save = await api('a', 'PATCH', p, { revs: now.revs, floors: s.d.floors, mine: { ...mineOf({ ...now, me: a }), basics: [x] } }); assert.equal(save.s, 200); await wait();
+  s = wb.last(); assert.ok(s.saved); assert.equal(s.updated, save.doc.updated); assert.ok(s.d.basics.some(r => r.id === nb.id) && s.d.walls.length === 1); assert.deepEqual([save.doc.basics.length, save.doc.walls.length, save.doc.floors[0].halls], [1, 0, ['9,9']]);
+  await wa.say({ t: 'drop' }); s = wa.last(); assert.ok(s.d.basics.some(r => r.id === nb.id)); await wb.say({ t: 'drop' }); s = wb.last(); assert.deepEqual([s.d.basics.length, s.d.walls.length], [1, 0]);
+  // ห้องผีสิงและผลที่เซิร์ฟเวอร์ใส่ให้ต้องเข้าไปในร่าง
+  const sg = sp('garden', { f: F, cells: ['6,6'] }); await wb.say({ t: 'edit', v: s.v, p: { mine: { specials: [sg], basics: [], walls: [] } } }); const q = (await api('b', 'GET', p)).doc; await api('b', 'PATCH', p, { revs: q.revs, mine: { ...mineOf({ ...q, me: b }), specials: [sg] } }); await wait(); assert.ok(wb.last().d.specials[0].born > 0);
+  const dm = await conn(A.id, T.dm); await dm.say({ t: 'edit', v: dm.last().v, p: { floors: [] } }); assert.ok(!dm.got.at(-1).ack); await dm.say({ t: 'edit', v: dm.last().v, as: b, p: { mine: { specials: [{ ...sg, name: 'ชื่อใหม่' }], basics: [], walls: [] } } }); assert.equal(wb.last().d.specials[0].name, 'ชื่อใหม่');
+  await api('b', 'POST', p + '/leave', {}); await wait(); assert.equal(wb.shut, 4003); assert.equal(wa.last().d.specials.length, 0); await api('a', 'DELETE', p); await wait(); assert.equal(wa.got.at(-1).t, 'gone'); delete env.LIVE;
+});
 console.log(`ผ่านทั้งหมด ${n} ข้อ`);

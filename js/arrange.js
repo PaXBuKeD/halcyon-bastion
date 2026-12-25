@@ -205,14 +205,14 @@ for (const k of SHIP) MAKE[k] = (inn, out, { rnd, floors, mobile }) => {
 /* ---------- ลงผังจริง ---------- */
 export function seeded(n) { let s = (Math.abs(Math.floor(n)) % 2147483646) + 1; const f = () => (s = (s * 16807) % 2147483647) / 2147483647; f(); f(); return f; }
 const newFloor = (doc, b) => { const n = doc.floors.filter(x => !!x.b === b).length + 1, f = { id: R.nid(), name: b ? (doc.kind === 'mobile' ? `ใต้ดาดฟ้า ${n}` : `ใต้ดิน ${n}`) : `ชั้น ${n}`, halls: [], stairs: [], doors: [], art: [], ...(b ? { b: 1 } : {}) }; if (b) doc.floors.unshift(f); else doc.floors.push(f); return f; };
-/** จัดห้องของ mid ใหม่ทั้งหมด คืนข้อความเมื่อทำไม่ได้ ('' = สำเร็จ) / clear = เอาโครงและของตกแต่งเดิมออก (พื้นที่ธรรมชาติยังอยู่) */
+/** จัดห้องของ mid (ว่าง = ของทุกคนในฐาน) ใหม่ทั้งหมด คืนข้อความเมื่อทำไม่ได้ ('' = สำเร็จ) / clear = เอาโครงและของตกแต่งเดิมออก (พื้นที่ธรรมชาติยังอยู่) */
 export function arrange(doc, mid, { style, floors = 0, seed = 1, clear = true, furnish = true } = {}) {
-  const mine = L.roomsOf(doc).filter(r => r.o === mid && planned(r)); if (!mine.length) return 'ยังไม่มีห้องให้จัด เลือกห้องในแท็บห้องก่อน';
+  const mine = L.roomsOf(doc).filter(r => (!mid || r.o === mid) && planned(r)); if (!mine.length) return 'ยังไม่มีห้องให้จัด เลือกห้องในแท็บห้องก่อน';
   const rnd = seeded(seed), out = mine.filter(r => OUT.includes(kindOf(r))), inn = mine.filter(r => !out.includes(r)), use = inn.length ? [inn, out] : [out, []];
   const Fs = MAKE[style](use[0], use[1], { rnd, floors, mobile: doc.kind === 'mobile' }); if (!Fs || Fs.some(F => !F)) return 'จัดแบบนี้ไม่ลงตัว ลองกดอีกครั้งหรือเลือกแบบอื่น';
   // ชั้นที่ใช้: แบบที่มีชั้นใต้ดินใช้ชั้น b ที่ใกล้พื้นที่สุดก่อน
   const nUp = Fs.filter(F => !F.under).length, nB = Fs.length - nUp, haveB = doc.floors.filter(f => f.b).length; if (Math.max(nUp, doc.floors.length - haveB) + Math.max(nB, haveB) > 12) return 'ต้องใช้มากกว่า 12 ชั้น ลองแบบอื่น';
-  const old = mine.filter(r => r.cells.length).flatMap(r => r.cells), others = L.roomsOf(doc).filter(r => r.o !== mid && r.cells.length), had = old.length ? old : others.length ? others.flatMap(r => r.cells) : doc.walls.map(w => w.c), at = had.length ? boxOf(had) : [0, 0, 0, 0];
+  const old = mine.filter(r => r.cells.length).flatMap(r => r.cells), others = L.roomsOf(doc).filter(r => mid && r.o !== mid && r.cells.length), had = old.length ? old : others.length ? others.flatMap(r => r.cells) : doc.walls.map(w => w.c), at = had.length ? boxOf(had) : [0, 0, 0, 0];
   for (const r of mine) { r.cells = []; r.f = ''; }
   while (doc.floors.filter(f => !f.b).length < nUp) newFloor(doc, false); while (doc.floors.filter(f => f.b).length < nB) newFloor(doc, true);
   const ups = doc.floors.filter(f => !f.b), dn = doc.floors.filter(f => f.b).reverse(); let u = 0, d = 0; const to = Fs.map(F => (F.under ? dn[d++] : ups[u++]));

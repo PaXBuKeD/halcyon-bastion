@@ -1,5 +1,30 @@
 // สร้างด้วย npm run build ห้ามแก้ไฟล์นี้ตรง ๆ วางทั้งไฟล์ใน Cloudflare Worker
 
+// js/land.js
+var key = (x, y) => `${x},${y}`;
+function cellsOf(a) {
+  const o2 = [];
+  for (let i = 0; i + 2 < a.p.length; i += 3) for (let k = 0; k < a.p[i + 2]; k++) o2.push(key(a.p[i] + k, a.p[i + 1]));
+  return o2;
+}
+function toRuns(cells2) {
+  const P = [...cells2].map((c) => c.split(",").map(Number)).sort((a, b) => a[1] - b[1] || a[0] - b[0]), o2 = [];
+  for (const [x, y] of P) {
+    const n = o2.length;
+    if (n && o2[n - 2] === y && o2[n - 3] + o2[n - 1] === x) o2[n - 1]++;
+    else o2.push(x, y, 1);
+  }
+  return o2;
+}
+var landBox = (a) => {
+  let b = null;
+  for (let i = 0; i + 2 < a.p.length; i += 3) {
+    const [x, y, n] = a.p.slice(i, i + 3);
+    b = b ? [Math.min(b[0], x), Math.min(b[1], y), Math.max(b[2], x + n), Math.max(b[3], y + 1)] : [x, y, x + n, y + 1];
+  }
+  return (b || [0, 0, 0, 0]).map((v) => v * 10);
+};
+
 // js/rooms.js
 var N = (v) => Math.max(0, Number(v) || 0);
 var txt = (k, l, ph) => ({ k, l, t: "text", ph });
@@ -464,8 +489,8 @@ var R = [
     ]
   }]
 ];
-var ROOMS = R.map(([key, name, th, level, size, book, nid2, x]) => ({
-  key,
+var ROOMS = R.map(([key2, name, th, level, size, book, nid2, x]) => ({
+  key: key2,
   name,
   th,
   level,
@@ -762,6 +787,308 @@ function applyLine(doc, { s, o: o2, p: { v } }, me) {
   if (o2.fx === "calm") me.calm = 1;
 }
 
+// js/art.js
+var C = 28;
+var U = C / 10;
+var INK = "#1b3038";
+var GROUND = {
+  grass: ["หญ้า", "#d5e0bd", "#9db07c"],
+  forest: ["ป่า", "#b3c99f", "#6f8f62"],
+  water: ["น้ำ", "#bfdae2", "#6b9bae", "#d9eaee"],
+  deep: ["น้ำลึก", "#9cc2d0", "#4f8299", "#b9d6df"],
+  marsh: ["บึง", "#c6d1b0", "#84967a", "#d3dcc2"],
+  road: ["ทาง", "#e0d0b2", "#b59a72"],
+  sand: ["ทราย", "#eee2c0", "#c9b27c"],
+  rock: ["หิน", "#d0d4d0", "#949c99"],
+  snow: ["หิมะ", "#f7fafb", "#b9cad1", "#e6eff2"],
+  lava: ["ลาวา", "#eba67c", "#9c4a2c", "#f6cd8e"],
+  cloud: ["เมฆ", "#edf3f6", "#b3c4cd", "#fbfdfd"],
+  rail: ["รางรถไฟ", "", ""],
+  cave: ["โพรงถ้ำ", "#d9d0c0", "#54483c"],
+  moss: ["ตะไคร่เรืองแสง", "#a9d9c4", "#5a9a83", "#c8ecdc"]
+};
+var TILE = C * 5;
+function scatter(seed, n, gap2, draw) {
+  let s = seed;
+  const rnd = () => (s = s * 16807 % 2147483647) / 2147483647, P = [];
+  let out = "";
+  for (let t = 0; t < n * 60 && P.length < n; t++) {
+    const x = rnd() * TILE, y = rnd() * TILE, far = P.every((q) => {
+      const dx = Math.abs(q[0] - x), dy = Math.abs(q[1] - y);
+      return Math.hypot(Math.min(dx, TILE - dx), Math.min(dy, TILE - dy)) >= gap2;
+    });
+    if (far) P.push([x, y, rnd(), rnd()]);
+  }
+  P.sort((a, b) => a[1] - b[1]);
+  for (const [x, y, a, b] of P) for (const dx of [-TILE, 0, TILE]) for (const dy of [-TILE, 0, TILE]) if (x + dx > -26 && x + dx < TILE + 26 && y + dy > -26 && y + dy < TILE + 26) out += `<g transform="translate(${(x + dx).toFixed(1)} ${(y + dy).toFixed(1)})">${draw(a, b)}</g>`;
+  return out;
+}
+var pen = (c, w = 1.2) => `fill="none" stroke="${c}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"`;
+var n1 = (v) => v.toFixed(1);
+var wave = (c) => (a, b) => {
+  const l = 5 + a * 4;
+  return `<path d="M${n1(-l)} 0q${n1(l / 2)} -3 ${n1(l)} 0t${n1(l)} 0${b > 0.6 ? `M${n1(-l + 5)} 4.5q${n1(l / 3)} -2.4 ${n1(l * 0.66)} 0` : ""}" ${pen(c, 1.3)}/>`;
+};
+var tuft = (c, k = 1) => (a, b) => `<path transform="scale(${n1(k * (0.8 + a * 0.45))})" d="M-3 0Q-3.4 -3 -5 -4.6M0 0V${n1(-6 - b * 1.5)}M3 0Q3.4 -3 5 -4.6" ${pen(c, 1.15)}/>`;
+var crown = (a, b) => {
+  const r = 8 + a * 3.6;
+  return `<ellipse cx="1.2" cy="2.6" rx="${n1(r)}" ry="${n1(r * 0.94)}" fill="#6f8f62" opacity=".35"/><path d="${Array.from({ length: 9 }, (_, i) => {
+    const t = i * Math.PI * 2 / 9 + b * 2, u = t + Math.PI * 2 / 9, m = (t + u) / 2, p = (q, k) => `${n1(Math.cos(q) * r * k)} ${n1(Math.sin(q) * r * k)}`;
+    return `${i ? "" : "M" + p(t, 0.93)}Q${p(m, 1.22)} ${p(u, 0.93)}`;
+  }).join("")}Z" fill="${b > 0.5 ? "#9bb989" : "#8fb07e"}" stroke="#688a5b" stroke-width="1"/><path d="M${n1(-r * 0.45)} ${n1(-r * 0.2)}q${n1(r * 0.2)} ${n1(-r * 0.4)} ${n1(r * 0.6)} ${n1(-r * 0.32)}" ${pen("#c3d8b3", 1.3)}/>`;
+};
+var PAT = {
+  grass: scatter(11, 13, 26, tuft("#93a972")),
+  forest: scatter(29, 52, 15, crown),
+  water: scatter(7, 12, 28, wave("#82adbd")),
+  deep: scatter(19, 15, 25, wave("#6698ad")),
+  marsh: scatter(5, 6, 40, (a, b) => `<ellipse rx="${n1(8 + a * 5)}" ry="${n1(3.4 + b * 2)}" fill="#b7cdd0" stroke="#8ea9a8" stroke-width=".9"/>`) + scatter(23, 13, 24, (a, b) => tuft("#73855f", 1.05)(a, b) + (b > 0.55 ? '<ellipse cy="-8" rx="1.4" ry="2.8" fill="#8a6a48"/>' : "")),
+  road: scatter(31, 22, 18, (a, b) => b > 0.4 ? `<ellipse rx="${n1(1.4 + a * 1.4)}" ry="${n1(0.9 + a)}" fill="#c9b18a"/>` : `<path d="M-4 0q4 ${n1(1 + a * 2)} 8 0" ${pen("#c9b18a", 1)}/>`),
+  sand: scatter(41, 46, 13, (a, b) => b > 0.86 ? `<path d="M-7 0q3.5 -2.6 7 0t7 0" ${pen("#d3be8b", 1)}/>` : `<circle r="${n1(0.7 + a * 0.5)}" fill="#cbb57f"/>`),
+  rock: scatter(53, 11, 30, (a, b) => {
+    const r = 5 + a * 4;
+    return `<path transform="rotate(${Math.round(b * 90 - 45)})" d="M${n1(-r)} ${n1(r * 0.4)}L${n1(-r * 0.7)} ${n1(-r * 0.6)}L${n1(r * 0.2)} ${n1(-r * 0.8)}L${n1(r)} ${n1(-r * 0.1)}L${n1(r * 0.6)} ${n1(r * 0.6)}Z" fill="#dde0dc" stroke="#a3aaa6" stroke-width="1"/><path d="M${n1(-r * 0.3)} ${n1(-r * 0.3)}L${n1(r * 0.2)} ${n1(r * 0.2)}" ${pen("#a3aaa6", 0.9)}/>`;
+  }) + scatter(61, 14, 20, (a, b) => `<path d="M-3 0l${n1(3 + a * 3)} ${n1(b * 4 - 2)}" ${pen("#afb6b2", 1)}/>`),
+  snow: scatter(67, 14, 25, (a, b) => b > 0.5 ? `<path d="M${n1(-6 - a * 4)} 0q${n1(6 + a * 4)} -4 ${n1(12 + a * 8)} 0" ${pen("#d3e0e5", 1.3)}/>` : '<circle r="1.1" fill="#cddbe1"/>'),
+  lava: scatter(71, 9, 32, (a, b) => {
+    const r = 6 + a * 5;
+    return `<path d="M${n1(-r)} 0L${n1(-r * 0.3)} ${n1(-r * 0.6)}L${n1(r * 0.8)} ${n1(-r * 0.4)}L${n1(r)} ${n1(r * 0.3)}L${n1(-r * 0.2)} ${n1(r * 0.6)}Z" fill="#a85a3c" stroke="#7d3a22" stroke-width="1"/>`;
+  }) + scatter(73, 9, 28, wave("#f8d58c")),
+  cloud: scatter(79, 8, 38, (a, b) => {
+    const k = 0.8 + a * 0.5;
+    return `<path transform="scale(${n1(k)})" d="M-11 3a4.5 4.5 0 0 1 3-7 6 6 0 0 1 11-1 4.6 4.6 0 0 1 7 8" ${pen("#c3d1d9", 1.2)}/>`;
+  }),
+  cave: scatter(83, 12, 28, (a, b) => b > 0.45 ? `<path d="M-5 -1l4 ${n1(2 + a * 2)}l5 -2" ${pen("#b9ad99", 1.2)}/>` : `<circle r="${n1(1 + a)}" fill="#bfb39f"/>`),
+  moss: scatter(89, 13, 22, (a, b) => `<circle r="${n1(1.6 + a * 2)}" fill="#cdf3e1" stroke="#7dbda5" stroke-width=".8"/>`) + scatter(97, 9, 28, tuft("#5fa58c", 0.9))
+};
+var FPAT = {
+  wood: [28, "#d9b98d", '<path d="M0 7H28M0 14H28M0 21H28M0 28H28M9 0V7M20 7V14M6 14V21M17 21V28" stroke="#b9945f" stroke-width="1"/>'],
+  stone: [28, "#c9cfcd", '<path d="M0 14H28M0 28H28M10 0V14M22 14V28" stroke="#a4adab" stroke-width="1.2"/>'],
+  metal: [28, "#b4c1c9", '<path d="M0 0H28V28" fill="none" stroke="#8c9ca6" stroke-width="1.2"/><circle cx="4" cy="4" r="1.3" fill="#80919b"/><circle cx="24" cy="24" r="1.3" fill="#80919b"/>'],
+  canvas: [28, "#e9dcc0", '<path d="M0 0V28" stroke="#cbb88f" stroke-width="1.4"/>'],
+  plain: [28, "#d5ded9", ""]
+};
+var EARTH = "#8a7c6b";
+var DEFS = `<defs><pattern id="earth" width="60" height="60" patternUnits="userSpaceOnUse"><rect width="60" height="60" fill="${EARTH}"/><g fill="#7b6d5d"><path d="M8 12l6-4 6 5-4 6-7-1zM38 40l8-3 5 6-6 6-7-3z"/><circle cx="42" cy="12" r="3"/><circle cx="14" cy="44" r="4"/><circle cx="28" cy="28" r="2"/></g><g fill="#9a8c7a"><circle cx="30" cy="8" r="1.6"/><circle cx="52" cy="26" r="2"/><circle cx="26" cy="50" r="1.6"/><circle cx="5" cy="30" r="1.6"/></g></pattern>${Object.entries(PAT).map(([k, s]) => `<pattern id="g-${k}" width="${TILE}" height="${TILE}" patternUnits="userSpaceOnUse"><rect width="${TILE}" height="${TILE}" fill="${GROUND[k][1]}"/>${s}</pattern>`).join("")}${Object.entries(FPAT).map(([k, [n, c, s]]) => `<pattern id="f-${k}" width="${n}" height="${n}" patternUnits="userSpaceOnUse"><rect width="${n}" height="${n}" fill="${c}"/>${s}</pattern>`).join("")}<pattern id="grid" width="${C * 5}" height="${C * 5}" patternUnits="userSpaceOnUse"><path d="${[1, 2, 3, 4].map((i) => `M${i * C} 0V${C * 5}M0 ${i * C}H${C * 5}`).join("")}" stroke="#b9c9c4" stroke-width=".6"/><path d="M0 0V${C * 5}M0 0H${C * 5}" stroke="#a5b8b2" stroke-width="1.4"/></pattern></defs>`;
+var o = `stroke="${INK}" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"`;
+var star = (n, r1, r2) => Array.from({ length: n * 2 }, (_, i) => {
+  const a = i * Math.PI / n, r = i % 2 ? r2 : r1;
+  return `${(Math.sin(a) * r).toFixed(1)},${(-Math.cos(a) * r).toFixed(1)}`;
+}).join(" ");
+var circ = (r, f, x = 0, y = 0) => `<circle cx="${x}" cy="${y}" r="${r}" fill="${f}" ${o}/>`;
+var box = (x, y, w, h, f, r = 2) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${r}" fill="${f}" ${o}/>`;
+var ln = (d, c = INK, w = 3) => `<path d="${d}" fill="none" stroke="${c}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"/>`;
+var STAMPS = {
+  tree: ["ต้นไม้", 18, `<path d="M0-46c14-4 24 6 25 14 14 2 22 14 18 26 6 12-2 26-15 28-4 13-19 20-30 14-14 6-28-2-30-14-13-4-19-17-13-29-5-13 4-26 17-27C-24-38-12-48 0-46z" fill="#6f9c5f" ${o}/><g fill="#8db97b"><circle cx="-12" cy="-16" r="11"/><circle cx="14" cy="-8" r="8"/><circle cx="-4" cy="14" r="8"/></g>`, 1],
+  pine: ["ต้นสน", 16, `<polygon points="${star(9, 48, 30)}" fill="#4d7c5b" ${o}/><polygon points="${star(9, 27, 16)}" fill="#6c9d76"/>${circ(4, "#8a5a2e")}`, 1],
+  bush: ["พุ่มไม้", 9, `<path d="M-40 6c-6-18 10-30 22-24 6-16 32-14 34 2 18-2 30 16 22 30-6 16-24 16-32 8-10 12-28 10-34-2-6 4-10-4-12-14z" fill="#8fb572" ${o}/>`, 1],
+  flower: ["ดอกไม้", 7, `<g fill="#e08aa0" ${o}><circle cy="-22" r="16"/><circle cx="21" cy="-6" r="16"/><circle cx="13" cy="19" r="16"/><circle cx="-13" cy="19" r="16"/><circle cx="-21" cy="-6" r="16"/></g>${circ(11, "#f2cf5b")}`, 1],
+  rock: ["ก้อนหิน", 11, `<path d="M-42 14l8-34 28-20 32 8 16 26-10 32-40 12z" fill="#aab1b0" ${o}/>${ln("M-34-20l24 12 36-8M-10-8l-6 40", "#7d8786")}`, 1],
+  crystal: ["ผลึกมานา", 11, `<polygon points="0,-48 16,-18 10,40 -10,40 -16,-18" fill="#7ad3e6" ${o}/><polygon points="22,-8 34,8 26,40 14,40" fill="#a5e4f0" ${o}/><polygon points="-24,0 -14,40 -30,40 -36,14" fill="#58b9d0" ${o}/>`, 1],
+  bed: ["เตียง", 18, box(-34, -48, 68, 96, "#cfa77a", 5) + box(-27, -42, 54, 22, "#fff", 6) + box(-30, -14, 60, 58, "#b9605a", 4)],
+  table: ["โต๊ะ", 16, box(-46, -28, 92, 56, "#c08f5a", 5) + ln("M-46-9H46M-46 9H46", "#9c6d3c", 2)],
+  round: ["โต๊ะกลม", 15, [0, 90, 180, 270].map((a) => `<g transform="rotate(${a})">${box(-9, -48, 18, 14, "#a8773f", 4)}</g>`).join("") + circ(30, "#c08f5a")],
+  chair: ["เก้าอี้", 7, box(-32, -30, 64, 64, "#c08f5a", 8) + box(-36, -44, 72, 16, "#8a5a2e", 6)],
+  shelf: ["ชั้นหนังสือ", 16, box(-48, -16, 96, 32, "#8a5a2e") + [-40, -28, -17, -4, 8, 21, 32].map((x, i) => `<rect x="${x}" y="-10" width="9" height="20" fill="${["#b9605a", "#4f8ea8", "#d6b13c", "#6f9c5f"][i % 4]}"/>`).join("")],
+  chest: ["หีบ", 9, box(-44, -28, 88, 56, "#9c6532", 6) + ln("M-44-6H44M-22-28V28M22-28V28", "#e0a94a", 5) + box(-7, -12, 14, 14, "#e0a94a")],
+  crate: ["ลัง", 9, box(-42, -42, 84, 84, "#c79b62") + ln("M-42-42L42 42M42-42L-42 42", "#8a5a2e", 5)],
+  barrel: ["ถัง", 8, circ(42, "#a8733c") + circ(31, "#c08f5a") + ln("M-28-10H28M-28 10H28", "#8a5a2e")],
+  hearth: ["เตาไฟ", 12, box(-46, -34, 92, 68, "#8d9796", 4) + `<path d="M-20 18c-12-20 8-24 4-44 20 8 34 28 22 44z" fill="#ee9340" ${o}/>`],
+  anvil: ["ทั่ง", 10, `<path d="M-46-20H30l16 8-20 12H12v12l14 14h-50l14-14V0h-20z" fill="#64798a" ${o}/>`],
+  gear: ["เฟือง", 12, `<polygon points="${star(12, 48, 37)}" fill="#cf9a3f" ${o}/>${circ(15, "#e4ebe6")}`],
+  rug: ["พรม", 24, box(-48, -30, 96, 60, "#a34d57", 3) + `<rect x="-40" y="-22" width="80" height="44" fill="none" stroke="#e0a94a" stroke-width="3"/>`],
+  well: ["บ่อน้ำ", 14, circ(46, "#aab1b0") + circ(30, "#4d8aa8")],
+  fire: ["กองไฟ", 10, `<g fill="#8d9796" ${o}>${[0, 60, 120, 180, 240, 300].map((a) => `<circle cx="${(38 * Math.cos(a / 57.3)).toFixed(0)}" cy="${(38 * Math.sin(a / 57.3)).toFixed(0)}" r="10"/>`).join("")}</g><path d="M-16 18c-10-18 8-22 4-42 20 8 32 28 20 42z" fill="#ee9340" ${o}/>`],
+  lamp: ["โคมไฟ", 8, `<circle r="48" fill="#f7dc83" fill-opacity=".45"/>${circ(19, "#f2cf5b")}`],
+  statue: ["รูปปั้น", 12, box(-40, -40, 80, 80, "#b5bdbb") + `<polygon points="${star(5, 32, 14)}" fill="#dfe5e3" ${o}/>`],
+  mast: ["เสากระโดง", 24, ln("M0-48V48", "#8a5a2e", 7) + circ(13, "#c08f5a")],
+  helm: ["พังงา", 12, ln("M0-48V48M-48 0H48M-34-34L34 34M34-34L-34 34", "#8a5a2e", 7) + `<circle r="30" fill="none" stroke="#a8733c" stroke-width="10"/>` + circ(9, "#e0a94a")],
+  prop: ["ใบพัด", 18, `<g fill="#b98328" ${o}><ellipse cy="-26" rx="10" ry="22"/><ellipse cy="26" rx="10" ry="22"/><ellipse cx="-26" rx="22" ry="10"/><ellipse cx="26" rx="22" ry="10"/></g>${circ(10, "#64798a")}`],
+  cannon: ["ปืนใหญ่", 14, box(-26, -22, 44, 44, "#8a5a2e", 4) + `<path d="M-34-12L46-8V8L-34 12a12 12 0 0 1 0-24z" fill="#4a5d63" ${o}/>`],
+  anchor: ["สมอ", 12, `<circle cy="-36" r="9" fill="none" stroke="${INK}" stroke-width="7"/>${ln("M0-27V42M-20-14H20M-36 12c2 20 18 30 36 30s34-10 36-30", INK, 8)}`],
+  boat: ["เรือเล็ก", 30, `<path d="M-48 0C-34-20 10-20 48 0 10 20-34 20-48 0z" fill="#c08f5a" ${o}/>${ln("M-20-13V13M6-13V13", "#8a5a2e", 6)}`],
+  stalag: ["หินงอก", 12, `<polygon points="-22,40 -10,-44 6,40" fill="#a3988a" ${o}/><polygon points="2,40 18,-14 34,40" fill="#bdb2a3" ${o}/><polygon points="-42,40 -32,2 -20,40" fill="#bdb2a3" ${o}/>`, 1],
+  mushroom: ["เห็ดเรืองแสง", 9, `<rect x="-9" y="0" width="18" height="40" rx="7" fill="#efe6d2" ${o}/><path d="M-42 6C-40-52 40-52 42 6z" fill="#7a8fe0" ${o}/><g fill="#d5e2ff"><circle cx="-16" cy="-14" r="6"/><circle cx="12" cy="-20" r="7"/><circle cx="24" cy="-4" r="4"/></g>`, 1],
+  ore: ["สายแร่", 13, `<path d="M-44 12l10-34 30-18 34 10 14 26-14 32-40 12z" fill="#7d7468" ${o}/><g fill="#e0a94a" ${o}><polygon points="-18,-16 -6,-22 -2,-8 -14,-4"/><polygon points="10,-8 24,-12 24,4 12,6"/><polygon points="-10,14 4,10 6,24 -8,26"/></g>`, 1],
+  torch: ["คบเพลิง", 8, `<circle r="48" fill="#f6b04e" fill-opacity=".35"/>${ln("M0 8V42", "#6d4726", 12)}<path d="M-13 12c-10-18 8-22 4-40 18 8 26 26 14 40z" fill="#ee9340" ${o}/>`],
+  beam: ["คานค้ำยัน", 20, box(-48, -12, 96, 24, "#9c6d3c") + box(-46, -20, 16, 40, "#8a5a2e") + box(30, -20, 16, 40, "#8a5a2e")],
+  cart: ["รถรางเหมือง", 14, box(-44, -28, 88, 56, "#64798a", 5) + box(-34, -18, 68, 36, "#4a4238", 3) + `<g fill="#e0a94a" ${o}><circle cx="-14" cy="-2" r="9"/><circle cx="6" cy="6" r="9"/><circle cx="18" cy="-6" r="8"/></g>`],
+  ladder: ["บันไดลิง/ช่องลง", 10, box(-40, -44, 80, 88, "#27201a", 4) + ln("M-20-40V40M20-40V40", "#c08f5a", 7) + ln("M-20-26H20M-20-8H20M-20 10H20M-20 28H20", "#c08f5a", 6)],
+  bars: ["ลูกกรง", 14, box(-48, -8, 96, 16, "#4a5d63") + [-36, -18, 0, 18, 36].map((x) => circ(6, "#9fb0b8", x)).join("")],
+  coffin: ["โลงศพ", 18, `<polygon points="-16,-48 16,-48 28,-22 14,48 -14,48 -28,-22" fill="#8a5a2e" ${o}/>${ln("M0-32V14M-12-18H12", "#e0a94a", 5)}`],
+  chimney: ["ปล่องไฟ", 10, circ(40, "#64798a") + circ(25, "#27383f")]
+};
+var PLANTS = Object.keys(STAMPS).filter((k) => STAMPS[k][3]);
+var ell = (n) => Array.from({ length: n }, (_, i) => [0.5 + 0.5 * Math.cos(i * 2 * Math.PI / n), 0.5 + 0.5 * Math.sin(i * 2 * Math.PI / n)]);
+var bez = (a, b, c, d, n = 10) => Array.from({ length: n + 1 }, (_, i) => {
+  const t = i / n, u = 1 - t;
+  return [0, 1].map((k) => u * u * u * a[k] + 3 * u * u * t * b[k] + 3 * u * t * t * c[k] + t * t * t * d[k]);
+});
+var SHAPES = {
+  rect: ["สี่เหลี่ยม", [[0, 0], [1, 0], [1, 1], [0, 1]], [8, 6]],
+  ellipse: ["วงกลม/วงรี", ell(32), [6, 6]],
+  oct: ["หอแปดเหลี่ยม", [[0.3, 0], [0.7, 0], [1, 0.3], [1, 0.7], [0.7, 1], [0.3, 1], [0, 0.7], [0, 0.3]], [6, 6]],
+  ell: ["บ้านรูปตัว L", [[0, 0], [0.45, 0], [0.45, 0.5], [1, 0.5], [1, 1], [0, 1]], [12, 10]],
+  tee: ["บ้านรูปตัว T", [[0, 0], [1, 0], [1, 0.45], [0.68, 0.45], [0.68, 1], [0.32, 1], [0.32, 0.45], [0, 0.45]], [12, 10]],
+  hull: ["เรือใบ", [[0, 0.22], ...bez([0.12, 0.04], [0.45, -0.04], [0.8, 0.02], [1, 0.5]), ...bez([1, 0.5], [0.8, 0.98], [0.45, 1.04], [0.12, 0.96]).slice(1), [0, 0.78]], [26, 9]],
+  steam: ["เรือกลไฟ", [[0, 0.1], [0.16, 0.1], [0.16, 0], [0.34, 0], [0.34, 0.1], ...bez([0.6, 0.1], [0.8, 0.1], [0.94, 0.25], [1, 0.5], 8), ...bez([1, 0.5], [0.94, 0.75], [0.8, 0.9], [0.6, 0.9], 8).slice(1), [0.34, 0.9], [0.34, 1], [0.16, 1], [0.16, 0.9], [0, 0.9]], [28, 12]],
+  airship: ["เรือเหาะ", [[0, 0.12], [0.1, 0.12], ...bez([0.16, 0.24], [0.35, -0.06], [0.88, -0.02], [1, 0.5], 14), ...bez([1, 0.5], [0.88, 1.02], [0.35, 1.06], [0.16, 0.76], 14).slice(1), [0.1, 0.88], [0, 0.88], [0.05, 0.5]], [32, 13]],
+  wagon: ["ตู้รถไฟ", [[0, 0.35], [0.03, 0.35], [0.03, 0], [0.97, 0], [0.97, 0.35], [1, 0.35], [1, 0.65], [0.97, 0.65], [0.97, 1], [0.03, 1], [0.03, 0.65], [0, 0.65]], [18, 4]]
+};
+var LEAF = "#b87414";
+var PLY = "#e4ebe6";
+var GLASS = "#bfe5ef";
+var n2 = (v) => +v.toFixed(1);
+var bar = (x, y, w, h, f, x2 = "") => `<rect x="${n2(x)}" y="${n2(y)}" width="${n2(w)}" height="${n2(h)}" fill="${f}" ${x2}/>`;
+var T = C * 0.42;
+var edge = `stroke="${INK}" stroke-width="1.2"`;
+var gap = (L, f = PLY) => bar(-L / 2, -T / 2, L, T, f);
+var jamb = (L) => `<path d="M${n2(-L / 2)} ${n2(-T / 2)}v${n2(T)}M${n2(L / 2)} ${n2(-T / 2)}v${n2(T)}" stroke="${INK}" stroke-width="2" stroke-linecap="square"/>`;
+var each = (L, step, fn) => {
+  const n = Math.max(1, Math.round(L / step));
+  return Array.from({ length: n }, (_, i) => fn(-L / 2 + (i + 0.5) * L / n, L / n, i)).join("");
+};
+var swing = (x, l, s) => `<path d="M${n2(x)} 0V${n2(-l)}" stroke="${LEAF}" stroke-width="2.6" stroke-linecap="round"/><path d="M${n2(x)} ${n2(-l)}A${n2(l)} ${n2(l)} 0 0 ${s > 0 ? 1 : 0} ${n2(x + s * l)} 0" fill="none" stroke="${LEAF}" stroke-width="1" stroke-dasharray="3 2.5"/>`;
+var OPEN = {
+  door: ["ประตูเดี่ยว", "d", 10, (L) => gap(L) + jamb(L) + swing(-L / 2 + 1, L - 2, 1)],
+  ddoor: ["ประตูคู่", "d", 20, (L) => gap(L) + jamb(L) + swing(-L / 2 + 1, L / 2 - 1.5, 1) + swing(L / 2 - 1, L / 2 - 1.5, -1)],
+  slide: ["บานเลื่อน", "d", 20, (L) => gap(L) + jamb(L) + bar(-L / 2 + 1, -3.6, L * 0.56, 3.2, LEAF, edge) + bar(L / 2 - 1 - L * 0.56, 0.4, L * 0.56, 3.2, LEAF, edge)],
+  arch: ["ช่องเปิด", "d", 10, (L) => gap(L) + jamb(L) + `<path d="M${n2(-L / 2)} ${n2(-T / 2)}h${n2(L)}M${n2(-L / 2)} ${n2(T / 2)}h${n2(L)}" stroke="${INK}" stroke-width="1" stroke-dasharray="3 3"/>`],
+  gate: ["ประตูใหญ่", "d", 20, (L) => gap(L) + bar(-L / 2, -4, L, 8, "#a8733c", edge) + each(L, 7, (x, w, i) => i ? `<path d="M${n2(x - w / 2)} -4v8" stroke="#6b4522" stroke-width="1"/>` : "") + `<path d="M0 -4v8" stroke="${INK}" stroke-width="2"/>` + [-1, 1].map((s) => bar(s * L / 2 - 4.5, -7.5, 9, 15, "#8d9796", edge)).join("")],
+  grate: ["ลูกกรงเหล็ก", "d", 10, (L) => gap(L) + jamb(L) + `<path d="M${n2(-L / 2)} 0h${n2(L)}" stroke="#64798a" stroke-width="2"/>` + each(L, 5.6, (x) => `<circle cx="${n2(x)}" r="2" fill="#64798a" stroke="${INK}" stroke-width=".9"/>`)],
+  secret: ["ประตูลับ", "d", 10, (L) => gap(L, "#52666d") + `<path d="M${n2(-L / 2)} ${n2(-T / 2)}h${n2(L)}M${n2(-L / 2)} ${n2(T / 2)}h${n2(L)}" stroke="${INK}" stroke-width="1.4" stroke-dasharray="4 2.5"/><circle r="6.2" fill="${PLY}" ${edge}/><text y="3.4" font-size="9.5" font-weight="700" text-anchor="middle" fill="${INK}" font-family="sans-serif">S</text>`],
+  window: ["หน้าต่าง", "w", 10, (L) => gap(L) + bar(-L / 2, -3.6, L, 7.2, GLASS, edge) + `<path d="M${n2(-L / 2)} 0h${n2(L)}" stroke="${INK}" stroke-width="1"/>` + jamb(L)],
+  shutter: ["บานเปิด", "w", 10, (L) => gap(L) + bar(-L / 2, -3.6, L, 7.2, GLASS, edge) + jamb(L) + `<path d="M${n2(-L / 2 + 1)} -3l${n2(-L * 0.12)} ${n2(-L * 0.36)}M${n2(L / 2 - 1)} -3l${n2(L * 0.12)} ${n2(-L * 0.36)}" stroke="${LEAF}" stroke-width="2.6" stroke-linecap="round"/>`],
+  bay: ["มุขยื่น", "w", 20, (L) => {
+    const d = Math.min(12, L * 0.34), P = `M${n2(-L / 2)} 0L${n2(-L / 2 + d * 0.8)} ${n2(-d)}H${n2(L / 2 - d * 0.8)}L${n2(L / 2)} 0`;
+    return gap(L) + `<path d="${P}V${n2(T / 2)}H${n2(-L / 2)}Z" fill="${PLY}"/><path d="${P}" fill="none" stroke="${INK}" stroke-width="5.4" stroke-linejoin="round"/><path d="${P}" fill="none" stroke="${GLASS}" stroke-width="3" stroke-linejoin="round"/>` + jamb(L);
+  }],
+  stained: ["กระจกสี", "w", 10, (L) => gap(L) + each(L, 5.6, (x, w, i) => bar(x - w / 2, -3.8, w, 7.6, ["#d9747f", "#e8c35a", "#5fa9c9", "#7cb98a"][i % 4], `stroke="${INK}" stroke-width=".9"`)) + jamb(L)],
+  port: ["ช่องกลม", "w", 10, (L) => each(L, C, (x) => `<circle cx="${n2(x)}" r="7" fill="#b98328" ${edge}/><circle cx="${n2(x)}" r="4.4" fill="${GLASS}" ${edge}/>`)],
+  slit: ["ช่องยิงธนู", "w", 10, (L) => each(L, C, (x) => `<path d="M${n2(x - 1.6)} ${n2(-T / 2)}h3.2L${n2(x + 6)} ${n2(T / 2)}h-12z" fill="${PLY}" ${edge}/>`)]
+};
+var pairs = (p) => {
+  const r = [];
+  for (let i = 0; i + 1 < p.length; i += 2) r.push([p[i], p[i + 1]]);
+  return r;
+};
+function boxOf(a) {
+  if (a.k === "c") return landBox(a);
+  if (a.k === "s" && OPEN[a.m]) {
+    const t = (a.r || 0) * Math.PI / 180, c = Math.abs(Math.cos(t)), s = Math.abs(Math.sin(t)), x = c * a.w / 2 + s * 2, y = s * a.w / 2 + c * 2;
+    return [a.p[0] - x, a.p[1] - y, a.p[0] + x, a.p[1] + y];
+  }
+  if (a.k === "s") {
+    const h = a.w / 2;
+    return [a.p[0] - h, a.p[1] - h, a.p[0] + h, a.p[1] + h];
+  }
+  if (a.k === "t") {
+    const h = a.w * 0.6, w = Math.max(h, a.t.length * a.w * 0.29);
+    return [a.p[0] - w, a.p[1] - h, a.p[0] + w, a.p[1] + h];
+  }
+  const P = pairs(a.p), e = a.k === "g" && !a.z ? a.w / 2 : 0;
+  return [Math.min(...P.map((q) => q[0])) - e, Math.min(...P.map((q) => q[1])) - e, Math.max(...P.map((q) => q[0])) + e, Math.max(...P.map((q) => q[1])) + e];
+}
+var groundOf = (d) => d.floors.find((f) => !f.b) || d.floors[0];
+
+// js/plan.js
+function used(doc, floors2 = doc.floors, pad = 0, land2 = true) {
+  let b = null;
+  const add = (x0, y0, x1, y1) => {
+    b = b ? [Math.min(b[0], x0), Math.min(b[1], y0), Math.max(b[2], x1), Math.max(b[3], y1)] : [x0, y0, x1, y1];
+  }, ids3 = new Set(floors2.map((f) => f.id));
+  const cell2 = (c) => {
+    const [x, y] = c.split(",", 2).map(Number);
+    add(x - pad, y - pad, x + 1 + pad, y + 1 + pad);
+  };
+  for (const r of [...doc.basics, ...doc.specials]) if (ids3.has(r.f)) r.cells.forEach(cell2);
+  for (const w of doc.walls) if (ids3.has(w.f)) cell2(w.c);
+  for (const f of floors2) {
+    f.halls.forEach(cell2);
+    f.stairs.forEach(cell2);
+    for (const a of f.art || []) {
+      if (!land2 && a.k === "c") continue;
+      const q = boxOf(a).map((n) => n / 10), k = a.k === "c" ? 0 : a.k === "t" ? Math.max(0, (q[2] - q[0]) / 2 - 0.5) : Math.min(0.6, (q[2] - q[0]) / 2, (q[3] - q[1]) / 2);
+      add(Math.floor(q[0] + k + 0.01), Math.floor(q[1] + k + 0.01), Math.ceil(q[2] - k - 0.01), Math.ceil(q[3] - k - 0.01));
+    }
+  }
+  return b;
+}
+var BLANK = [0, 0, 24, 16];
+function frameOf(doc) {
+  const fr = groundOf(doc).fr, b = used(doc, doc.floors, fr ? 0 : 1);
+  if (!fr) return b || [...BLANK];
+  return b ? [Math.min(fr[0], b[0]), Math.min(fr[1], b[1]), Math.max(fr[2], b[2]), Math.max(fr[3], b[3])] : [...fr];
+}
+var drawn = (doc, f) => !!((f.art || []).length || f.halls.length || f.stairs.length || [...doc.basics, ...doc.specials].some((r) => r.f === f.id && r.cells.length) || doc.walls.some((w) => w.f === f.id));
+
+// js/story.js
+var nameOf = (r) => r.key ? roomName(r) : basicName(r);
+var toCrew = (hire) => String(hire || "").split(/[,\n]/).map((x) => x.trim()).filter(Boolean).slice(0, 14).map((name) => ({ id: nid(), name: name.slice(0, 60), role: "", note: "", img: "" }));
+function mention(refs, rooms, text, from = 0) {
+  const L = text.split("\n"), taken = new Set(Object.values(refs).flatMap((o2) => o2.l));
+  for (let i = from, head = -1; i < L.length; i++) {
+    if (L[i].startsWith("👻 **")) head = i;
+    else if (!L[i].startsWith("- ")) head = -1;
+    if (!taken.has(i)) {
+      for (const r of rooms) if (L[i].includes(`**${nameOf(r)}**`)) {
+        const o2 = refs[r.id] = refs[r.id] || { n: nameOf(r), l: [], t: 0, g: 0 };
+        for (const k of [head, i]) if (k >= 0 && !o2.l.includes(k)) o2.l.push(k);
+      }
+    }
+  }
+  for (const o2 of Object.values(refs)) o2.l.sort((a, b) => a - b);
+  return refs;
+}
+var all = (d) => [...d.specials, ...d.basics];
+var shape = (d) => JSON.stringify([d.floors, all(d).map((r) => [r.id, r.key || r.type, r.key ? sizeOf(r) : r.size, r.f, r.cells]), d.walls]);
+var hasPlan = (d) => d.floors.some((f) => drawn(d, f));
+var snapOf = (d) => ({
+  kind: d.kind,
+  floors: d.floors,
+  walls: d.walls,
+  members: d.members.map(({ id, char, level }) => ({ id, char, level })),
+  defenders: [],
+  basics: d.basics.map(({ id, o: o2, type, name, size, f, cells: cells2 }) => ({ id, o: o2, type, name, size, f, cells: cells2 })),
+  specials: d.specials.map(({ id, o: o2, key: key2, vast, up, name, haunted, f, cells: cells2 }) => ({ id, o: o2, key: key2, vast, ...up ? { up } : {}, name, haunted, opt: [], f, cells: cells2 }))
+});
+var metaOf = (d) => ({ fr: used(d) || frameOf(d), fl: d.floors.filter((f) => drawn(d, f)).length, lv: d.members.map((m) => [m.char, m.level]), wall: d.walls.length, rooms: all(d).map((r) => [r.id, nameOf(r), r.key ? sizeOf(r) : r.size, r.cells.length]) });
+var MAX_SNAPS = 60;
+var dayOf = (ts) => Math.floor((ts + 7 * 36e5) / 864e5);
+async function record(store, before, doc, now = Date.now()) {
+  if (!store.snaps || shape(before) === shape(doc) || !hasPlan(doc) && !hasPlan(before)) return;
+  const L = await store.snaps(doc.id), put = (n3, ts, d) => store.putSnap(doc.id, n3, ts, metaOf(d), snapOf(d)), last = L.at(-1);
+  let n = last ? last.n + 1 : 1;
+  if (!L.length && hasPlan(before) && dayOf(before.updated) !== dayOf(now)) {
+    await put(n, before.updated, before);
+    n++;
+  }
+  if (last && dayOf(last.ts) === dayOf(now)) n = last.n;
+  await put(n, now, doc);
+  if (L.length >= MAX_SNAPS && n !== last.n) {
+    let k = 1;
+    for (let i = 1; i < L.length - 1; i++) if (L[i + 1].ts - L[i - 1].ts < L[k + 1].ts - L[k - 1].ts) k = i;
+    await store.dropSnap(doc.id, L[k].n);
+  }
+}
+
+// js/open.js
+var isOpen = (a) => a.k === "s" && !!OPEN[a.m];
+function upgrade(doc) {
+  for (const s of doc.specials || []) if (!s.crew) {
+    s.crew = toCrew(s.hire);
+    delete s.hire;
+  }
+  for (const f of doc.floors) if (f.doors?.length) {
+    f.art = [...f.art || [], ...f.doors.map((k) => {
+      const [x, y, s] = k.split(",");
+      return { id: nid(), k: "s", m: "door", p: s === "n" ? [+x * 10 + 5, +y * 10] : [+x * 10, +y * 10 + 5], w: 10, r: s === "n" ? 0 : 90, o: 1, e: 1 };
+    })];
+    f.doors = [];
+  }
+  return doc;
+}
+
 // js/turn.js
 var rig = [];
 var tape = null;
@@ -1010,12 +1337,12 @@ function hauntNew(doc, s, first) {
   s.haunted = n % 2 === 0;
   return `**${roomName(s)}** ทอยเต๋าได้ ${n} (${s.haunted ? "เลขคู่): กลายเป็นห้องผีสิง" : "เลขคี่): ไม่ผีสิง"}`;
 }
-function choose(doc, mid, pid, { room = "", to = "" } = {}) {
-  const me = doc.members.find((m) => m.id === mid), p = (me.pend || []).find((x) => x.id === pid), s = doc.specials.find((x) => x.id === room && x.o === mid);
+function choose(doc, mid, pid, { room: room2 = "", to = "" } = {}) {
+  const me = doc.members.find((m) => m.id === mid), p = (me.pend || []).find((x) => x.id === pid), s = doc.specials.find((x) => x.id === room2 && x.o === mid);
   if (!p) return "";
   let text = "";
   if (p.t === "exorcist") {
-    if (!room) text = "ไม่รับข้อเสนอของนักไล่ผี";
+    if (!room2) text = "ไม่รับข้อเสนอของนักไล่ผี";
     else {
       if (!s || !isHaunted(s) || ROOM[s.key].haunted) return "";
       s.haunted = false;
@@ -1037,300 +1364,422 @@ function choose(doc, mid, pid, { room = "", to = "" } = {}) {
   return text;
 }
 
-// js/land.js
-var landBox = (a) => {
-  let b = null;
-  for (let i = 0; i + 2 < a.p.length; i += 3) {
-    const [x, y, n] = a.p.slice(i, i + 3);
-    b = b ? [Math.min(b[0], x), Math.min(b[1], y), Math.max(b[2], x + n), Math.max(b[3], y + 1)] : [x, y, x + n, y + 1];
-  }
-  return (b || [0, 0, 0, 0]).map((v) => v * 10);
-};
+// js/layout.js
+var nameOf2 = (r) => r.key ? roomName(r) : basicName(r);
+var roomsOf = (d) => [...d.specials, ...d.basics];
 
-// js/art.js
-var C = 28;
-var U = C / 10;
-var INK = "#1b3038";
-var GROUND = {
-  grass: ["หญ้า", "#d5e0bd", "#9db07c"],
-  forest: ["ป่า", "#b3c99f", "#6f8f62"],
-  water: ["น้ำ", "#bfdae2", "#6b9bae", "#d9eaee"],
-  deep: ["น้ำลึก", "#9cc2d0", "#4f8299", "#b9d6df"],
-  marsh: ["บึง", "#c6d1b0", "#84967a", "#d3dcc2"],
-  road: ["ทาง", "#e0d0b2", "#b59a72"],
-  sand: ["ทราย", "#eee2c0", "#c9b27c"],
-  rock: ["หิน", "#d0d4d0", "#949c99"],
-  snow: ["หิมะ", "#f7fafb", "#b9cad1", "#e6eff2"],
-  lava: ["ลาวา", "#eba67c", "#9c4a2c", "#f6cd8e"],
-  cloud: ["เมฆ", "#edf3f6", "#b3c4cd", "#fbfdfd"],
-  rail: ["รางรถไฟ", "", ""],
-  cave: ["โพรงถ้ำ", "#d9d0c0", "#54483c"],
-  moss: ["ตะไคร่เรืองแสง", "#a9d9c4", "#5a9a83", "#c8ecdc"]
-};
-var TILE = C * 5;
-function scatter(seed, n, gap2, draw) {
-  let s = seed;
-  const rnd = () => (s = s * 16807 % 2147483647) / 2147483647, P = [];
-  let out = "";
-  for (let t = 0; t < n * 60 && P.length < n; t++) {
-    const x = rnd() * TILE, y = rnd() * TILE, far = P.every((q) => {
-      const dx = Math.abs(q[0] - x), dy = Math.abs(q[1] - y);
-      return Math.hypot(Math.min(dx, TILE - dx), Math.min(dy, TILE - dy)) >= gap2;
-    });
-    if (far) P.push([x, y, rnd(), rnd()]);
+// js/merge.js
+var cp = (o2) => o2 === void 0 ? void 0 : JSON.parse(JSON.stringify(o2));
+var flat = (o2) => JSON.stringify(o2, (k, v) => v && typeof v === "object" && !Array.isArray(v) ? Object.fromEntries(Object.entries(v).sort((a, b) => a[0] < b[0] ? -1 : 1)) : v);
+var same = (a, b) => a === b || JSON.stringify(a) === JSON.stringify(b) || !!a && !!b && typeof a === "object" && typeof b === "object" && flat(a) === flat(b);
+var partsOf = (d) => ({ floors: d.floors, basics: d.basics, specials: d.specials, walls: d.walls });
+var pick3 = (b, m, t) => same(b, m) ? t : m;
+var ids = (L) => new Map((L || []).map((x) => [x.id, x]));
+var spot = (r) => [r.f, r.cells];
+function list(B, M, T2, one = pick3, twin = (n) => n) {
+  const b = ids(B), m = ids(M), t = ids(T2), out = [];
+  for (const x of T2 || []) {
+    const o2 = b.get(x.id), n = m.get(x.id);
+    if (n) out.push(o2 ? one(o2, n, x) : twin(n, x));
+    else if (!o2 || !same(o2, x)) out.push(x);
   }
-  P.sort((a, b) => a[1] - b[1]);
-  for (const [x, y, a, b] of P) for (const dx of [-TILE, 0, TILE]) for (const dy of [-TILE, 0, TILE]) if (x + dx > -26 && x + dx < TILE + 26 && y + dy > -26 && y + dy < TILE + 26) out += `<g transform="translate(${(x + dx).toFixed(1)} ${(y + dy).toFixed(1)})">${draw(a, b)}</g>`;
+  for (const x of M || []) if (!t.has(x.id) && !(b.has(x.id) && same(b.get(x.id), x))) out.push(x);
+  const seq = (L) => (L || []).map((x) => x.id).join();
+  if (seq(B) === seq(T2) && seq(B) !== seq(M)) {
+    const at = new Map((M || []).map((x, i) => [x.id, i]));
+    out.sort((p, q) => (at.get(p.id) ?? 1e9) - (at.get(q.id) ?? 1e9));
+  }
   return out;
 }
-var pen = (c, w = 1.2) => `fill="none" stroke="${c}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"`;
-var n1 = (v) => v.toFixed(1);
-var wave = (c) => (a, b) => {
-  const l = 5 + a * 4;
-  return `<path d="M${n1(-l)} 0q${n1(l / 2)} -3 ${n1(l)} 0t${n1(l)} 0${b > 0.6 ? `M${n1(-l + 5)} 4.5q${n1(l / 3)} -2.4 ${n1(l * 0.66)} 0` : ""}" ${pen(c, 1.3)}/>`;
-};
-var tuft = (c, k = 1) => (a, b) => `<path transform="scale(${n1(k * (0.8 + a * 0.45))})" d="M-3 0Q-3.4 -3 -5 -4.6M0 0V${n1(-6 - b * 1.5)}M3 0Q3.4 -3 5 -4.6" ${pen(c, 1.15)}/>`;
-var crown = (a, b) => {
-  const r = 8 + a * 3.6;
-  return `<ellipse cx="1.2" cy="2.6" rx="${n1(r)}" ry="${n1(r * 0.94)}" fill="#6f8f62" opacity=".35"/><path d="${Array.from({ length: 9 }, (_, i) => {
-    const t = i * Math.PI * 2 / 9 + b * 2, u = t + Math.PI * 2 / 9, m = (t + u) / 2, p = (q, k) => `${n1(Math.cos(q) * r * k)} ${n1(Math.sin(q) * r * k)}`;
-    return `${i ? "" : "M" + p(t, 0.93)}Q${p(m, 1.22)} ${p(u, 0.93)}`;
-  }).join("")}Z" fill="${b > 0.5 ? "#9bb989" : "#8fb07e"}" stroke="#688a5b" stroke-width="1"/><path d="M${n1(-r * 0.45)} ${n1(-r * 0.2)}q${n1(r * 0.2)} ${n1(-r * 0.4)} ${n1(r * 0.6)} ${n1(-r * 0.32)}" ${pen("#c3d8b3", 1.3)}/>`;
-};
-var PAT = {
-  grass: scatter(11, 13, 26, tuft("#93a972")),
-  forest: scatter(29, 52, 15, crown),
-  water: scatter(7, 12, 28, wave("#82adbd")),
-  deep: scatter(19, 15, 25, wave("#6698ad")),
-  marsh: scatter(5, 6, 40, (a, b) => `<ellipse rx="${n1(8 + a * 5)}" ry="${n1(3.4 + b * 2)}" fill="#b7cdd0" stroke="#8ea9a8" stroke-width=".9"/>`) + scatter(23, 13, 24, (a, b) => tuft("#73855f", 1.05)(a, b) + (b > 0.55 ? '<ellipse cy="-8" rx="1.4" ry="2.8" fill="#8a6a48"/>' : "")),
-  road: scatter(31, 22, 18, (a, b) => b > 0.4 ? `<ellipse rx="${n1(1.4 + a * 1.4)}" ry="${n1(0.9 + a)}" fill="#c9b18a"/>` : `<path d="M-4 0q4 ${n1(1 + a * 2)} 8 0" ${pen("#c9b18a", 1)}/>`),
-  sand: scatter(41, 46, 13, (a, b) => b > 0.86 ? `<path d="M-7 0q3.5 -2.6 7 0t7 0" ${pen("#d3be8b", 1)}/>` : `<circle r="${n1(0.7 + a * 0.5)}" fill="#cbb57f"/>`),
-  rock: scatter(53, 11, 30, (a, b) => {
-    const r = 5 + a * 4;
-    return `<path transform="rotate(${Math.round(b * 90 - 45)})" d="M${n1(-r)} ${n1(r * 0.4)}L${n1(-r * 0.7)} ${n1(-r * 0.6)}L${n1(r * 0.2)} ${n1(-r * 0.8)}L${n1(r)} ${n1(-r * 0.1)}L${n1(r * 0.6)} ${n1(r * 0.6)}Z" fill="#dde0dc" stroke="#a3aaa6" stroke-width="1"/><path d="M${n1(-r * 0.3)} ${n1(-r * 0.3)}L${n1(r * 0.2)} ${n1(r * 0.2)}" ${pen("#a3aaa6", 0.9)}/>`;
-  }) + scatter(61, 14, 20, (a, b) => `<path d="M-3 0l${n1(3 + a * 3)} ${n1(b * 4 - 2)}" ${pen("#afb6b2", 1)}/>`),
-  snow: scatter(67, 14, 25, (a, b) => b > 0.5 ? `<path d="M${n1(-6 - a * 4)} 0q${n1(6 + a * 4)} -4 ${n1(12 + a * 8)} 0" ${pen("#d3e0e5", 1.3)}/>` : '<circle r="1.1" fill="#cddbe1"/>'),
-  lava: scatter(71, 9, 32, (a, b) => {
-    const r = 6 + a * 5;
-    return `<path d="M${n1(-r)} 0L${n1(-r * 0.3)} ${n1(-r * 0.6)}L${n1(r * 0.8)} ${n1(-r * 0.4)}L${n1(r)} ${n1(r * 0.3)}L${n1(-r * 0.2)} ${n1(r * 0.6)}Z" fill="#a85a3c" stroke="#7d3a22" stroke-width="1"/>`;
-  }) + scatter(73, 9, 28, wave("#f8d58c")),
-  cloud: scatter(79, 8, 38, (a, b) => {
-    const k = 0.8 + a * 0.5;
-    return `<path transform="scale(${n1(k)})" d="M-11 3a4.5 4.5 0 0 1 3-7 6 6 0 0 1 11-1 4.6 4.6 0 0 1 7 8" ${pen("#c3d1d9", 1.2)}/>`;
-  }),
-  cave: scatter(83, 12, 28, (a, b) => b > 0.45 ? `<path d="M-5 -1l4 ${n1(2 + a * 2)}l5 -2" ${pen("#b9ad99", 1.2)}/>` : `<circle r="${n1(1 + a)}" fill="#bfb39f"/>`),
-  moss: scatter(89, 13, 22, (a, b) => `<circle r="${n1(1.6 + a * 2)}" fill="#cdf3e1" stroke="#7dbda5" stroke-width=".8"/>`) + scatter(97, 9, 28, tuft("#5fa58c", 0.9))
-};
-var FPAT = {
-  wood: [28, "#d9b98d", '<path d="M0 7H28M0 14H28M0 21H28M0 28H28M9 0V7M20 7V14M6 14V21M17 21V28" stroke="#b9945f" stroke-width="1"/>'],
-  stone: [28, "#c9cfcd", '<path d="M0 14H28M0 28H28M10 0V14M22 14V28" stroke="#a4adab" stroke-width="1.2"/>'],
-  metal: [28, "#b4c1c9", '<path d="M0 0H28V28" fill="none" stroke="#8c9ca6" stroke-width="1.2"/><circle cx="4" cy="4" r="1.3" fill="#80919b"/><circle cx="24" cy="24" r="1.3" fill="#80919b"/>'],
-  canvas: [28, "#e9dcc0", '<path d="M0 0V28" stroke="#cbb88f" stroke-width="1.4"/>'],
-  plain: [28, "#d5ded9", ""]
-};
-var EARTH = "#8a7c6b";
-var DEFS = `<defs><pattern id="earth" width="60" height="60" patternUnits="userSpaceOnUse"><rect width="60" height="60" fill="${EARTH}"/><g fill="#7b6d5d"><path d="M8 12l6-4 6 5-4 6-7-1zM38 40l8-3 5 6-6 6-7-3z"/><circle cx="42" cy="12" r="3"/><circle cx="14" cy="44" r="4"/><circle cx="28" cy="28" r="2"/></g><g fill="#9a8c7a"><circle cx="30" cy="8" r="1.6"/><circle cx="52" cy="26" r="2"/><circle cx="26" cy="50" r="1.6"/><circle cx="5" cy="30" r="1.6"/></g></pattern>${Object.entries(PAT).map(([k, s]) => `<pattern id="g-${k}" width="${TILE}" height="${TILE}" patternUnits="userSpaceOnUse"><rect width="${TILE}" height="${TILE}" fill="${GROUND[k][1]}"/>${s}</pattern>`).join("")}${Object.entries(FPAT).map(([k, [n, c, s]]) => `<pattern id="f-${k}" width="${n}" height="${n}" patternUnits="userSpaceOnUse"><rect width="${n}" height="${n}" fill="${c}"/>${s}</pattern>`).join("")}<pattern id="grid" width="${C * 5}" height="${C * 5}" patternUnits="userSpaceOnUse"><path d="${[1, 2, 3, 4].map((i) => `M${i * C} 0V${C * 5}M0 ${i * C}H${C * 5}`).join("")}" stroke="#b9c9c4" stroke-width=".6"/><path d="M0 0V${C * 5}M0 0H${C * 5}" stroke="#a5b8b2" stroke-width="1.4"/></pattern></defs>`;
-var o = `stroke="${INK}" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"`;
-var star = (n, r1, r2) => Array.from({ length: n * 2 }, (_, i) => {
-  const a = i * Math.PI / n, r = i % 2 ? r2 : r1;
-  return `${(Math.sin(a) * r).toFixed(1)},${(-Math.cos(a) * r).toFixed(1)}`;
-}).join(" ");
-var circ = (r, f, x = 0, y = 0) => `<circle cx="${x}" cy="${y}" r="${r}" fill="${f}" ${o}/>`;
-var box = (x, y, w, h, f, r = 2) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${r}" fill="${f}" ${o}/>`;
-var ln = (d, c = INK, w = 3) => `<path d="${d}" fill="none" stroke="${c}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"/>`;
-var STAMPS = {
-  tree: ["ต้นไม้", 18, `<path d="M0-46c14-4 24 6 25 14 14 2 22 14 18 26 6 12-2 26-15 28-4 13-19 20-30 14-14 6-28-2-30-14-13-4-19-17-13-29-5-13 4-26 17-27C-24-38-12-48 0-46z" fill="#6f9c5f" ${o}/><g fill="#8db97b"><circle cx="-12" cy="-16" r="11"/><circle cx="14" cy="-8" r="8"/><circle cx="-4" cy="14" r="8"/></g>`, 1],
-  pine: ["ต้นสน", 16, `<polygon points="${star(9, 48, 30)}" fill="#4d7c5b" ${o}/><polygon points="${star(9, 27, 16)}" fill="#6c9d76"/>${circ(4, "#8a5a2e")}`, 1],
-  bush: ["พุ่มไม้", 9, `<path d="M-40 6c-6-18 10-30 22-24 6-16 32-14 34 2 18-2 30 16 22 30-6 16-24 16-32 8-10 12-28 10-34-2-6 4-10-4-12-14z" fill="#8fb572" ${o}/>`, 1],
-  flower: ["ดอกไม้", 7, `<g fill="#e08aa0" ${o}><circle cy="-22" r="16"/><circle cx="21" cy="-6" r="16"/><circle cx="13" cy="19" r="16"/><circle cx="-13" cy="19" r="16"/><circle cx="-21" cy="-6" r="16"/></g>${circ(11, "#f2cf5b")}`, 1],
-  rock: ["ก้อนหิน", 11, `<path d="M-42 14l8-34 28-20 32 8 16 26-10 32-40 12z" fill="#aab1b0" ${o}/>${ln("M-34-20l24 12 36-8M-10-8l-6 40", "#7d8786")}`, 1],
-  crystal: ["ผลึกมานา", 11, `<polygon points="0,-48 16,-18 10,40 -10,40 -16,-18" fill="#7ad3e6" ${o}/><polygon points="22,-8 34,8 26,40 14,40" fill="#a5e4f0" ${o}/><polygon points="-24,0 -14,40 -30,40 -36,14" fill="#58b9d0" ${o}/>`, 1],
-  bed: ["เตียง", 18, box(-34, -48, 68, 96, "#cfa77a", 5) + box(-27, -42, 54, 22, "#fff", 6) + box(-30, -14, 60, 58, "#b9605a", 4)],
-  table: ["โต๊ะ", 16, box(-46, -28, 92, 56, "#c08f5a", 5) + ln("M-46-9H46M-46 9H46", "#9c6d3c", 2)],
-  round: ["โต๊ะกลม", 15, [0, 90, 180, 270].map((a) => `<g transform="rotate(${a})">${box(-9, -48, 18, 14, "#a8773f", 4)}</g>`).join("") + circ(30, "#c08f5a")],
-  chair: ["เก้าอี้", 7, box(-32, -30, 64, 64, "#c08f5a", 8) + box(-36, -44, 72, 16, "#8a5a2e", 6)],
-  shelf: ["ชั้นหนังสือ", 16, box(-48, -16, 96, 32, "#8a5a2e") + [-40, -28, -17, -4, 8, 21, 32].map((x, i) => `<rect x="${x}" y="-10" width="9" height="20" fill="${["#b9605a", "#4f8ea8", "#d6b13c", "#6f9c5f"][i % 4]}"/>`).join("")],
-  chest: ["หีบ", 9, box(-44, -28, 88, 56, "#9c6532", 6) + ln("M-44-6H44M-22-28V28M22-28V28", "#e0a94a", 5) + box(-7, -12, 14, 14, "#e0a94a")],
-  crate: ["ลัง", 9, box(-42, -42, 84, 84, "#c79b62") + ln("M-42-42L42 42M42-42L-42 42", "#8a5a2e", 5)],
-  barrel: ["ถัง", 8, circ(42, "#a8733c") + circ(31, "#c08f5a") + ln("M-28-10H28M-28 10H28", "#8a5a2e")],
-  hearth: ["เตาไฟ", 12, box(-46, -34, 92, 68, "#8d9796", 4) + `<path d="M-20 18c-12-20 8-24 4-44 20 8 34 28 22 44z" fill="#ee9340" ${o}/>`],
-  anvil: ["ทั่ง", 10, `<path d="M-46-20H30l16 8-20 12H12v12l14 14h-50l14-14V0h-20z" fill="#64798a" ${o}/>`],
-  gear: ["เฟือง", 12, `<polygon points="${star(12, 48, 37)}" fill="#cf9a3f" ${o}/>${circ(15, "#e4ebe6")}`],
-  rug: ["พรม", 24, box(-48, -30, 96, 60, "#a34d57", 3) + `<rect x="-40" y="-22" width="80" height="44" fill="none" stroke="#e0a94a" stroke-width="3"/>`],
-  well: ["บ่อน้ำ", 14, circ(46, "#aab1b0") + circ(30, "#4d8aa8")],
-  fire: ["กองไฟ", 10, `<g fill="#8d9796" ${o}>${[0, 60, 120, 180, 240, 300].map((a) => `<circle cx="${(38 * Math.cos(a / 57.3)).toFixed(0)}" cy="${(38 * Math.sin(a / 57.3)).toFixed(0)}" r="10"/>`).join("")}</g><path d="M-16 18c-10-18 8-22 4-42 20 8 32 28 20 42z" fill="#ee9340" ${o}/>`],
-  lamp: ["โคมไฟ", 8, `<circle r="48" fill="#f7dc83" fill-opacity=".45"/>${circ(19, "#f2cf5b")}`],
-  statue: ["รูปปั้น", 12, box(-40, -40, 80, 80, "#b5bdbb") + `<polygon points="${star(5, 32, 14)}" fill="#dfe5e3" ${o}/>`],
-  mast: ["เสากระโดง", 24, ln("M0-48V48", "#8a5a2e", 7) + circ(13, "#c08f5a")],
-  helm: ["พังงา", 12, ln("M0-48V48M-48 0H48M-34-34L34 34M34-34L-34 34", "#8a5a2e", 7) + `<circle r="30" fill="none" stroke="#a8733c" stroke-width="10"/>` + circ(9, "#e0a94a")],
-  prop: ["ใบพัด", 18, `<g fill="#b98328" ${o}><ellipse cy="-26" rx="10" ry="22"/><ellipse cy="26" rx="10" ry="22"/><ellipse cx="-26" rx="22" ry="10"/><ellipse cx="26" rx="22" ry="10"/></g>${circ(10, "#64798a")}`],
-  cannon: ["ปืนใหญ่", 14, box(-26, -22, 44, 44, "#8a5a2e", 4) + `<path d="M-34-12L46-8V8L-34 12a12 12 0 0 1 0-24z" fill="#4a5d63" ${o}/>`],
-  anchor: ["สมอ", 12, `<circle cy="-36" r="9" fill="none" stroke="${INK}" stroke-width="7"/>${ln("M0-27V42M-20-14H20M-36 12c2 20 18 30 36 30s34-10 36-30", INK, 8)}`],
-  boat: ["เรือเล็ก", 30, `<path d="M-48 0C-34-20 10-20 48 0 10 20-34 20-48 0z" fill="#c08f5a" ${o}/>${ln("M-20-13V13M6-13V13", "#8a5a2e", 6)}`],
-  stalag: ["หินงอก", 12, `<polygon points="-22,40 -10,-44 6,40" fill="#a3988a" ${o}/><polygon points="2,40 18,-14 34,40" fill="#bdb2a3" ${o}/><polygon points="-42,40 -32,2 -20,40" fill="#bdb2a3" ${o}/>`, 1],
-  mushroom: ["เห็ดเรืองแสง", 9, `<rect x="-9" y="0" width="18" height="40" rx="7" fill="#efe6d2" ${o}/><path d="M-42 6C-40-52 40-52 42 6z" fill="#7a8fe0" ${o}/><g fill="#d5e2ff"><circle cx="-16" cy="-14" r="6"/><circle cx="12" cy="-20" r="7"/><circle cx="24" cy="-4" r="4"/></g>`, 1],
-  ore: ["สายแร่", 13, `<path d="M-44 12l10-34 30-18 34 10 14 26-14 32-40 12z" fill="#7d7468" ${o}/><g fill="#e0a94a" ${o}><polygon points="-18,-16 -6,-22 -2,-8 -14,-4"/><polygon points="10,-8 24,-12 24,4 12,6"/><polygon points="-10,14 4,10 6,24 -8,26"/></g>`, 1],
-  torch: ["คบเพลิง", 8, `<circle r="48" fill="#f6b04e" fill-opacity=".35"/>${ln("M0 8V42", "#6d4726", 12)}<path d="M-13 12c-10-18 8-22 4-40 18 8 26 26 14 40z" fill="#ee9340" ${o}/>`],
-  beam: ["คานค้ำยัน", 20, box(-48, -12, 96, 24, "#9c6d3c") + box(-46, -20, 16, 40, "#8a5a2e") + box(30, -20, 16, 40, "#8a5a2e")],
-  cart: ["รถรางเหมือง", 14, box(-44, -28, 88, 56, "#64798a", 5) + box(-34, -18, 68, 36, "#4a4238", 3) + `<g fill="#e0a94a" ${o}><circle cx="-14" cy="-2" r="9"/><circle cx="6" cy="6" r="9"/><circle cx="18" cy="-6" r="8"/></g>`],
-  ladder: ["บันไดลิง/ช่องลง", 10, box(-40, -44, 80, 88, "#27201a", 4) + ln("M-20-40V40M20-40V40", "#c08f5a", 7) + ln("M-20-26H20M-20-8H20M-20 10H20M-20 28H20", "#c08f5a", 6)],
-  bars: ["ลูกกรง", 14, box(-48, -8, 96, 16, "#4a5d63") + [-36, -18, 0, 18, 36].map((x) => circ(6, "#9fb0b8", x)).join("")],
-  coffin: ["โลงศพ", 18, `<polygon points="-16,-48 16,-48 28,-22 14,48 -14,48 -28,-22" fill="#8a5a2e" ${o}/>${ln("M0-32V14M-12-18H12", "#e0a94a", 5)}`],
-  chimney: ["ปล่องไฟ", 10, circ(40, "#64798a") + circ(25, "#27383f")]
-};
-var PLANTS = Object.keys(STAMPS).filter((k) => STAMPS[k][3]);
-var ell = (n) => Array.from({ length: n }, (_, i) => [0.5 + 0.5 * Math.cos(i * 2 * Math.PI / n), 0.5 + 0.5 * Math.sin(i * 2 * Math.PI / n)]);
-var bez = (a, b, c, d, n = 10) => Array.from({ length: n + 1 }, (_, i) => {
-  const t = i / n, u = 1 - t;
-  return [0, 1].map((k) => u * u * u * a[k] + 3 * u * u * t * b[k] + 3 * u * t * t * c[k] + t * t * t * d[k]);
-});
-var SHAPES = {
-  rect: ["สี่เหลี่ยม", [[0, 0], [1, 0], [1, 1], [0, 1]], [8, 6]],
-  ellipse: ["วงกลม/วงรี", ell(32), [6, 6]],
-  oct: ["หอแปดเหลี่ยม", [[0.3, 0], [0.7, 0], [1, 0.3], [1, 0.7], [0.7, 1], [0.3, 1], [0, 0.7], [0, 0.3]], [6, 6]],
-  ell: ["บ้านรูปตัว L", [[0, 0], [0.45, 0], [0.45, 0.5], [1, 0.5], [1, 1], [0, 1]], [12, 10]],
-  tee: ["บ้านรูปตัว T", [[0, 0], [1, 0], [1, 0.45], [0.68, 0.45], [0.68, 1], [0.32, 1], [0.32, 0.45], [0, 0.45]], [12, 10]],
-  hull: ["เรือใบ", [[0, 0.22], ...bez([0.12, 0.04], [0.45, -0.04], [0.8, 0.02], [1, 0.5]), ...bez([1, 0.5], [0.8, 0.98], [0.45, 1.04], [0.12, 0.96]).slice(1), [0, 0.78]], [26, 9]],
-  steam: ["เรือกลไฟ", [[0, 0.1], [0.16, 0.1], [0.16, 0], [0.34, 0], [0.34, 0.1], ...bez([0.6, 0.1], [0.8, 0.1], [0.94, 0.25], [1, 0.5], 8), ...bez([1, 0.5], [0.94, 0.75], [0.8, 0.9], [0.6, 0.9], 8).slice(1), [0.34, 0.9], [0.34, 1], [0.16, 1], [0.16, 0.9], [0, 0.9]], [28, 12]],
-  airship: ["เรือเหาะ", [[0, 0.12], [0.1, 0.12], ...bez([0.16, 0.24], [0.35, -0.06], [0.88, -0.02], [1, 0.5], 14), ...bez([1, 0.5], [0.88, 1.02], [0.35, 1.06], [0.16, 0.76], 14).slice(1), [0.1, 0.88], [0, 0.88], [0.05, 0.5]], [32, 13]],
-  wagon: ["ตู้รถไฟ", [[0, 0.35], [0.03, 0.35], [0.03, 0], [0.97, 0], [0.97, 0.35], [1, 0.35], [1, 0.65], [0.97, 0.65], [0.97, 1], [0.03, 1], [0.03, 0.65], [0, 0.65]], [18, 4]]
-};
-var LEAF = "#b87414";
-var PLY = "#e4ebe6";
-var GLASS = "#bfe5ef";
-var n2 = (v) => +v.toFixed(1);
-var bar = (x, y, w, h, f, x2 = "") => `<rect x="${n2(x)}" y="${n2(y)}" width="${n2(w)}" height="${n2(h)}" fill="${f}" ${x2}/>`;
-var T = C * 0.42;
-var edge = `stroke="${INK}" stroke-width="1.2"`;
-var gap = (L, f = PLY) => bar(-L / 2, -T / 2, L, T, f);
-var jamb = (L) => `<path d="M${n2(-L / 2)} ${n2(-T / 2)}v${n2(T)}M${n2(L / 2)} ${n2(-T / 2)}v${n2(T)}" stroke="${INK}" stroke-width="2" stroke-linecap="square"/>`;
-var each = (L, step, fn) => {
-  const n = Math.max(1, Math.round(L / step));
-  return Array.from({ length: n }, (_, i) => fn(-L / 2 + (i + 0.5) * L / n, L / n, i)).join("");
-};
-var swing = (x, l, s) => `<path d="M${n2(x)} 0V${n2(-l)}" stroke="${LEAF}" stroke-width="2.6" stroke-linecap="round"/><path d="M${n2(x)} ${n2(-l)}A${n2(l)} ${n2(l)} 0 0 ${s > 0 ? 1 : 0} ${n2(x + s * l)} 0" fill="none" stroke="${LEAF}" stroke-width="1" stroke-dasharray="3 2.5"/>`;
-var OPEN = {
-  door: ["ประตูเดี่ยว", "d", 10, (L) => gap(L) + jamb(L) + swing(-L / 2 + 1, L - 2, 1)],
-  ddoor: ["ประตูคู่", "d", 20, (L) => gap(L) + jamb(L) + swing(-L / 2 + 1, L / 2 - 1.5, 1) + swing(L / 2 - 1, L / 2 - 1.5, -1)],
-  slide: ["บานเลื่อน", "d", 20, (L) => gap(L) + jamb(L) + bar(-L / 2 + 1, -3.6, L * 0.56, 3.2, LEAF, edge) + bar(L / 2 - 1 - L * 0.56, 0.4, L * 0.56, 3.2, LEAF, edge)],
-  arch: ["ช่องเปิด", "d", 10, (L) => gap(L) + jamb(L) + `<path d="M${n2(-L / 2)} ${n2(-T / 2)}h${n2(L)}M${n2(-L / 2)} ${n2(T / 2)}h${n2(L)}" stroke="${INK}" stroke-width="1" stroke-dasharray="3 3"/>`],
-  gate: ["ประตูใหญ่", "d", 20, (L) => gap(L) + bar(-L / 2, -4, L, 8, "#a8733c", edge) + each(L, 7, (x, w, i) => i ? `<path d="M${n2(x - w / 2)} -4v8" stroke="#6b4522" stroke-width="1"/>` : "") + `<path d="M0 -4v8" stroke="${INK}" stroke-width="2"/>` + [-1, 1].map((s) => bar(s * L / 2 - 4.5, -7.5, 9, 15, "#8d9796", edge)).join("")],
-  grate: ["ลูกกรงเหล็ก", "d", 10, (L) => gap(L) + jamb(L) + `<path d="M${n2(-L / 2)} 0h${n2(L)}" stroke="#64798a" stroke-width="2"/>` + each(L, 5.6, (x) => `<circle cx="${n2(x)}" r="2" fill="#64798a" stroke="${INK}" stroke-width=".9"/>`)],
-  secret: ["ประตูลับ", "d", 10, (L) => gap(L, "#52666d") + `<path d="M${n2(-L / 2)} ${n2(-T / 2)}h${n2(L)}M${n2(-L / 2)} ${n2(T / 2)}h${n2(L)}" stroke="${INK}" stroke-width="1.4" stroke-dasharray="4 2.5"/><circle r="6.2" fill="${PLY}" ${edge}/><text y="3.4" font-size="9.5" font-weight="700" text-anchor="middle" fill="${INK}" font-family="sans-serif">S</text>`],
-  window: ["หน้าต่าง", "w", 10, (L) => gap(L) + bar(-L / 2, -3.6, L, 7.2, GLASS, edge) + `<path d="M${n2(-L / 2)} 0h${n2(L)}" stroke="${INK}" stroke-width="1"/>` + jamb(L)],
-  shutter: ["บานเปิด", "w", 10, (L) => gap(L) + bar(-L / 2, -3.6, L, 7.2, GLASS, edge) + jamb(L) + `<path d="M${n2(-L / 2 + 1)} -3l${n2(-L * 0.12)} ${n2(-L * 0.36)}M${n2(L / 2 - 1)} -3l${n2(L * 0.12)} ${n2(-L * 0.36)}" stroke="${LEAF}" stroke-width="2.6" stroke-linecap="round"/>`],
-  bay: ["มุขยื่น", "w", 20, (L) => {
-    const d = Math.min(12, L * 0.34), P = `M${n2(-L / 2)} 0L${n2(-L / 2 + d * 0.8)} ${n2(-d)}H${n2(L / 2 - d * 0.8)}L${n2(L / 2)} 0`;
-    return gap(L) + `<path d="${P}V${n2(T / 2)}H${n2(-L / 2)}Z" fill="${PLY}"/><path d="${P}" fill="none" stroke="${INK}" stroke-width="5.4" stroke-linejoin="round"/><path d="${P}" fill="none" stroke="${GLASS}" stroke-width="3" stroke-linejoin="round"/>` + jamb(L);
-  }],
-  stained: ["กระจกสี", "w", 10, (L) => gap(L) + each(L, 5.6, (x, w, i) => bar(x - w / 2, -3.8, w, 7.6, ["#d9747f", "#e8c35a", "#5fa9c9", "#7cb98a"][i % 4], `stroke="${INK}" stroke-width=".9"`)) + jamb(L)],
-  port: ["ช่องกลม", "w", 10, (L) => each(L, C, (x) => `<circle cx="${n2(x)}" r="7" fill="#b98328" ${edge}/><circle cx="${n2(x)}" r="4.4" fill="${GLASS}" ${edge}/>`)],
-  slit: ["ช่องยิงธนู", "w", 10, (L) => each(L, C, (x) => `<path d="M${n2(x - 1.6)} ${n2(-T / 2)}h3.2L${n2(x + 6)} ${n2(T / 2)}h-12z" fill="${PLY}" ${edge}/>`)]
-};
-var pairs = (p) => {
-  const r = [];
-  for (let i = 0; i + 1 < p.length; i += 2) r.push([p[i], p[i + 1]]);
-  return r;
-};
-function boxOf(a) {
-  if (a.k === "c") return landBox(a);
-  if (a.k === "s" && OPEN[a.m]) {
-    const t = (a.r || 0) * Math.PI / 180, c = Math.abs(Math.cos(t)), s = Math.abs(Math.sin(t)), x = c * a.w / 2 + s * 2, y = s * a.w / 2 + c * 2;
-    return [a.p[0] - x, a.p[1] - y, a.p[0] + x, a.p[1] + y];
+var fields = (b, m, t) => {
+  const o2 = {};
+  for (const k of /* @__PURE__ */ new Set([...Object.keys(t), ...Object.keys(m)])) {
+    const v = pick3(b[k], m[k], t[k]);
+    if (v !== void 0) o2[k] = v;
   }
-  if (a.k === "s") {
-    const h = a.w / 2;
-    return [a.p[0] - h, a.p[1] - h, a.p[0] + h, a.p[1] + h];
-  }
-  if (a.k === "t") {
-    const h = a.w * 0.6, w = Math.max(h, a.t.length * a.w * 0.29);
-    return [a.p[0] - w, a.p[1] - h, a.p[0] + w, a.p[1] + h];
-  }
-  const P = pairs(a.p), e = a.k === "g" && !a.z ? a.w / 2 : 0;
-  return [Math.min(...P.map((q) => q[0])) - e, Math.min(...P.map((q) => q[1])) - e, Math.max(...P.map((q) => q[0])) + e, Math.max(...P.map((q) => q[1])) + e];
-}
-var groundOf = (d) => d.floors.find((f) => !f.b) || d.floors[0];
-
-// js/plan.js
-function used(doc, floors = doc.floors, pad = 0, land = true) {
-  let b = null;
-  const add = (x0, y0, x1, y1) => {
-    b = b ? [Math.min(b[0], x0), Math.min(b[1], y0), Math.max(b[2], x1), Math.max(b[3], y1)] : [x0, y0, x1, y1];
-  }, ids = new Set(floors.map((f) => f.id));
-  const cell = (c) => {
-    const [x, y] = c.split(",", 2).map(Number);
-    add(x - pad, y - pad, x + 1 + pad, y + 1 + pad);
+  return o2;
+};
+var set = (B, M, T2) => {
+  const b = new Set(B), m = new Set(M), t = new Set(T2);
+  return [...T2.filter((c) => !b.has(c) || m.has(c)), ...M.filter((c) => !b.has(c) && !t.has(c))];
+};
+var cell = (c) => c.split(",", 2).join(",");
+var stairs = (B, M, T2) => [...new Map(set(B, M, T2).map((c) => [cell(c), c])).values()];
+function land(B, M, T2) {
+  const map = (L) => {
+    const o2 = /* @__PURE__ */ new Map();
+    for (const a of L) for (const c of cellsOf(a)) o2.set((a.o ? 1 : 0) + "|" + c, a.m);
+    return o2;
   };
-  for (const r of [...doc.basics, ...doc.specials]) if (ids.has(r.f)) r.cells.forEach(cell);
-  for (const w of doc.walls) if (ids.has(w.f)) cell(w.c);
-  for (const f of floors) {
-    f.halls.forEach(cell);
-    f.stairs.forEach(cell);
-    for (const a of f.art || []) {
-      if (!land && a.k === "c") continue;
-      const q = boxOf(a).map((n) => n / 10), k = a.k === "c" ? 0 : a.k === "t" ? Math.max(0, (q[2] - q[0]) / 2 - 0.5) : Math.min(0.6, (q[2] - q[0]) / 2, (q[3] - q[1]) / 2);
-      add(Math.floor(q[0] + k + 0.01), Math.floor(q[1] + k + 0.01), Math.ceil(q[2] - k - 0.01), Math.ceil(q[3] - k - 0.01));
-    }
+  if (same(B, M)) return T2;
+  if (same(B, T2)) return M;
+  const b = map(B), m = map(M), t = map(T2), by = /* @__PURE__ */ new Map();
+  for (const k of /* @__PURE__ */ new Set([...m.keys(), ...t.keys()])) {
+    const v = pick3(b.get(k) || "", m.get(k) || "", t.get(k) || "");
+    if (!v) continue;
+    const g = k[0] + v;
+    if (!by.has(g)) by.set(g, []);
+    by.get(g).push(k.slice(2));
   }
-  return b;
+  return [...by].map(([g, cs]) => {
+    const o2 = +g[0], n = g.slice(1), at = (x) => x.m === n && (x.o ? 1 : 0) === o2;
+    return { ...T2.find(at) || M.find(at), p: toRuns(cs) };
+  });
 }
-var BLANK = [0, 0, 24, 16];
-function frameOf(doc) {
-  const fr = groundOf(doc).fr, b = used(doc, doc.floors, fr ? 0 : 1);
-  if (!fr) return b || [...BLANK];
-  return b ? [Math.min(fr[0], b[0]), Math.min(fr[1], b[1]), Math.max(fr[2], b[2]), Math.max(fr[3], b[3])] : [...fr];
+function floor(b, m, t) {
+  const o2 = fields({ ...b, art: 0 }, { ...m, art: 0 }, { ...t, art: 0 }), of = (f, c) => (f.art || []).filter((a) => a.k === "c" === c);
+  for (const k of ["halls", "doors"]) o2[k] = set(b[k] || [], m[k] || [], t[k] || []);
+  o2.stairs = stairs(b.stairs || [], m.stairs || [], t.stairs || []);
+  o2.art = same(b.art, m.art) ? t.art || [] : same(b.art, t.art) ? m.art || [] : [...land(of(b, true), of(m, true), of(t, true)), ...list(of(b, false), of(m, false), of(t, false))];
+  return o2;
 }
-var drawn = (doc, f) => !!((f.art || []).length || f.halls.length || f.stairs.length || [...doc.basics, ...doc.specials].some((r) => r.f === f.id && r.cells.length) || doc.walls.some((w) => w.f === f.id));
+function floors(B, M, T2) {
+  const out = list(B, M, T2, floor), has3 = new Set(out.map((f) => f.id));
+  M.forEach((f, i) => {
+    if (T2.some((x) => x.id === f.id) || !has3.has(f.id)) return;
+    const n = out.splice(out.findIndex((x) => x.id === f.id), 1)[0], up = M.slice(0, i).reverse().find((x) => has3.has(x.id));
+    out.splice(up ? out.findIndex((x) => x.id === up.id) + 1 : 0, 0, n);
+  });
+  return out.sort((a, b) => (b.b || 0) - (a.b || 0));
+}
+function merge(base, mine, theirs, mid) {
+  const d = cp(theirs), B = cp(base), M = cp(mine), hit = [];
+  if (!mid) return { doc: d, hit };
+  for (const k of ["name", "place", "kind", "tagline", "story", "images"]) if (!same(B[k], M[k])) d[k] = M[k];
+  d.defenders = list(B.defenders, M.defenders, d.defenders, fields);
+  const my = (L) => L.find((x) => x.id === mid), i = d.members.findIndex((x) => x.id === mid);
+  if (i >= 0 && my(B.members) && my(M.members)) d.members[i] = fields(my(B.members), my(M.members), d.members[i]);
+  const gone = new Set(B.log.filter((l) => l.o === mid && !M.log.some((x) => x.id === l.id)).map((l) => l.id));
+  d.log = d.log.filter((l) => !gone.has(l.id));
+  const was = ids(roomsOf(B)), now = ids(roomsOf(M)), at = new Map(roomsOf(d).map((r) => [r.id, spot(r)])), mv = /* @__PURE__ */ new Set();
+  for (const k of ["specials", "basics"]) {
+    const all2 = mid === "*", own = (L) => L.filter((r) => all2 || r.o === mid), rest = d[k].filter((r) => !all2 && r.o !== mid);
+    d[k] = [...rest, ...list(own(B[k]), own(M[k]), own(d[k]).filter((r) => !was.has(r.id) || now.has(r.id)), fields, (n3, x) => all2 ? x : n3)];
+    const seq = theirs[k].map((r) => r.id), n = (r) => ((i2) => i2 < 0 ? 1e9 : i2)(seq.indexOf(r.id));
+    d[k].sort((p, q) => n(p) - n(q));
+  }
+  for (const r of roomsOf(d)) {
+    const b = was.get(r.id), m = now.get(r.id);
+    if (m && (!b || !same(spot(b), spot(m)))) {
+      [r.f, r.cells] = cp(spot(m));
+      mv.add(r);
+    } else if (at.has(r.id)) [r.f, r.cells] = at.get(r.id);
+  }
+  d.floors = floors(B.floors, M.floors, d.floors);
+  const wk = (w) => w.o + "|" + w.f + "|" + w.c, bw = new Set(B.walls.map(wk)), mw = new Set(M.walls.map(wk)), tw = new Set(d.walls.map(wk)), fresh = M.walls.filter((w) => !bw.has(wk(w)) && !tw.has(wk(w)));
+  d.walls = d.walls.filter((w) => !bw.has(wk(w)) || mw.has(wk(w)));
+  for (const f of theirs.floors) if (!d.floors.some((x) => x.id === f.id) && (d.walls.some((w) => w.f === f.id) || roomsOf(d).some((r) => r.f === f.id && r.cells.length))) d.floors.push(cp(f));
+  d.floors.sort((a, b) => (b.b || 0) - (a.b || 0));
+  const on = new Set(d.floors.map((f) => f.id)), used2 = new Set(d.walls.map((w) => w.f + "|" + w.c)), free = (f, cs) => on.has(f) && cs.every((c) => !used2.has(f + "|" + c)), put = (r) => r.cells.forEach((c) => used2.add(r.f + "|" + c)), off = (r) => {
+    r.f = "";
+    r.cells = [];
+  };
+  for (const r of roomsOf(d)) if (!mv.has(r)) {
+    if (r.cells.length && !free(r.f, r.cells)) {
+      off(r);
+      hit.push(nameOf2(r));
+    }
+    put(r);
+  }
+  for (const r of mv) {
+    if (r.cells.length && !free(r.f, r.cells)) {
+      hit.push(nameOf2(r));
+      const p = at.get(r.id);
+      if (p && p[1].length && free(...p)) [r.f, r.cells] = cp(p);
+      else off(r);
+    }
+    put(r);
+  }
+  for (const w of fresh) if (free(w.f, [w.c])) {
+    d.walls.push(w);
+    used2.add(w.f + "|" + w.c);
+  }
+  for (const f of d.floors) {
+    f.halls = f.halls.filter((c) => !used2.has(f.id + "|" + c));
+    f.stairs = f.stairs.filter((c) => !used2.has(f.id + "|" + cell(c)));
+  }
+  return { doc: d, hit };
+}
 
-// js/story.js
-var nameOf = (r) => r.key ? roomName(r) : basicName(r);
-var toCrew = (hire) => String(hire || "").split(/[,\n]/).map((x) => x.trim()).filter(Boolean).slice(0, 14).map((name) => ({ id: nid(), name: name.slice(0, 60), role: "", note: "", img: "" }));
-function mention(refs, rooms, text, from = 0) {
-  const L = text.split("\n"), taken = new Set(Object.values(refs).flatMap((o2) => o2.l));
-  for (let i = from, head = -1; i < L.length; i++) {
-    if (L[i].startsWith("👻 **")) head = i;
-    else if (!L[i].startsWith("- ")) head = -1;
-    if (!taken.has(i)) {
-      for (const r of rooms) if (L[i].includes(`**${nameOf(r)}**`)) {
-        const o2 = refs[r.id] = refs[r.id] || { n: nameOf(r), l: [], t: 0, g: 0 };
-        for (const k of [head, i]) if (k >= 0 && !o2.l.includes(k)) o2.l.push(k);
-      }
+// worker/live.js
+var cp2 = (o2) => JSON.parse(JSON.stringify(o2));
+var ids2 = (L) => new Map(L.map((x) => [x.id, x]));
+var FEED = 30;
+var MAX_MSG = 15e5;
+function editDraft(X, off, draft, mid, p, dm) {
+  const d = cp2(draft), O = ids2(roomsOf(off)), F = ids2(off.floors), again = (x, was, clean) => was && same(x, was) ? cp2(was) : clean();
+  if (p.floors) {
+    const c = ids2(X.cleanFloors(p.floors));
+    d.floors = [...c.values()].map((f) => again((p.floors || []).find((x) => x.id === f.id), F.get(f.id), () => f));
+  }
+  if (p.mine) {
+    const taken = new Set(roomsOf(d).filter((r) => r.o !== mid).map((r) => r.id)), seen = /* @__PURE__ */ new Set();
+    for (const [k, max] of [["specials", 8], ["basics", 60]]) {
+      const L = (Array.isArray(p.mine[k]) ? p.mine[k] : []).slice(0, max).filter((r) => r && X.isId(r.id) && !taken.has(r.id) && !seen.has(r.id) && seen.add(r.id)).map((r) => again(r, O.get(r.id), () => {
+        const was = O.get(r.id), n = k === "specials" ? X.cleanSpecial(r, mid, was, dm) : X.cleanBasic(r, mid, was);
+        if (!was) {
+          delete n.born;
+          if (n.key) n.haunted = !!ROOM[n.key].haunted;
+        }
+        return n;
+      }));
+      const at = new Map(d[k].map((r, i) => [r.id, i]));
+      d[k] = [...d[k].filter((r) => r.o !== mid), ...L].sort((a, b) => (at.get(a.id) ?? 1e9) - (at.get(b.id) ?? 1e9));
+    }
+    const by = {};
+    for (const w of (Array.isArray(p.mine.walls) ? p.mine.walls : []).slice(0, 3e3)) if (w && X.isId(w.f)) (by[w.f] = by[w.f] || []).push(w.c);
+    d.walls = [...d.walls.filter((w) => w.o !== mid), ...Object.keys(by).flatMap((f) => X.cells(by[f], 3e3).map((c) => ({ o: mid, f, c })))];
+  }
+  if (p.spots) {
+    const R2 = ids2(roomsOf(d));
+    for (const x of p.spots.slice(0, 700)) {
+      const r = x && R2.get(x.id);
+      if (!r || r.o === mid) continue;
+      r.cells = X.cells(x.cells, r.key ? 36 : X.SIZES[r.size] || 4);
+      r.f = r.cells.length && X.isId(x.f) ? x.f : "";
     }
   }
-  for (const o2 of Object.values(refs)) o2.l.sort((a, b) => a - b);
-  return refs;
+  return partsOf(X.finish({ ...off, ...d }, mid));
 }
-var all = (d) => [...d.specials, ...d.basics];
-var shape = (d) => JSON.stringify([d.floors, all(d).map((r) => [r.id, r.key || r.type, r.key ? sizeOf(r) : r.size, r.f, r.cells]), d.walls]);
-var hasPlan = (d) => d.floors.some((f) => drawn(d, f));
-var snapOf = (d) => ({
-  kind: d.kind,
-  floors: d.floors,
-  walls: d.walls,
-  members: d.members.map(({ id, char, level }) => ({ id, char, level })),
-  defenders: [],
-  basics: d.basics.map(({ id, o: o2, type, name, size, f, cells: cells2 }) => ({ id, o: o2, type, name, size, f, cells: cells2 })),
-  specials: d.specials.map(({ id, o: o2, key, vast, up, name, haunted, f, cells: cells2 }) => ({ id, o: o2, key, vast, ...up ? { up } : {}, name, haunted, opt: [], f, cells: cells2 }))
-});
-var metaOf = (d) => ({ fr: used(d) || frameOf(d), fl: d.floors.filter((f) => drawn(d, f)).length, lv: d.members.map((m) => [m.char, m.level]), wall: d.walls.length, rooms: all(d).map((r) => [r.id, nameOf(r), r.key ? sizeOf(r) : r.size, r.cells.length]) });
-var MAX_SNAPS = 60;
-var dayOf = (ts) => Math.floor((ts + 7 * 36e5) / 864e5);
-async function record(store, before, doc, now = Date.now()) {
-  if (!store.snaps || shape(before) === shape(doc) || !hasPlan(doc) && !hasPlan(before)) return;
-  const L = await store.snaps(doc.id), put = (n3, ts, d) => store.putSnap(doc.id, n3, ts, metaOf(d), snapOf(d)), last = L.at(-1);
-  let n = last ? last.n + 1 : 1;
-  if (!L.length && hasPlan(before) && dayOf(before.updated) !== dayOf(now)) {
-    await put(n, before.updated, before);
-    n++;
-  }
-  if (last && dayOf(last.ts) === dayOf(now)) n = last.n;
-  await put(n, now, doc);
-  if (L.length >= MAX_SNAPS && n !== last.n) {
-    let k = 1;
-    for (let i = 1; i < L.length - 1; i++) if (L[i + 1].ts - L[i - 1].ts < L[k + 1].ts - L[k - 1].ts) k = i;
-    await store.dropSnap(doc.id, L[k].n);
-  }
+function rebaseDraft(was, draft, now, members) {
+  const on = new Set(members), none = { members: [], log: [], defenders: [] }, d = merge({ ...none, ...was }, { ...none, ...draft }, { ...none, ...now }, "*").doc, O = ids2(roomsOf(was)), N2 = ids2(roomsOf(now)), ok = (r) => on.has(r.o) && !(O.has(r.id) && !N2.has(r.id));
+  return { floors: d.floors, basics: d.basics.filter(ok), specials: d.specials.filter(ok), walls: d.walls.filter((w) => on.has(w.o)) };
 }
+function dropDraft(off, draft, mid) {
+  const d = cp2(off), O = ids2(roomsOf(off)), used2 = /* @__PURE__ */ new Set([...off.walls.map((w) => w.f + "|" + w.c), ...roomsOf(off).flatMap((r) => r.cells.map((c) => r.f + "|" + c))]), on = new Set(off.floors.map((f) => f.id)), free = (f, cs) => on.has(f) && cs.every((c) => !used2.has(f + "|" + c));
+  for (const k of ["specials", "basics"]) {
+    const R2 = ids2(draft[k]);
+    d[k] = d[k].filter((r) => r.o === mid || R2.has(r.id)).map((r) => r.o === mid ? r : { ...cp2(R2.get(r.id)), f: r.f, cells: r.cells });
+    for (const r of draft[k]) if (r.o !== mid && !O.has(r.id)) {
+      const n = cp2(r);
+      if (free(n.f, n.cells)) n.cells.forEach((c) => used2.add(n.f + "|" + c));
+      else {
+        n.f = "";
+        n.cells = [];
+      }
+      d[k].push(n);
+    }
+  }
+  const has3 = new Set(off.walls.map((w) => w.o + w.f + w.c));
+  for (const w of draft.walls) if (w.o !== mid && !has3.has(w.o + w.f + w.c) && free(w.f, [w.c])) {
+    d.walls.push(cp2(w));
+    used2.add(w.f + "|" + w.c);
+  }
+  return partsOf(d);
+}
+function whatChanged(a, b) {
+  const out = [], hit = [], A = ids2(roomsOf(a)), B = ids2(roomsOf(b)), fa = ids2(a.floors), fb = ids2(b.floors);
+  let at = "";
+  const mv = [];
+  for (const r of B.values()) {
+    const o2 = A.get(r.id), n = nameOf2(r);
+    if (!o2) {
+      out.push(`เพิ่มห้อง ${n}`);
+      hit.push(r.id);
+      continue;
+    }
+    if (o2.f !== r.f || !same(o2.cells, r.cells)) {
+      hit.push(r.id);
+      at = r.f || o2.f;
+      mv.push(!o2.cells.length ? `วาง ${n}` : !r.cells.length ? `เก็บ ${n} ออกจากผัง` : o2.cells.length === r.cells.length ? `ย้าย ${n}` : `แก้รูป ${n}`);
+    } else if (!same(o2, r)) {
+      hit.push(r.id);
+      out.push(`แก้รายละเอียด ${n}`);
+    }
+  }
+  for (const r of A.values()) if (!B.has(r.id)) out.push(`รื้อห้อง ${nameOf2(r)}`);
+  if (mv.length > 3) out.unshift(`จัดผัง ${mv.length} ห้อง`);
+  else out.unshift(...mv);
+  for (const f of fb.values()) if (!fa.has(f.id)) out.push(`เพิ่ม${f.name}`);
+  else if (fa.get(f.id).name !== f.name) out.push(`ตั้งชื่อชั้นเป็น ${f.name}`);
+  for (const f of fa.values()) if (!fb.has(f.id)) out.push(`ลบ${f.name}`);
+  const w = b.walls.length - a.walls.length;
+  if (w) out.push(`${w > 0 ? "เพิ่ม" : "ลบ"}กำแพงป้องกัน ${Math.abs(w)} ช่อง`);
+  if (mv.length <= 3) {
+    const kinds = /* @__PURE__ */ new Set();
+    for (const f of fb.values()) {
+      const o2 = fa.get(f.id);
+      if (!o2 || same(o2, f)) continue;
+      const n = kinds.size;
+      if (!same(o2.stairs, f.stairs)) kinds.add("บันได");
+      else if (!same(o2.halls, f.halls)) kinds.add("ทางเดิน");
+      const pa = ids2(o2.art || []), pb = ids2(f.art || []);
+      for (const id of /* @__PURE__ */ new Set([...pa.keys(), ...pb.keys()])) {
+        const x = pa.get(id), y = pb.get(id);
+        if (same(x, y)) continue;
+        const z = y || x;
+        kinds.add(z.k === "c" || z.k === "g" ? "พื้นที่" : isOpen(z) ? "ประตูหรือหน้าต่าง" : z.k === "s" ? "ของตกแต่ง" : z.k === "t" ? "ข้อความ" : "โครงสร้าง");
+      }
+      if (!same(o2.fr, f.fr)) kinds.add("ขนาดแผ่นผัง");
+      if (kinds.size > n) at = at || f.id;
+    }
+    if (kinds.size && !mv.length) out.push(`แก้${[...kinds].slice(0, 3).join(", ")}`);
+  }
+  return { t: out.slice(0, 3).join(" · ") + (out.length > 3 ? ` และอีก ${out.length - 3} อย่าง` : ""), r: hit.slice(0, 40), f: at };
+}
+var num2 = (v, a, b) => Number.isFinite(v) ? Math.max(a, Math.min(b, Math.round(v * 100) / 100)) : null;
+var word = (v, n) => typeof v === "string" && /^[\w-]*$/.test(v) ? v.slice(0, n) : "";
+var makeLive = (X) => class Live {
+  constructor(state, env) {
+    this.s = state;
+    this.env = env;
+    this.q = Promise.resolve();
+    try {
+      state.setWebSocketAutoResponse(new WebSocketRequestResponsePair("ping", "pong"));
+    } catch {
+    }
+  }
+  /** ทำทีละอย่าง ไม่ให้การแก้สองคนสลับกันกลางทาง */
+  line(fn) {
+    const r = this.q.then(fn);
+    this.q = r.catch(() => {
+    });
+    return r;
+  }
+  say(o2, but) {
+    const t = JSON.stringify(o2);
+    for (const w of this.s.getWebSockets()) if (w !== but && w.deserializeAttachment()?.sid) try {
+      w.send(t);
+    } catch {
+    }
+  }
+  who() {
+    this.say({ t: "who", list: this.s.getWebSockets().map((w) => w.deserializeAttachment()).filter((a) => a?.sid).map(({ sid, mid, n, dm }) => ({ sid, mid, n, dm })) });
+  }
+  keep() {
+    return this.s.storage.put("m", JSON.stringify(this.m));
+  }
+  /** โหลดฐานจริง ถ้าเปลี่ยนไปจากที่ร่างนี้เริ่มไว้ ปรับร่างตาม คืนฐานจริง (null = ถูกลบ) */
+  async sync(id) {
+    if (!this.m) {
+      const t = await this.s.storage.get("m");
+      this.m = t ? JSON.parse(t) : null;
+    }
+    const row = await (await X.store(this.env)).get(id);
+    if (!row) {
+      this.m = null;
+      await this.s.storage.deleteAll();
+      return null;
+    }
+    const doc = upgrade(row.doc), off = partsOf(doc), m = this.m;
+    if (!m) {
+      this.m = { v: 1, updated: doc.updated, off, d: cp2(off), feed: [] };
+      await this.keep();
+    } else if (m.updated !== doc.updated) {
+      Object.assign(m, { d: rebaseDraft(m.off, m.d, off, doc.members.map((x) => x.id)), off, updated: doc.updated, v: m.v + 1 });
+      await this.keep();
+    }
+    return doc;
+  }
+  state(x) {
+    const { v, updated, d } = this.m;
+    return { t: "state", v, updated, d, ...x };
+  }
+  note(a, mid, c) {
+    const L = this.m.feed, l = L.at(-1), now = Date.now();
+    if (l && l.mid === mid && l.t === c.t && now - l.ts < 6e4) l.ts = now;
+    else L.push({ mid, n: a.n, t: c.t, r: c.r, f: c.f, ts: now });
+    this.m.feed = L.slice(-FEED);
+    return this.m.feed.at(-1);
+  }
+  async fetch(req) {
+    const [, , id, act] = new URL(req.url).pathname.split("/");
+    if (act === "live") {
+      const [a, b] = Object.values(new WebSocketPair());
+      this.s.acceptWebSocket(b);
+      b.serializeAttachment({ id });
+      return new Response(null, { status: 101, webSocket: a });
+    }
+    const W = this.s.getWebSockets();
+    if (!W.length) return new Response("0");
+    return this.line(async () => {
+      const doc = await this.sync(id);
+      if (!doc) {
+        this.say({ t: "gone" });
+        W.forEach((w) => {
+          try {
+            w.close(4004, "gone");
+          } catch {
+          }
+        });
+        return new Response("gone");
+      }
+      for (const w of W) {
+        const a = w.deserializeAttachment();
+        if (!a?.sid) continue;
+        const me = doc.members.find((m) => m.uid === a.uid);
+        if (!me && !a.dm) {
+          try {
+            w.close(4003, "out");
+          } catch {
+          }
+        } else if ((me?.id || "") !== a.mid) w.serializeAttachment({ ...a, mid: me?.id || "" });
+      }
+      this.say(this.state({ saved: 1 }));
+      this.who();
+      return new Response("ok");
+    });
+  }
+  webSocketMessage(ws, msg) {
+    return this.line(async () => {
+      try {
+        await this.hear(ws, msg);
+      } catch (e) {
+        console.error("live " + (e && e.stack));
+      }
+    });
+  }
+  async hear(ws, msg) {
+    if (typeof msg !== "string" || msg.length > MAX_MSG) return;
+    let j;
+    try {
+      j = JSON.parse(msg) || {};
+    } catch {
+      return;
+    }
+    const a = ws.deserializeAttachment() || {}, send = (o2) => ws.send(JSON.stringify(o2));
+    if (j.t === "hi") {
+      const u = await X.verify(j.token, this.env.SESSION_SECRET, "session"), doc2 = u && await this.sync(a.id), me = doc2 && doc2.members.find((m) => m.uid === u.uid);
+      if (!doc2 || !me && !u.dm) return ws.close(4003, "no");
+      const sid = X.newId(8);
+      ws.serializeAttachment({ id: a.id, sid, uid: u.uid, dm: !!u.dm, mid: me ? me.id : "", n: X.str(me ? me.char : u.name, 60) });
+      send(this.state({ sid, feed: this.m.feed }));
+      return this.who();
+    }
+    if (!a.sid) return;
+    if (j.t === "at") return this.say({ t: "at", sid: a.sid, f: word(j.f, 20), x: num2(j.x, -300, 300), y: num2(j.y, -300, 300), tool: word(j.tool, 12), sel: word(j.sel, 20), tab: word(j.tab, 8) }, ws);
+    if (j.t !== "edit" && j.t !== "drop") return;
+    const doc = await this.sync(a.id);
+    if (!doc) return;
+    const mid = a.dm && X.isId(j.as) && doc.members.some((m) => m.id === j.as) ? j.as : a.mid;
+    if (!mid || !doc.members.some((m) => m.id === mid)) return;
+    if (j.t === "edit" && j.v !== this.m.v) return send(this.state({ stale: 1 }));
+    let d;
+    try {
+      d = j.t === "drop" ? dropDraft(this.m.off, this.m.d, mid) : editDraft(X, { ...doc, ...this.m.off }, this.m.d, mid, j.p || {}, a.dm);
+    } catch (e) {
+      return send({ t: "no", code: e.code || "server" });
+    }
+    const c = j.t === "drop" ? { t: "ทิ้งร่างที่ยังไม่ได้บันทึก", r: [], f: "" } : whatChanged(this.m.d, d);
+    this.m.d = d;
+    this.m.v++;
+    const n = c.t ? this.note(a, mid, c) : null;
+    await this.keep();
+    send(this.state({ [j.t === "drop" ? "dropped" : "ack"]: 1, note: n }));
+    this.say(this.state({ by: a.sid, note: n }), ws);
+  }
+  webSocketClose(ws) {
+    ws.serializeAttachment(null);
+    try {
+      ws.close();
+    } catch {
+    }
+    this.who();
+  }
+  webSocketError(ws) {
+    this.webSocketClose(ws);
+  }
+};
 
 // js/guide.js
 var GUIDE_TITLE = "📌 วิธีใช้เว็บ Halcyon Bastion (มีตัวอย่าง)";
@@ -1350,7 +1799,7 @@ var GUIDE = [
 1. กด **สร้าง Bastion** ใส่ชื่อฐาน เลือก Character ของตัวเอง ตรวจ Level และเลือกที่ตั้ง
 2. แท็บ **ห้อง** เลือก Special Facility และ Basic Facility ฟรี 2 ห้อง
 3. แท็บ **ผัง** กดให้เว็บจัดห้องทั้งหลัง หรือวาดเอง
-4. กด **บันทึก** แถบล่างของจอ
+4. กด **บันทึกจริง** แถบล่างของจอ
 5. แท็บ **Bastion turn** สั่งงานฐานเมื่อมี DT
 
 **เว็บทำให้**
@@ -1395,7 +1844,7 @@ var GUIDE = [
 
 **ปุ่มช่วย** Ctrl+Z เลิกทำ / กด Space ค้างแล้วขยับเมาส์เพื่อเลื่อน / ล้อเมาส์หรือสองนิ้วเพื่อซูม / คลิกขวาเปิดเมนู / ลูกศรขยับสิ่งที่เลือก
 
-**อย่าลืมกดบันทึก** ถ้ามีค่าก่อสร้าง เว็บจะสรุป GP กับ DT ให้ดูก่อน แล้ว Tally โพสต์ลงโพสต์ของฐาน` },
+**อย่าลืมกดบันทึกจริง** ก่อนกด ทุกอย่างเป็นแค่ร่าง ถ้ามีค่าก่อสร้าง เว็บจะสรุป GP กับ DT ให้ดูก่อน แล้ว Tally โพสต์ลงโพสต์ของฐาน` },
   { t: "3️⃣ ทำ Bastion turn", b: `1 turn ใช้ 7 DT ทุกห้องสั่ง Order ได้ห้องละ 1 อย่าง ทำได้ทุกเมื่อที่มี DT
 
 1. แท็บ **Bastion turn** กดปุ่ม Order ใต้ห้องที่อยากสั่ง
@@ -1407,12 +1856,15 @@ var GUIDE = [
 **ควรรู้**
 - Order ที่ใช้เวลานานกว่า 7 วัน เว็บคิดจำนวน turn ให้ และห้องอื่นสั่ง Order เพิ่มได้ครบทุก turn ที่จ่าย
 - กด **สั่งเหมือน turn ที่แล้ว** ได้ถ้าจะทำแบบเดิม
-- ต้องกดบันทึกการแก้ฐานก่อน ถึงจะทำ turn ได้
+- ถ้าห้องของคุณยังเป็นร่าง ต้องกดบันทึกจริงก่อน ถึงจะทำ turn ได้
 - กดทำ turn แล้วย้อนกลับไม่ได้ ถ้ากดผิดให้แจ้ง DM` },
   { t: "4️⃣ ฐานที่แชร์กันและฐานผีสิง", b: `**ชวนเพื่อนเข้าฐาน**
 - คนสร้างฐานไปที่แท็บ **ตั้งค่า** กด **คัดลอกลิงก์ชวน** แล้วส่งให้เพื่อน อยู่ด้วยกันได้สูงสุด 8 คน
-- แต่ละคนแก้ห้องและทำ turn ได้เฉพาะของตัวเอง ใช้ DT ของตัวเอง ไม่ต้องรอกัน
-- ผัง พื้นที่ และของตกแต่งเป็นของทุกคนในฐาน ส่วน Defender ใช้ร่วมกัน
+- ทุกคนช่วยกันวาดผังได้ วาด ย้าย หรือสั่งจัดทั้งหลังให้ห้องของเพื่อนได้ด้วย และเห็นสดว่าใครกำลังแก้อะไร
+- สิ่งที่วาดเป็น **ร่าง** ก่อนเสมอ เพื่อนในฐานเห็นทันทีและเปิดใหม่ก็ยังอยู่ แต่ยังไม่คิดเงินและไม่โพสต์ลง Discord จนกว่าจะกด **บันทึกจริง**
+- ห้องใหม่และกำแพงของใคร คนนั้นต้องกดบันทึกจริงเอง ส่วนผังที่วาดร่วมกัน ใครกดก็ได้
+- รายละเอียดห้อง กำแพงป้องกัน และ Bastion turn แก้ได้เฉพาะของตัวเอง ใช้ DT ของตัวเอง ไม่ต้องรอกัน
+- Defender ใช้ร่วมกันทั้งฐาน
 - Character ของ Player คนเดียวกันอยู่ฐานเดียวกันไม่ได้
 
 **ฐานผีสิง**
@@ -1424,7 +1876,7 @@ var GUIDE = [
 **ดูย้อนหลัง** แท็บ **บันทึก** มีทุกการก่อสร้างและทุก turn พร้อมภาพการเติบโตของฐาน ส่วนประวัติของแต่ละห้องกดดูได้จากการ์ดห้อง` },
   { t: "❓ ปัญหาที่พบบ่อย", b: `**เข้าสู่ระบบไม่ได้** ตรวจว่า Discord ในเบราว์เซอร์เป็นบัญชีที่อยู่ในเซิร์ฟเวอร์นี้
 **ผังไม่ขึ้นใน Discord** เปิดแท็บภาพรวมแล้วกด **ส่งอัปเดตไป Discord**
-**ขึ้นว่ามีคนอื่นแก้ฐานนี้ไปก่อน** เพื่อนในฐานบันทึกพร้อมกัน โหลดหน้าใหม่แล้วแก้อีกครั้ง
+**ขึ้นว่าห้องชนกับของที่เพื่อนวางไว้** วางห้องทับที่กันพอดี ย้ายห้องนั้นไปที่ว่างแล้วบันทึกอีกครั้ง
 **หน้าเว็บไม่เหมือนในวิธีใช้** กด Ctrl+F5 เพื่อโหลดรุ่นล่าสุด
 **เคยเปิดโพสต์ของฐานเองไว้แล้ว** สร้างฐานเดิมในเว็บได้ Tally จะเปิดโพสต์ใหม่ให้ แล้วปิดโพสต์เก่า
 **สร้างฐานผิด** ลบได้ที่แท็บตั้งค่า ฐานที่ลบแล้วกู้คืนไม่ได้
@@ -1484,8 +1936,8 @@ function headPayload(doc, link, files = []) {
     footer: { text: files[0] ? `ผัง: ${files[0].name} · อัปเดตเองทุกครั้งที่แก้ฐานในเว็บ` : "อัปเดตเองทุกครั้งที่แก้ฐานในเว็บ" },
     timestamp: new Date(doc.updated).toISOString()
   }, ...files.slice(1).map((f, i) => ({ title: cut(`ผัง: ${f.name}`, 250), color: GOLD, image: { url: `attachment://plan-${i + 1}.png` } }))];
-  const ids = doc.members.map((m) => m.uid).filter((x) => /^\d{5,25}$/.test(x));
-  return { content: ids.map((x) => `<@${x}>`).join(" "), embeds, attachments: files.map((f, id) => ({ id, filename: `plan-${id}.png` })), allowed_mentions: { users: ids } };
+  const ids3 = doc.members.map((m) => m.uid).filter((x) => /^\d{5,25}$/.test(x));
+  return { content: ids3.map((x) => `<@${x}>`).join(" "), embeds, attachments: files.map((f, id) => ({ id, filename: `plan-${id}.png` })), allowed_mentions: { users: ids3 } };
 }
 function logPayload(doc, l) {
   const m = doc.members.find((x) => x.id === l.o);
@@ -1583,7 +2035,7 @@ async function goodbye(env, doc) {
 var sample_default = { "ver": 3, "doc": { "id": "sampleelm", "name": "บ้านเงาเอล์ม", "place": "elmshade-wood", "location": "Elmshade Wood (ป่าเอล์มเชด)", "kind": "land", "tagline": "บ้านไม้สองชั้นที่มีกลิ่นสมุนไพรทั้งปี และมีโพรงถ้ำซ่อนอยู่หลังห้องเก็บของใต้ดิน", "story": "บ้านหลังนี้เคยเป็นที่พักของหัวหน้าคนงานตัดไม้จาก Elmsgate (เอล์มสเกต) พอคนงานย้ายไปตัดไม้ลึกเข้าไปใน Elmshade Wood (ป่าเอล์มเชด) บ้านก็ถูกทิ้งร้าง จน Maren Holloway (มาเรน ฮอลโลเวย์) มาเจอระหว่างเดินทางกลับจากภารกิจ และให้ The Halcyon Society ช่วยจัดการเรื่องที่ดินให้\n\nชั้นล่างเป็นส่วนที่ทุกคนใช้ร่วมกัน ประตูหน้าเปิดเข้าโถงระหว่างห้องรับแขกกับห้องสมุด เดินต่อไปถึงโรงงานช่าง ห้องอาหาร และครัว ฝั่งตะวันออกมีเรือนกระจกต่อจากตัวบ้าน ส่วนแปลงสมุนไพรอยู่ทางตะวันตกในรั้วไม้ที่กันกวางไว้ได้บ้างไม่ได้บ้าง\n\nชั้นบนเป็นห้องนอนกับมุมอ่านหนังสือ เปิดประตูออกไปเป็นระเบียงหินที่มองเห็นยอดเอล์มทั้งแนว\n\nตอนขยายห้องเก็บของใต้ดิน คนงานขุดทะลุไปเจอโพรงถ้ำที่มีแอ่งน้ำใสและเห็ดเรืองแสง ปลายอีกด้านมีบันไดลิงขึ้นไปโผล่กลางป่า Maren ใช้เป็นทางลับออกจากบ้าน และยังไม่ได้บอกใครว่ารอยเท้าเล็ก ๆ ริมแอ่งน้ำนั้นไม่ใช่ของคนในบ้าน", "images": [], "hauntedStart": false, "founder": "4u3hz8wyyf", "members": [{ "id": "4u3hz8wyyf", "uid": "1", "dname": "ผู้เล่น A", "avatar": "", "folk": [{ "id": "smp0200", "name": "Old Wick", "role": "แขกประจำ", "note": "นักเล่าเรื่องที่แวะมาพักทุกต้นเดือน และยังไม่เคยเล่าเรื่องเดิมซ้ำ", "img": "" }], "char": "Maren Holloway", "level": 9, "freeLevel": 9, "freeUsed": 45, "freeDone": true, "last": [{ "sid": "smp0184", "i": 0, "v": { "item": "Longbow", "price": 50 } }, { "sid": "smp0184", "i": 0, "v": { "item": "Studded Leather Armor", "price": 45 } }, { "sid": "smp0190", "i": 0, "v": {} }, { "sid": "smp0190", "i": 0, "v": {} }, { "sid": "smp0188", "i": 0, "v": {} }, { "sid": "smp0186", "i": 0, "v": { "topic": "ประวัติของ Elmshade Wood" } }] }], "invite": "k9df26pz7h5pub73", "floors": [{ "id": "smpbase1", "name": "ใต้ดิน 1", "halls": ["3,1", "4,1", "5,1", "6,1", "7,1", "8,1", "9,1"], "stairs": ["8,2,s", "8,3,s"], "doors": [], "art": [{ "id": "smp0160", "k": "s", "p": [-60, 60], "m": "mushroom", "w": 10, "r": 0, "o": 1 }, { "id": "smp0161", "k": "s", "p": [-54, 46], "m": "mushroom", "w": 7, "r": 0, "o": 1 }, { "id": "smp0162", "k": "s", "p": [-86, 2], "m": "mushroom", "w": 9, "r": 0, "o": 1 }, { "id": "smp0163", "k": "s", "p": [-120, 46], "m": "mushroom", "w": 8, "r": 0, "o": 1 }, { "id": "smp0164", "k": "s", "p": [-60, 6], "m": "stalag", "w": 12, "r": 0, "o": 1 }, { "id": "smp0165", "k": "s", "p": [-112, 62], "m": "stalag", "w": 10, "r": 0, "o": 1 }, { "id": "smp0166", "k": "s", "p": [-121, 20], "m": "crystal", "w": 12, "r": 0, "o": 1 }, { "id": "smp0167", "k": "s", "p": [-131, -16], "m": "crystal", "w": 9, "r": 0, "o": 1 }, { "id": "smp0168", "k": "s", "p": [-34, 6], "m": "ore", "w": 13, "r": 0, "o": 1 }, { "id": "smp0169", "k": "s", "p": [-154, -14], "m": "ore", "w": 11, "r": 0, "o": 1 }, { "id": "smp0170", "k": "s", "p": [6, 25], "m": "beam", "w": 19, "r": 70, "o": 1 }, { "id": "smp0171", "k": "s", "p": [-32, 39], "m": "beam", "w": 19, "r": 95, "o": 1 }, { "id": "smp0172", "k": "s", "p": [-142, -52], "m": "ladder", "w": 11, "r": 0, "o": 1 }, { "id": "smp0173", "k": "s", "p": [36, 13], "m": "torch", "w": 8, "r": 0, "o": 1 }, { "id": "smp0174", "k": "s", "p": [66, 13], "m": "torch", "w": 8, "r": 0, "o": 1 }, { "id": "smp0175", "k": "s", "p": [-90, 44], "m": "boat", "w": 19, "r": 25, "o": 1 }, { "id": "smp0176", "k": "s", "p": [46, 25], "m": "barrel", "w": 8, "r": 0, "o": 1 }, { "id": "smp0177", "k": "s", "p": [54, 25], "m": "barrel", "w": 8, "r": 0, "o": 1 }, { "id": "smp0178", "k": "s", "p": [46, 35], "m": "crate", "w": 8, "r": 0, "o": 1 }, { "id": "smp0179", "k": "t", "p": [-94, 31], "w": 6, "t": "แอ่งน้ำใส", "o": 1 }, { "id": "smp0180", "k": "t", "p": [-112, -56], "w": 6, "t": "ทางลับขึ้นไปในป่า", "o": 1 }, { "id": "smp0197", "k": "c", "m": "cave", "p": [-15, -6, 1, -15, -5, 2, -15, -4, 2, -15, -3, 2, -14, -2, 2, -14, -1, 8, -13, 0, 1, -9, 0, 4, -13, 1, 9, 1, 1, 3, -13, 2, 2, -8, 2, 4, -2, 2, 5, -13, 3, 1, -7, 3, 8, -13, 4, 2, -7, 4, 5, -12, 5, 1, -7, 5, 3, -12, 6, 3, -6, 6, 1, -10, 7, 1, -8, 7, 2], "o": 1 }, { "id": "smp0198", "k": "c", "m": "water", "p": [-11, 2, 3, -12, 3, 5, -11, 4, 4, -11, 5, 4], "o": 1 }, { "id": "smp0199", "k": "c", "m": "moss", "p": [-12, 0, 3, -9, 6, 3, -9, 7, 1], "o": 1 }, { "id": "ujpuy3xkqw", "k": "s", "p": [45, 20], "m": "door", "w": 10, "r": 0, "e": 1, "o": 1 }], "b": 1 }, { "id": "c52wreeas5", "name": "ชั้น 1", "halls": ["0,4", "1,4", "2,4", "3,4", "4,4", "5,4", "6,4", "7,4", "8,4", "9,4", "4,5", "5,5", "4,6", "5,6", "4,7", "5,7", "4,8", "5,8"], "stairs": ["8,2,s", "8,3,s", "9,2,n", "9,3,n"], "doors": [], "art": [{ "id": "smp0069", "k": "l", "p": [156, 110, 198, 110, 198, 136, 156, 136], "m": "wood", "f": "wood", "z": 1 }, { "id": "smp0070", "k": "l", "p": [-36, 56, -20, 56, -20, -6, -76, -6, -76, 56, -54, 56], "m": "fence" }, { "id": "smp0071", "k": "s", "p": [136, 94], "m": "well", "w": 16, "r": 0, "o": 0 }, { "id": "smp0072", "k": "s", "p": [-30, 136], "m": "fire", "w": 15, "r": 0, "o": 0 }, { "id": "smp0073", "k": "s", "p": [-48, 130], "m": "rock", "w": 10, "r": 40, "o": 0 }, { "id": "smp0074", "k": "s", "p": [-13, 132], "m": "rock", "w": 9, "r": 110, "o": 0 }, { "id": "smp0075", "k": "s", "p": [-32, 154], "m": "rock", "w": 9, "r": 200, "o": 0 }, { "id": "smp0076", "k": "s", "p": [154, 32], "m": "rock", "w": 12, "r": 20, "o": 0 }, { "id": "smp0077", "k": "s", "p": [163, 74], "m": "rock", "w": 9, "r": 80, "o": 0 }, { "id": "smp0078", "k": "s", "p": [206, 10], "m": "rock", "w": 14, "r": 150, "o": 0 }, { "id": "smp0079", "k": "s", "p": [-124, -86], "m": "crystal", "w": 13, "r": 0, "o": 0 }, { "id": "smp0080", "k": "s", "p": [36, 110], "m": "lamp", "w": 10, "r": 0, "o": 0 }, { "id": "smp0081", "k": "s", "p": [66, 110], "m": "lamp", "w": 10, "r": 0, "o": 0 }, { "id": "smp0082", "k": "s", "p": [183, 73], "m": "boat", "w": 26, "r": 82, "o": 0 }, { "id": "smp0083", "k": "s", "p": [127, 12], "m": "crate", "w": 9, "r": 10, "o": 0 }, { "id": "smp0084", "k": "s", "p": [128, 24], "m": "barrel", "w": 8, "r": 0, "o": 0 }, { "id": "smp0085", "k": "t", "p": [-60, -96], "w": 15, "t": "Elmshade Wood", "o": 0 }, { "id": "smp0086", "k": "t", "p": [204, 90], "w": 9, "t": "ลำธาร", "o": 0 }, { "id": "smp0087", "k": "t", "p": [84, 184], "w": 9, "t": "ไป Elmsgate", "o": 0 }, { "id": "smp0088", "k": "t", "p": [-142, -38], "w": 8, "t": "ทางลับจากถ้ำ", "o": 0 }, { "id": "smp0089", "k": "s", "p": [-142, -52], "m": "ladder", "w": 11, "r": 0, "o": 0 }, { "id": "smp0001", "k": "s", "p": [-135, 75], "m": "tree", "w": 20, "r": 75, "o": 0 }, { "id": "smp0002", "k": "s", "p": [-119, 53], "m": "tree", "w": 20, "r": 270, "o": 0 }, { "id": "smp0003", "k": "s", "p": [-110, 36], "m": "tree", "w": 23, "r": 228, "o": 0 }, { "id": "smp0004", "k": "s", "p": [-101, 16], "m": "tree", "w": 20, "r": 254, "o": 0 }, { "id": "smp0005", "k": "s", "p": [-94, -3], "m": "tree", "w": 23, "r": 168, "o": 0 }, { "id": "smp0006", "k": "s", "p": [-90, 3], "m": "tree", "w": 18, "r": 184, "o": 0 }, { "id": "smp0007", "k": "s", "p": [-86, -16], "m": "tree", "w": 23, "r": 207, "o": 0 }, { "id": "smp0008", "k": "s", "p": [-81, -32], "m": "tree", "w": 20, "r": 120, "o": 0 }, { "id": "smp0009", "k": "s", "p": [-81, -42], "m": "tree", "w": 18, "r": 107, "o": 0 }, { "id": "smp0010", "k": "s", "p": [-67, -47], "m": "tree", "w": 26, "r": 200, "o": 0 }, { "id": "smp0011", "k": "s", "p": [-46, -45], "m": "tree", "w": 17, "r": 98, "o": 0 }, { "id": "smp0012", "k": "s", "p": [-29, -54], "m": "tree", "w": 21, "r": 69, "o": 0 }, { "id": "smp0013", "k": "s", "p": [-16, -61], "m": "tree", "w": 20, "r": 123, "o": 0 }, { "id": "smp0014", "k": "s", "p": [1, -50], "m": "tree", "w": 22, "r": 59, "o": 0 }, { "id": "smp0015", "k": "s", "p": [17, -56], "m": "tree", "w": 20, "r": 152, "o": 0 }, { "id": "smp0016", "k": "s", "p": [35, -53], "m": "tree", "w": 23, "r": 83, "o": 0 }, { "id": "smp0017", "k": "s", "p": [60, -53], "m": "tree", "w": 25, "r": 228, "o": 0 }, { "id": "smp0018", "k": "s", "p": [61, -52], "m": "tree", "w": 22, "r": 248, "o": 0 }, { "id": "smp0019", "k": "s", "p": [84, -54], "m": "tree", "w": 23, "r": 90, "o": 0 }, { "id": "smp0020", "k": "s", "p": [99, -56], "m": "tree", "w": 20, "r": 140, "o": 0 }, { "id": "smp0021", "k": "s", "p": [120, -51], "m": "tree", "w": 18, "r": 294, "o": 0 }, { "id": "smp0022", "k": "s", "p": [125, -57], "m": "tree", "w": 18, "r": 28, "o": 0 }, { "id": "smp0023", "k": "s", "p": [154, -54], "m": "tree", "w": 23, "r": 51, "o": 0 }, { "id": "smp0024", "k": "s", "p": [166, -45], "m": "tree", "w": 18, "r": 331, "o": 0 }, { "id": "smp0025", "k": "s", "p": [-141, 114], "m": "pine", "w": 22, "r": 326, "o": 0 }, { "id": "smp0026", "k": "s", "p": [-137, 84], "m": "pine", "w": 14, "r": 89, "o": 0 }, { "id": "smp0027", "k": "s", "p": [-139, 58], "m": "pine", "w": 19, "r": 83, "o": 0 }, { "id": "smp0028", "k": "s", "p": [-127, 40], "m": "pine", "w": 20, "r": 85, "o": 0 }, { "id": "smp0029", "k": "s", "p": [-122, 22], "m": "pine", "w": 17, "r": 321, "o": 0 }, { "id": "smp0030", "k": "s", "p": [-126, 1], "m": "pine", "w": 14, "r": 328, "o": 0 }, { "id": "smp0031", "k": "s", "p": [-116, -18], "m": "pine", "w": 15, "r": 324, "o": 0 }, { "id": "smp0032", "k": "s", "p": [-117, -41], "m": "pine", "w": 19, "r": 244, "o": 0 }, { "id": "smp0033", "k": "s", "p": [-115, -58], "m": "pine", "w": 16, "r": 203, "o": 0 }, { "id": "smp0034", "k": "s", "p": [-94, -58], "m": "pine", "w": 20, "r": 257, "o": 0 }, { "id": "smp0035", "k": "s", "p": [-66, -73], "m": "pine", "w": 15, "r": 330, "o": 0 }, { "id": "smp0036", "k": "s", "p": [-47, -72], "m": "pine", "w": 22, "r": 13, "o": 0 }, { "id": "smp0037", "k": "s", "p": [-16, -76], "m": "pine", "w": 22, "r": 343, "o": 0 }, { "id": "smp0038", "k": "s", "p": [7, -81], "m": "pine", "w": 16, "r": 261, "o": 0 }, { "id": "smp0039", "k": "s", "p": [32, -82], "m": "pine", "w": 16, "r": 145, "o": 0 }, { "id": "smp0040", "k": "s", "p": [56, -81], "m": "pine", "w": 17, "r": 223, "o": 0 }, { "id": "smp0041", "k": "s", "p": [79, -84], "m": "pine", "w": 20, "r": 152, "o": 0 }, { "id": "smp0042", "k": "s", "p": [77, -84], "m": "pine", "w": 22, "r": 357, "o": 0 }, { "id": "smp0043", "k": "s", "p": [105, -76], "m": "pine", "w": 22, "r": 71, "o": 0 }, { "id": "smp0044", "k": "s", "p": [129, -83], "m": "pine", "w": 18, "r": 200, "o": 0 }, { "id": "smp0045", "k": "s", "p": [155, -72], "m": "pine", "w": 18, "r": 67, "o": 0 }, { "id": "smp0046", "k": "s", "p": [-111, 116], "m": "bush", "w": 11, "r": 187, "o": 0 }, { "id": "smp0047", "k": "s", "p": [-103, 98], "m": "bush", "w": 11, "r": 130, "o": 0 }, { "id": "smp0048", "k": "s", "p": [-94, 71], "m": "bush", "w": 9, "r": 195, "o": 0 }, { "id": "smp0049", "k": "s", "p": [-95, 62], "m": "bush", "w": 9, "r": 84, "o": 0 }, { "id": "smp0050", "k": "s", "p": [-86, 37], "m": "bush", "w": 8, "r": 278, "o": 0 }, { "id": "smp0051", "k": "s", "p": [-79, 20], "m": "bush", "w": 12, "r": 245, "o": 0 }, { "id": "smp0052", "k": "s", "p": [-73, -13], "m": "bush", "w": 11, "r": 216, "o": 0 }, { "id": "smp0053", "k": "s", "p": [-38, -32], "m": "bush", "w": 7, "r": 48, "o": 0 }, { "id": "smp0054", "k": "s", "p": [-18, -40], "m": "bush", "w": 8, "r": 3, "o": 0 }, { "id": "smp0055", "k": "s", "p": [15, -30], "m": "bush", "w": 8, "r": 48, "o": 0 }, { "id": "smp0056", "k": "s", "p": [37, -32], "m": "bush", "w": 8, "r": 164, "o": 0 }, { "id": "smp0057", "k": "s", "p": [72, -36], "m": "bush", "w": 10, "r": 278, "o": 0 }, { "id": "smp0058", "k": "s", "p": [93, -37], "m": "bush", "w": 7, "r": 82, "o": 0 }, { "id": "smp0059", "k": "s", "p": [-9, 108], "m": "flower", "w": 5, "r": 333, "o": 0 }, { "id": "smp0060", "k": "s", "p": [-3, 99], "m": "flower", "w": 5, "r": 216, "o": 0 }, { "id": "smp0061", "k": "s", "p": [2, 98], "m": "flower", "w": 5, "r": 232, "o": 0 }, { "id": "smp0062", "k": "s", "p": [16, 103], "m": "flower", "w": 7, "r": 27, "o": 0 }, { "id": "smp0063", "k": "s", "p": [23, 101], "m": "flower", "w": 4, "r": 2, "o": 0 }, { "id": "smp0064", "k": "s", "p": [68, 99], "m": "flower", "w": 5, "r": 332, "o": 0 }, { "id": "smp0065", "k": "s", "p": [81, 106], "m": "flower", "w": 5, "r": 307, "o": 0 }, { "id": "smp0066", "k": "s", "p": [92, 106], "m": "flower", "w": 6, "r": 205, "o": 0 }, { "id": "smp0067", "k": "s", "p": [94, 102], "m": "flower", "w": 6, "r": 178, "o": 0 }, { "id": "smp0068", "k": "s", "p": [106, 105], "m": "flower", "w": 6, "r": 227, "o": 0 }, { "id": "smp0090", "k": "l", "p": [0, 0, 100, 0, 100, 90, 0, 90], "m": "wall", "f": "wood", "z": 1 }, { "id": "smp0091", "k": "l", "p": [34, 90, 66, 90, 66, 102, 34, 102], "m": "wood", "f": "wood", "z": 1 }, { "id": "smp0092", "k": "s", "p": [50, 90], "m": "ddoor", "w": 20, "r": 0, "o": 1 }, { "id": "smp0093", "k": "s", "p": [0, 70], "m": "door", "w": 10, "r": 90, "o": 1 }, { "id": "smp0094", "k": "s", "p": [16, 90], "m": "window", "w": 10, "r": 0, "o": 1 }, { "id": "smp0095", "k": "s", "p": [84, 90], "m": "window", "w": 10, "r": 0, "o": 1 }, { "id": "smp0096", "k": "s", "p": [0, 16], "m": "window", "w": 10, "r": 90, "o": 1 }, { "id": "smp0097", "k": "s", "p": [58, 0], "m": "window", "w": 10, "r": 0, "o": 1 }, { "id": "smp0098", "k": "s", "p": [20, 0], "m": "window", "w": 10, "r": 0, "o": 1 }, { "id": "smp0099", "k": "s", "p": [8, 8], "m": "anvil", "w": 10, "r": 0, "o": 1 }, { "id": "smp0100", "k": "s", "p": [32, 8], "m": "gear", "w": 10, "r": 0, "o": 1 }, { "id": "smp0101", "k": "s", "p": [20, 32], "m": "table", "w": 17, "r": 0, "o": 1 }, { "id": "smp0102", "k": "s", "p": [7, 32], "m": "crate", "w": 8, "r": 0, "o": 1 }, { "id": "smp0103", "k": "s", "p": [60, 31], "m": "table", "w": 20, "r": 0, "o": 1 }, { "id": "smp0104", "k": "s", "p": [51, 8], "m": "chair", "w": 6, "r": 0, "o": 1 }, { "id": "smp0105", "k": "s", "p": [69, 8], "m": "chair", "w": 6, "r": 0, "o": 1 }, { "id": "smp0106", "k": "s", "p": [86, 6], "m": "hearth", "w": 11, "r": 0, "o": 1 }, { "id": "smp0107", "k": "s", "p": [96, 16], "m": "barrel", "w": 6, "r": 0, "o": 1 }, { "id": "smp0108", "k": "s", "p": [6, 82], "m": "hearth", "w": 11, "r": 270, "o": 1 }, { "id": "smp0109", "k": "s", "p": [31, 58], "m": "round", "w": 14, "r": 0, "o": 1 }, { "id": "smp0110", "k": "s", "p": [96, 59], "m": "shelf", "w": 16, "r": 90, "o": 1 }, { "id": "smp0111", "k": "s", "p": [96, 76], "m": "shelf", "w": 16, "r": 90, "o": 1 }, { "id": "smp0112", "k": "s", "p": [70, 54], "m": "shelf", "w": 16, "r": 0, "o": 1 }, { "id": "smp0113", "k": "s", "p": [70, 82], "m": "chair", "w": 7, "r": 180, "o": 1 }, { "id": "smp0114", "k": "s", "p": [50, 76], "m": "rug", "w": 17, "r": 90, "o": 1 }, { "id": "smp0115", "k": "s", "p": [107, 12], "m": "bush", "w": 8, "r": 30, "o": 1 }, { "id": "smp0116", "k": "s", "p": [114, 22], "m": "flower", "w": 6, "r": 0, "o": 1 }, { "id": "smp0117", "k": "s", "p": [106, 66], "m": "mushroom", "w": 7, "r": 0, "o": 1 }, { "id": "smp0118", "k": "s", "p": [114, 72], "m": "flower", "w": 6, "r": 40, "o": 1 }, { "id": "smp0119", "k": "s", "p": [120, 20], "m": "window", "w": 14, "r": 90, "o": 1 }, { "id": "smp0120", "k": "s", "p": [120, 60], "m": "window", "w": 14, "r": 90, "o": 1 }, { "id": "smp0121", "k": "s", "p": [-64, 10], "m": "bush", "w": 7, "r": 0, "o": 1 }, { "id": "smp0122", "k": "s", "p": [-52, 10], "m": "bush", "w": 7, "r": 60, "o": 1 }, { "id": "smp0123", "k": "s", "p": [-40, 10], "m": "bush", "w": 7, "r": 120, "o": 1 }, { "id": "smp0124", "k": "s", "p": [-64, 38], "m": "flower", "w": 6, "r": 0, "o": 1 }, { "id": "smp0125", "k": "s", "p": [-52, 38], "m": "flower", "w": 6, "r": 30, "o": 1 }, { "id": "smp0126", "k": "s", "p": [-40, 38], "m": "flower", "w": 6, "r": 60, "o": 1 }, { "id": "smp0201", "k": "c", "m": "grass", "p": [3, -7, 6, -6, -6, 21, -10, -5, 27, 21, -5, 1, -11, -4, 28, 20, -4, 2, -11, -3, 28, 20, -3, 2, -11, -2, 28, 20, -2, 2, -11, -1, 28, 20, -1, 2, -12, 0, 29, 20, 0, 2, -12, 1, 29, 20, 1, 2, -12, 2, 29, 20, 2, 2, -12, 3, 28, 20, 3, 2, -13, 4, 29, 20, 4, 2, -13, 5, 29, 20, 5, 2, -13, 6, 8, 0, 6, 16, 19, 6, 3, -13, 7, 29, 19, 7, 3, -13, 8, 29, 19, 8, 3, -14, 9, 18, 6, 9, 10, 19, 9, 3, -14, 10, 18, 6, 10, 10, 19, 10, 3, -14, 11, 18, 6, 11, 10, 19, 11, 3, -14, 12, 18, -14, 13, 18, -16, 14, 20, 6, 14, 10, 20, 14, 2, -16, 15, 20, 6, 15, 10, 20, 15, 2, -16, 16, 20, 6, 16, 11, 20, 16, 2, -18, 17, 22, 6, 17, 11, 20, 17, 2, -18, 18, 22, 6, 18, 11, 20, 18, 2, -18, 19, 22, 6, 19, 11, 20, 19, 2], "o": 0 }, { "id": "smp0202", "k": "c", "m": "forest", "p": [-18, -12, 37, -18, -11, 37, -18, -10, 37, -18, -9, 37, -18, -8, 36, -18, -7, 21, 9, -7, 8, -18, -6, 12, 15, -6, 2, -18, -5, 8, -18, -4, 7, -18, -3, 7, -18, -2, 7, -18, -1, 7, -18, 0, 6, -18, 1, 6, -18, 2, 6, -18, 3, 6, -18, 4, 5, -18, 5, 5, -18, 6, 5, -18, 7, 5, -18, 8, 5, -18, 9, 4, -18, 10, 4, -18, 11, 4, -18, 12, 4, -18, 13, 4, -18, 14, 2, -18, 15, 2, -18, 16, 2], "o": 0 }, { "id": "smp0203", "k": "c", "m": "water", "p": [19, -12, 3, 19, -11, 3, 19, -10, 3, 19, -9, 3, 18, -8, 4, 17, -7, 5, 17, -6, 5, 17, -5, 4, 17, -4, 3, 17, -3, 3, 17, -2, 3, 17, -1, 3, 17, 0, 3, 17, 1, 3, 17, 2, 3, 16, 3, 4, 16, 4, 4, 16, 5, 4, 16, 6, 3, 16, 7, 3, 16, 8, 3, 16, 9, 3, 16, 10, 3, 16, 11, 3, 16, 14, 4, 16, 15, 4, 17, 16, 3, 17, 17, 3, 17, 18, 3, 17, 19, 3], "o": 0 }, { "id": "smp0204", "k": "c", "m": "road", "p": [-5, 6, 5, 4, 9, 2, 4, 10, 2, 4, 11, 2, 4, 12, 18, 4, 13, 18, 4, 14, 2, 4, 15, 2, 4, 16, 2, 4, 17, 2, 4, 18, 2, 4, 19, 2], "o": 0 }, { "id": "b2eaiutfza", "k": "s", "p": [25, 40], "m": "door", "w": 10, "r": 180, "e": 1, "o": 1 }, { "id": "e836cywb7a", "k": "s", "p": [65, 40], "m": "door", "w": 10, "r": 180, "e": 1, "o": 1 }, { "id": "95prnaxhj3", "k": "s", "p": [40, 65], "m": "door", "w": 10, "r": 90, "e": 1, "o": 1 }, { "id": "ujnxvzx49x", "k": "s", "p": [60, 65], "m": "door", "w": 10, "r": 90, "e": 1, "o": 1 }, { "id": "ytw2mehin9", "k": "s", "p": [100, 45], "m": "door", "w": 10, "r": 90, "e": 1, "o": 1 }, { "id": "bry8yiyavg", "k": "s", "p": [80, 15], "m": "door", "w": 10, "r": 90, "e": 1, "o": 1 }], "fr": [-18, -12, 22, 20] }, { "id": "smpfloor2", "name": "ชั้น 2", "halls": [], "stairs": ["9,2,n", "9,3,n"], "doors": [], "art": [{ "id": "smp0127", "k": "l", "p": [0, 0, 100, 0, 100, 50, 0, 50], "m": "wall", "f": "wood", "z": 1 }, { "id": "smp0128", "k": "l", "p": [0, 50, 0, 90, 100, 90, 100, 50], "m": "fence", "f": "stone" }, { "id": "smp0129", "k": "s", "p": [40, 50], "m": "slide", "w": 20, "r": 0, "o": 1 }, { "id": "smp0130", "k": "s", "p": [10, 0], "m": "window", "w": 10, "r": 0, "o": 1 }, { "id": "smp0131", "k": "s", "p": [60, 0], "m": "window", "w": 10, "r": 0, "o": 1 }, { "id": "smp0132", "k": "s", "p": [0, 30], "m": "window", "w": 10, "r": 90, "o": 1 }, { "id": "smp0133", "k": "s", "p": [80, 50], "m": "window", "w": 10, "r": 0, "o": 1 }, { "id": "smp0134", "k": "s", "p": [9, 84], "m": "chimney", "w": 9, "r": 0, "o": 1 }, { "id": "smp0135", "k": "s", "p": [8, 10], "m": "bed", "w": 16, "r": 0, "o": 1 }, { "id": "smp0136", "k": "s", "p": [58, 10], "m": "bed", "w": 16, "r": 0, "o": 1 }, { "id": "smp0137", "k": "s", "p": [34, 6], "m": "chest", "w": 8, "r": 0, "o": 1 }, { "id": "smp0138", "k": "s", "p": [44, 5], "m": "shelf", "w": 12, "r": 0, "o": 1 }, { "id": "smp0139", "k": "s", "p": [5, 41], "m": "shelf", "w": 16, "r": 90, "o": 1 }, { "id": "smp0140", "k": "s", "p": [24, 39], "m": "round", "w": 12, "r": 0, "o": 1 }, { "id": "smp0141", "k": "s", "p": [24, 39], "m": "rug", "w": 20, "r": 0, "o": 1 }, { "id": "smp0142", "k": "s", "p": [64, 46], "m": "shelf", "w": 16, "r": 0, "o": 1 }, { "id": "smp0143", "k": "s", "p": [94, 6], "m": "chest", "w": 8, "r": 0, "o": 1 }, { "id": "smp0144", "k": "s", "p": [38, 32], "m": "lamp", "w": 7, "r": 0, "o": 1 }, { "id": "smp0145", "k": "s", "p": [74, 70], "m": "round", "w": 15, "r": 0, "o": 1 }, { "id": "smp0146", "k": "s", "p": [8, 58], "m": "bush", "w": 8, "r": 0, "o": 1 }, { "id": "smp0147", "k": "s", "p": [93, 84], "m": "flower", "w": 6, "r": 0, "o": 1 }, { "id": "smp0148", "k": "s", "p": [93, 76], "m": "flower", "w": 6, "r": 40, "o": 1 }, { "id": "smp0149", "k": "s", "p": [93, 68], "m": "flower", "w": 6, "r": 80, "o": 1 }, { "id": "smp0150", "k": "s", "p": [34, 74], "m": "chair", "w": 7, "r": 180, "o": 1 }, { "id": "smp0151", "k": "s", "p": [48, 74], "m": "chair", "w": 7, "r": 180, "o": 1 }, { "id": "smp0152", "k": "t", "p": [24, 28], "w": 5, "t": "มุมอ่านหนังสือ", "o": 1 }, { "id": "smp0153", "k": "t", "p": [50, 84], "w": 6, "t": "ระเบียงหิน", "o": 1 }, { "id": "nqzcpzn3yw", "k": "s", "p": [15, 20], "m": "door", "w": 10, "r": 0, "e": 1, "o": 1 }, { "id": "c8a48aijjk", "k": "s", "p": [55, 20], "m": "door", "w": 10, "r": 0, "e": 1, "o": 1 }] }], "basics": [{ "born": 17946612e5, "id": "smp0191", "o": "4u3hz8wyyf", "type": "dining", "name": "", "size": "roomy", "free": "roomy", "note": "โต๊ะยาวตัวเดียวที่นั่งได้ครบทั้งบ้าน", "f": "c52wreeas5", "cells": ["4,0", "5,0", "6,0", "7,0", "4,1", "5,1", "6,1", "7,1", "4,2", "5,2", "6,2", "7,2", "4,3", "5,3", "6,3", "7,3"] }, { "born": 17977716e5, "id": "smp0192", "o": "4u3hz8wyyf", "type": "kitchen", "name": "", "size": "cramped", "free": "", "note": "", "f": "c52wreeas5", "cells": ["8,0", "9,0", "8,1", "9,1"] }, { "born": 17977716e5, "id": "smp0193", "o": "4u3hz8wyyf", "type": "parlor", "name": "", "size": "roomy", "free": "", "note": "เตาผิงหินของเดิมจากสมัยคนงานตัดไม้", "f": "c52wreeas5", "cells": ["0,5", "1,5", "2,5", "3,5", "0,6", "1,6", "2,6", "3,6", "0,7", "1,7", "2,7", "3,7", "0,8", "1,8", "2,8", "3,8"] }, { "born": 17946612e5, "id": "smp0194", "o": "4u3hz8wyyf", "type": "bedroom", "name": "ห้อง Maren", "size": "cramped", "free": "cramped", "note": "", "f": "smpfloor2", "cells": ["0,0", "1,0", "0,1", "1,1"] }, { "born": 17977716e5, "id": "smp0195", "o": "4u3hz8wyyf", "type": "bedroom", "name": "ห้องรับรอง", "size": "cramped", "free": "", "note": "", "f": "smpfloor2", "cells": ["5,0", "6,0", "5,1", "6,1"] }, { "born": 17977716e5, "id": "smp0196", "o": "4u3hz8wyyf", "type": "storage", "name": "ห้องเก็บของ", "size": "cramped", "free": "", "note": "", "f": "smpbase1", "cells": ["4,2", "5,2", "4,3", "5,3"] }], "specials": [{ "id": "smp0184", "o": "4u3hz8wyyf", "key": "workshop", "vast": false, "name": "", "opt": ["Carpenter's Tools", "Woodcarver's Tools", "Leatherworker's Tools", "Weaver's Tools", "Tinker's Tools", "Glassblower's Tools"], "crew": [{ "id": "smp0181", "name": "Bram", "role": "หัวหน้าช่าง", "note": "ช่างไม้ที่เคยทำงานกับทีมตัดไม้ชุดเดิมของบ้านหลังนี้ รู้ว่าเสาต้นไหนแข็งแรงจริง", "img": "" }, { "id": "smp0182", "name": "Odette", "role": "ช่างหนัง", "note": "พูดน้อย วัดทุกอย่างสามครั้งก่อนตัด", "img": "" }, { "id": "smp0183", "name": "Finch", "role": "ลูกมือ", "note": "อายุน้อยที่สุดในบ้าน แอบทำของเล่นไม้ไว้ใต้โต๊ะทำงาน", "img": "" }], "note": "ห้องที่เสียงดังที่สุดในบ้าน ทุกคนตกลงกันว่าห้ามใช้ค้อนก่อนเก้าโมงเช้า", "haunted": false, "roll": "", "f": "c52wreeas5", "cells": ["0,0", "1,0", "2,0", "3,0", "0,1", "1,1", "2,1", "3,1", "0,2", "1,2", "2,2", "3,2", "0,3", "1,3", "2,3", "3,3"], "born": 17946612e5, "shut": 0 }, { "id": "smp0186", "o": "4u3hz8wyyf", "key": "library", "vast": false, "name": "", "opt": [], "crew": [{ "id": "smp0185", "name": "Isolde", "role": "บรรณารักษ์", "note": "จดชื่อทุกคนที่ยืมหนังสือ แม้จะเป็นเจ้าของบ้าน", "img": "" }], "note": "หนังสือครึ่งหนึ่งเป็นบันทึกพืชและสัตว์ในป่า อีกครึ่งเป็นนิยายที่ Isolde ไม่ยอมรับว่าเป็นของตัวเอง", "haunted": false, "roll": "", "f": "c52wreeas5", "cells": ["6,5", "7,5", "8,5", "9,5", "6,6", "7,6", "8,6", "9,6", "6,7", "7,7", "8,7", "9,7", "6,8", "7,8", "8,8", "9,8"], "born": 17946612e5, "shut": 0 }, { "id": "smp0188", "o": "4u3hz8wyyf", "key": "greenhouse", "vast": false, "name": "", "opt": [], "crew": [{ "id": "smp0187", "name": "Tansy", "role": "คนดูแลเรือนกระจก", "note": "คุยกับต้นไม้ และยืนยันว่าต้นไม้ตอบ", "img": "" }], "note": "ต้นไม้วิเศษอยู่สุดทางเดิน ผลสุกทุกเช้าก่อนแดดส่องถึง", "haunted": false, "roll": "", "f": "c52wreeas5", "cells": ["10,0", "11,0", "10,1", "11,1", "10,2", "11,2", "10,3", "11,3", "10,4", "11,4", "10,5", "11,5", "10,6", "11,6", "10,7", "11,7"], "born": 17964756e5, "shut": 0 }, { "id": "smp0190", "o": "4u3hz8wyyf", "key": "garden", "vast": false, "name": "แปลงสมุนไพร", "opt": ["สมุนไพร"], "crew": [{ "id": "smp0189", "name": "Tobin", "role": "คนสวน", "note": "ทำสงครามกับกวางมาสองฤดูแล้ว คะแนนยังเสมอ", "img": "" }], "note": "อยู่ในรั้วไม้ข้างบ้าน กวางยังแอบเข้ามากินเป็นประจำ", "haunted": false, "roll": "", "f": "c52wreeas5", "cells": ["-7,0", "-6,0", "-5,0", "-4,0", "-7,1", "-6,1", "-5,1", "-4,1", "-7,2", "-6,2", "-5,2", "-4,2", "-7,3", "-6,3", "-5,3", "-4,3"], "born": 17964756e5, "shut": 0 }], "walls": [], "defenders": [], "log": [{ "id": "smpbuild1", "o": "4u3hz8wyyf", "ts": 17977716e5, "dt": 0, "gp": 2500, "free": 45, "rooms": { "smp0192": { "n": "Kitchen", "l": [3], "t": 0, "g": 500 }, "smp0193": { "n": "Parlor", "l": [4], "t": 0, "g": 1e3 }, "smp0195": { "n": "ห้องรับรอง", "l": [5], "t": 0, "g": 500 }, "smp0196": { "n": "ห้องเก็บของ", "l": [6], "t": 0, "g": 500 } }, "kind": "build", "text": "🔨 **ก่อสร้าง: บ้านเงาเอล์ม**\nMaren Holloway (Level 9)\n\n- สร้าง Kitchen (Cramped): 500 GP, 20 วัน\n- สร้าง Parlor (Roomy): 1,000 GP, 45 วัน\n- สร้าง ห้องรับรอง (Cramped): 500 GP, 20 วัน\n- สร้าง ห้องเก็บของ (Cramped): 500 GP, 20 วัน\n\n-# Basic Facility สร้างพร้อมกัน นับเวลาตามห้องที่นานที่สุด รวม 45 วัน\nจ่าย **2,500 GP** / ใช้ **0 DT** (ใช้เวลาก่อสร้างฟรี 45 วัน)" }, { "id": "smpturn1", "o": "4u3hz8wyyf", "ts": 1797948e6, "dt": 14, "gp": 47, "free": 0, "kind": "turn", "text": "🏡 **Bastion turn: บ้านเงาเอล์ม**\nMaren Holloway (Level 9)\n\nใช้ 2 turn = **14 DT** / จ่าย **47 GP**\n\n**Workshop** Craft: อุปกรณ์ (Longbow, ราคาของ (GP): 50)\n-# 1 turn · จ่าย 25 GP\n**Workshop** Craft: อุปกรณ์ (Studded Leather Armor, ราคาของ (GP): 45)\n-# 1 turn · จ่าย 22 GP\n**แปลงสมุนไพร** Harvest: เก็บผลผลิต\n-# 1 turn · สมุนไพร: สมุนไพรพอทำ Healer's Kit 10 ชุด หรือ Potion of Healing 1 ขวด\n**แปลงสมุนไพร** Harvest: เก็บผลผลิต\n-# 1 turn · สมุนไพร: สมุนไพรพอทำ Healer's Kit 10 ชุด หรือ Potion of Healing 1 ขวด\n**Greenhouse** Harvest: สมุนไพรรักษา\n-# 1 turn\n**Library** Research: ค้นคว้าหัวข้อ (หัวข้อ: ประวัติของ Elmshade Wood)\n-# 1 turn · รอ DM", "rooms": { "smp0184": { "n": "Workshop", "l": [5, 6, 7, 8], "t": 2, "g": 47 }, "smp0190": { "n": "แปลงสมุนไพร", "l": [9, 10, 11, 12], "t": 2, "g": 0 }, "smp0188": { "n": "Greenhouse", "l": [13, 14], "t": 1, "g": 0 }, "smp0186": { "n": "Library", "l": [15, 16], "t": 1, "g": 0 } } }], "revs": { "floors": 1, "m:4u3hz8wyyf": 2 }, "pv": 2, "thread": "", "post": {}, "created": 17946612e5, "updated": 1797948e6 }, "growth": [{ "n": 1, "ts": 17946612e5, "meta": { "fr": [-18, -12, 22, 20], "fl": 2, "lv": [["Maren Holloway", 5]], "wall": 0, "rooms": [["smp0184", "Workshop", "roomy", 16], ["smp0186", "Library", "roomy", 16], ["smp0191", "Dining Room", "roomy", 16], ["smp0194", "ห้อง Maren", "cramped", 4]] }, "data": { "kind": "land", "floors": [{ "id": "c52wreeas5", "name": "ชั้น 1", "halls": ["0,4", "1,4", "2,4", "3,4", "4,4", "5,4", "6,4", "7,4", "8,4", "9,4", "4,5", "5,5", "4,6", "5,6", "4,7", "5,7", "4,8", "5,8"], "stairs": ["9,2,n", "9,3,n"], "doors": [], "art": [{ "id": "smp0069", "k": "l", "p": [156, 110, 198, 110, 198, 136, 156, 136], "m": "wood", "f": "wood", "z": 1 }, { "id": "smp0071", "k": "s", "p": [136, 94], "m": "well", "w": 16, "r": 0, "o": 0 }, { "id": "smp0072", "k": "s", "p": [-30, 136], "m": "fire", "w": 15, "r": 0, "o": 0 }, { "id": "smp0073", "k": "s", "p": [-48, 130], "m": "rock", "w": 10, "r": 40, "o": 0 }, { "id": "smp0074", "k": "s", "p": [-13, 132], "m": "rock", "w": 9, "r": 110, "o": 0 }, { "id": "smp0075", "k": "s", "p": [-32, 154], "m": "rock", "w": 9, "r": 200, "o": 0 }, { "id": "smp0076", "k": "s", "p": [154, 32], "m": "rock", "w": 12, "r": 20, "o": 0 }, { "id": "smp0077", "k": "s", "p": [163, 74], "m": "rock", "w": 9, "r": 80, "o": 0 }, { "id": "smp0078", "k": "s", "p": [206, 10], "m": "rock", "w": 14, "r": 150, "o": 0 }, { "id": "smp0079", "k": "s", "p": [-124, -86], "m": "crystal", "w": 13, "r": 0, "o": 0 }, { "id": "smp0080", "k": "s", "p": [36, 110], "m": "lamp", "w": 10, "r": 0, "o": 0 }, { "id": "smp0081", "k": "s", "p": [66, 110], "m": "lamp", "w": 10, "r": 0, "o": 0 }, { "id": "smp0082", "k": "s", "p": [183, 73], "m": "boat", "w": 26, "r": 82, "o": 0 }, { "id": "smp0083", "k": "s", "p": [127, 12], "m": "crate", "w": 9, "r": 10, "o": 0 }, { "id": "smp0084", "k": "s", "p": [128, 24], "m": "barrel", "w": 8, "r": 0, "o": 0 }, { "id": "smp0085", "k": "t", "p": [-60, -96], "w": 15, "t": "Elmshade Wood", "o": 0 }, { "id": "smp0086", "k": "t", "p": [204, 90], "w": 9, "t": "ลำธาร", "o": 0 }, { "id": "smp0087", "k": "t", "p": [84, 184], "w": 9, "t": "ไป Elmsgate", "o": 0 }, { "id": "smp0088", "k": "t", "p": [-142, -38], "w": 8, "t": "ทางลับจากถ้ำ", "o": 0 }, { "id": "smp0089", "k": "s", "p": [-142, -52], "m": "ladder", "w": 11, "r": 0, "o": 0 }, { "id": "smp0001", "k": "s", "p": [-135, 75], "m": "tree", "w": 20, "r": 75, "o": 0 }, { "id": "smp0002", "k": "s", "p": [-119, 53], "m": "tree", "w": 20, "r": 270, "o": 0 }, { "id": "smp0003", "k": "s", "p": [-110, 36], "m": "tree", "w": 23, "r": 228, "o": 0 }, { "id": "smp0004", "k": "s", "p": [-101, 16], "m": "tree", "w": 20, "r": 254, "o": 0 }, { "id": "smp0005", "k": "s", "p": [-94, -3], "m": "tree", "w": 23, "r": 168, "o": 0 }, { "id": "smp0006", "k": "s", "p": [-90, 3], "m": "tree", "w": 18, "r": 184, "o": 0 }, { "id": "smp0007", "k": "s", "p": [-86, -16], "m": "tree", "w": 23, "r": 207, "o": 0 }, { "id": "smp0008", "k": "s", "p": [-81, -32], "m": "tree", "w": 20, "r": 120, "o": 0 }, { "id": "smp0009", "k": "s", "p": [-81, -42], "m": "tree", "w": 18, "r": 107, "o": 0 }, { "id": "smp0010", "k": "s", "p": [-67, -47], "m": "tree", "w": 26, "r": 200, "o": 0 }, { "id": "smp0011", "k": "s", "p": [-46, -45], "m": "tree", "w": 17, "r": 98, "o": 0 }, { "id": "smp0012", "k": "s", "p": [-29, -54], "m": "tree", "w": 21, "r": 69, "o": 0 }, { "id": "smp0013", "k": "s", "p": [-16, -61], "m": "tree", "w": 20, "r": 123, "o": 0 }, { "id": "smp0014", "k": "s", "p": [1, -50], "m": "tree", "w": 22, "r": 59, "o": 0 }, { "id": "smp0015", "k": "s", "p": [17, -56], "m": "tree", "w": 20, "r": 152, "o": 0 }, { "id": "smp0016", "k": "s", "p": [35, -53], "m": "tree", "w": 23, "r": 83, "o": 0 }, { "id": "smp0017", "k": "s", "p": [60, -53], "m": "tree", "w": 25, "r": 228, "o": 0 }, { "id": "smp0018", "k": "s", "p": [61, -52], "m": "tree", "w": 22, "r": 248, "o": 0 }, { "id": "smp0019", "k": "s", "p": [84, -54], "m": "tree", "w": 23, "r": 90, "o": 0 }, { "id": "smp0020", "k": "s", "p": [99, -56], "m": "tree", "w": 20, "r": 140, "o": 0 }, { "id": "smp0021", "k": "s", "p": [120, -51], "m": "tree", "w": 18, "r": 294, "o": 0 }, { "id": "smp0022", "k": "s", "p": [125, -57], "m": "tree", "w": 18, "r": 28, "o": 0 }, { "id": "smp0023", "k": "s", "p": [154, -54], "m": "tree", "w": 23, "r": 51, "o": 0 }, { "id": "smp0024", "k": "s", "p": [166, -45], "m": "tree", "w": 18, "r": 331, "o": 0 }, { "id": "smp0025", "k": "s", "p": [-141, 114], "m": "pine", "w": 22, "r": 326, "o": 0 }, { "id": "smp0026", "k": "s", "p": [-137, 84], "m": "pine", "w": 14, "r": 89, "o": 0 }, { "id": "smp0027", "k": "s", "p": [-139, 58], "m": "pine", "w": 19, "r": 83, "o": 0 }, { "id": "smp0028", "k": "s", "p": [-127, 40], "m": "pine", "w": 20, "r": 85, "o": 0 }, { "id": "smp0029", "k": "s", "p": [-122, 22], "m": "pine", "w": 17, "r": 321, "o": 0 }, { "id": "smp0030", "k": "s", "p": [-126, 1], "m": "pine", "w": 14, "r": 328, "o": 0 }, { "id": "smp0031", "k": "s", "p": [-116, -18], "m": "pine", "w": 15, "r": 324, "o": 0 }, { "id": "smp0032", "k": "s", "p": [-117, -41], "m": "pine", "w": 19, "r": 244, "o": 0 }, { "id": "smp0033", "k": "s", "p": [-115, -58], "m": "pine", "w": 16, "r": 203, "o": 0 }, { "id": "smp0034", "k": "s", "p": [-94, -58], "m": "pine", "w": 20, "r": 257, "o": 0 }, { "id": "smp0035", "k": "s", "p": [-66, -73], "m": "pine", "w": 15, "r": 330, "o": 0 }, { "id": "smp0036", "k": "s", "p": [-47, -72], "m": "pine", "w": 22, "r": 13, "o": 0 }, { "id": "smp0037", "k": "s", "p": [-16, -76], "m": "pine", "w": 22, "r": 343, "o": 0 }, { "id": "smp0038", "k": "s", "p": [7, -81], "m": "pine", "w": 16, "r": 261, "o": 0 }, { "id": "smp0039", "k": "s", "p": [32, -82], "m": "pine", "w": 16, "r": 145, "o": 0 }, { "id": "smp0040", "k": "s", "p": [56, -81], "m": "pine", "w": 17, "r": 223, "o": 0 }, { "id": "smp0041", "k": "s", "p": [79, -84], "m": "pine", "w": 20, "r": 152, "o": 0 }, { "id": "smp0042", "k": "s", "p": [77, -84], "m": "pine", "w": 22, "r": 357, "o": 0 }, { "id": "smp0043", "k": "s", "p": [105, -76], "m": "pine", "w": 22, "r": 71, "o": 0 }, { "id": "smp0044", "k": "s", "p": [129, -83], "m": "pine", "w": 18, "r": 200, "o": 0 }, { "id": "smp0045", "k": "s", "p": [155, -72], "m": "pine", "w": 18, "r": 67, "o": 0 }, { "id": "smp0046", "k": "s", "p": [-111, 116], "m": "bush", "w": 11, "r": 187, "o": 0 }, { "id": "smp0047", "k": "s", "p": [-103, 98], "m": "bush", "w": 11, "r": 130, "o": 0 }, { "id": "smp0048", "k": "s", "p": [-94, 71], "m": "bush", "w": 9, "r": 195, "o": 0 }, { "id": "smp0049", "k": "s", "p": [-95, 62], "m": "bush", "w": 9, "r": 84, "o": 0 }, { "id": "smp0050", "k": "s", "p": [-86, 37], "m": "bush", "w": 8, "r": 278, "o": 0 }, { "id": "smp0052", "k": "s", "p": [-73, -13], "m": "bush", "w": 11, "r": 216, "o": 0 }, { "id": "smp0053", "k": "s", "p": [-38, -32], "m": "bush", "w": 7, "r": 48, "o": 0 }, { "id": "smp0054", "k": "s", "p": [-18, -40], "m": "bush", "w": 8, "r": 3, "o": 0 }, { "id": "smp0055", "k": "s", "p": [15, -30], "m": "bush", "w": 8, "r": 48, "o": 0 }, { "id": "smp0056", "k": "s", "p": [37, -32], "m": "bush", "w": 8, "r": 164, "o": 0 }, { "id": "smp0057", "k": "s", "p": [72, -36], "m": "bush", "w": 10, "r": 278, "o": 0 }, { "id": "smp0058", "k": "s", "p": [93, -37], "m": "bush", "w": 7, "r": 82, "o": 0 }, { "id": "smp0059", "k": "s", "p": [-9, 108], "m": "flower", "w": 5, "r": 333, "o": 0 }, { "id": "smp0060", "k": "s", "p": [-3, 99], "m": "flower", "w": 5, "r": 216, "o": 0 }, { "id": "smp0061", "k": "s", "p": [2, 98], "m": "flower", "w": 5, "r": 232, "o": 0 }, { "id": "smp0062", "k": "s", "p": [16, 103], "m": "flower", "w": 7, "r": 27, "o": 0 }, { "id": "smp0063", "k": "s", "p": [23, 101], "m": "flower", "w": 4, "r": 2, "o": 0 }, { "id": "smp0064", "k": "s", "p": [68, 99], "m": "flower", "w": 5, "r": 332, "o": 0 }, { "id": "smp0065", "k": "s", "p": [81, 106], "m": "flower", "w": 5, "r": 307, "o": 0 }, { "id": "smp0066", "k": "s", "p": [92, 106], "m": "flower", "w": 6, "r": 205, "o": 0 }, { "id": "smp0067", "k": "s", "p": [94, 102], "m": "flower", "w": 6, "r": 178, "o": 0 }, { "id": "smp0068", "k": "s", "p": [106, 105], "m": "flower", "w": 6, "r": 227, "o": 0 }, { "id": "smp0090", "k": "l", "p": [0, 0, 100, 0, 100, 90, 0, 90], "m": "wall", "f": "wood", "z": 1 }, { "id": "smp0091", "k": "l", "p": [34, 90, 66, 90, 66, 102, 34, 102], "m": "wood", "f": "wood", "z": 1 }, { "id": "smp0092", "k": "s", "p": [50, 90], "m": "ddoor", "w": 20, "r": 0, "o": 1 }, { "id": "smp0093", "k": "s", "p": [0, 70], "m": "door", "w": 10, "r": 90, "o": 1 }, { "id": "smp0094", "k": "s", "p": [16, 90], "m": "window", "w": 10, "r": 0, "o": 1 }, { "id": "smp0095", "k": "s", "p": [84, 90], "m": "window", "w": 10, "r": 0, "o": 1 }, { "id": "smp0096", "k": "s", "p": [0, 16], "m": "window", "w": 10, "r": 90, "o": 1 }, { "id": "smp0097", "k": "s", "p": [58, 0], "m": "window", "w": 10, "r": 0, "o": 1 }, { "id": "smp0098", "k": "s", "p": [20, 0], "m": "window", "w": 10, "r": 0, "o": 1 }, { "id": "smp0099", "k": "s", "p": [8, 8], "m": "anvil", "w": 10, "r": 0, "o": 1 }, { "id": "smp0100", "k": "s", "p": [32, 8], "m": "gear", "w": 10, "r": 0, "o": 1 }, { "id": "smp0101", "k": "s", "p": [20, 32], "m": "table", "w": 17, "r": 0, "o": 1 }, { "id": "smp0102", "k": "s", "p": [7, 32], "m": "crate", "w": 8, "r": 0, "o": 1 }, { "id": "smp0103", "k": "s", "p": [60, 31], "m": "table", "w": 20, "r": 0, "o": 1 }, { "id": "smp0104", "k": "s", "p": [51, 8], "m": "chair", "w": 6, "r": 0, "o": 1 }, { "id": "smp0105", "k": "s", "p": [69, 8], "m": "chair", "w": 6, "r": 0, "o": 1 }, { "id": "smp0110", "k": "s", "p": [96, 59], "m": "shelf", "w": 16, "r": 90, "o": 1 }, { "id": "smp0111", "k": "s", "p": [96, 76], "m": "shelf", "w": 16, "r": 90, "o": 1 }, { "id": "smp0112", "k": "s", "p": [70, 54], "m": "shelf", "w": 16, "r": 0, "o": 1 }, { "id": "smp0113", "k": "s", "p": [70, 82], "m": "chair", "w": 7, "r": 180, "o": 1 }, { "id": "smp0114", "k": "s", "p": [50, 76], "m": "rug", "w": 17, "r": 90, "o": 1 }, { "id": "smp0201", "k": "c", "m": "grass", "p": [3, -7, 6, -6, -6, 21, -10, -5, 27, 21, -5, 1, -11, -4, 28, 20, -4, 2, -11, -3, 28, 20, -3, 2, -11, -2, 28, 20, -2, 2, -11, -1, 28, 20, -1, 2, -12, 0, 29, 20, 0, 2, -12, 1, 29, 20, 1, 2, -12, 2, 29, 20, 2, 2, -12, 3, 28, 20, 3, 2, -13, 4, 29, 20, 4, 2, -13, 5, 29, 20, 5, 2, -13, 6, 8, 0, 6, 16, 19, 6, 3, -13, 7, 29, 19, 7, 3, -13, 8, 29, 19, 8, 3, -14, 9, 18, 6, 9, 10, 19, 9, 3, -14, 10, 18, 6, 10, 10, 19, 10, 3, -14, 11, 18, 6, 11, 10, 19, 11, 3, -14, 12, 18, -14, 13, 18, -16, 14, 20, 6, 14, 10, 20, 14, 2, -16, 15, 20, 6, 15, 10, 20, 15, 2, -16, 16, 20, 6, 16, 11, 20, 16, 2, -18, 17, 22, 6, 17, 11, 20, 17, 2, -18, 18, 22, 6, 18, 11, 20, 18, 2, -18, 19, 22, 6, 19, 11, 20, 19, 2], "o": 0 }, { "id": "smp0202", "k": "c", "m": "forest", "p": [-18, -12, 37, -18, -11, 37, -18, -10, 37, -18, -9, 37, -18, -8, 36, -18, -7, 21, 9, -7, 8, -18, -6, 12, 15, -6, 2, -18, -5, 8, -18, -4, 7, -18, -3, 7, -18, -2, 7, -18, -1, 7, -18, 0, 6, -18, 1, 6, -18, 2, 6, -18, 3, 6, -18, 4, 5, -18, 5, 5, -18, 6, 5, -18, 7, 5, -18, 8, 5, -18, 9, 4, -18, 10, 4, -18, 11, 4, -18, 12, 4, -18, 13, 4, -18, 14, 2, -18, 15, 2, -18, 16, 2], "o": 0 }, { "id": "smp0203", "k": "c", "m": "water", "p": [19, -12, 3, 19, -11, 3, 19, -10, 3, 19, -9, 3, 18, -8, 4, 17, -7, 5, 17, -6, 5, 17, -5, 4, 17, -4, 3, 17, -3, 3, 17, -2, 3, 17, -1, 3, 17, 0, 3, 17, 1, 3, 17, 2, 3, 16, 3, 4, 16, 4, 4, 16, 5, 4, 16, 6, 3, 16, 7, 3, 16, 8, 3, 16, 9, 3, 16, 10, 3, 16, 11, 3, 16, 14, 4, 16, 15, 4, 17, 16, 3, 17, 17, 3, 17, 18, 3, 17, 19, 3], "o": 0 }, { "id": "smp0204", "k": "c", "m": "road", "p": [-5, 6, 5, 4, 9, 2, 4, 10, 2, 4, 11, 2, 4, 12, 18, 4, 13, 18, 4, 14, 2, 4, 15, 2, 4, 16, 2, 4, 17, 2, 4, 18, 2, 4, 19, 2], "o": 0 }, { "id": "b2eaiutfza", "k": "s", "p": [25, 40], "m": "door", "w": 10, "r": 180, "e": 1, "o": 1 }, { "id": "e836cywb7a", "k": "s", "p": [65, 40], "m": "door", "w": 10, "r": 180, "e": 1, "o": 1 }, { "id": "ujnxvzx49x", "k": "s", "p": [60, 65], "m": "door", "w": 10, "r": 90, "e": 1, "o": 1 }], "fr": [-18, -12, 22, 20] }, { "id": "smpfloor2", "name": "ชั้น 2", "halls": [], "stairs": ["9,2,n", "9,3,n"], "doors": [], "art": [{ "id": "smp0127", "k": "l", "p": [0, 0, 100, 0, 100, 50, 0, 50], "m": "wall", "f": "wood", "z": 1 }, { "id": "smp0128", "k": "l", "p": [0, 50, 0, 90, 100, 90, 100, 50], "m": "fence", "f": "stone" }, { "id": "smp0129", "k": "s", "p": [40, 50], "m": "slide", "w": 20, "r": 0, "o": 1 }, { "id": "smp0130", "k": "s", "p": [10, 0], "m": "window", "w": 10, "r": 0, "o": 1 }, { "id": "smp0131", "k": "s", "p": [60, 0], "m": "window", "w": 10, "r": 0, "o": 1 }, { "id": "smp0132", "k": "s", "p": [0, 30], "m": "window", "w": 10, "r": 90, "o": 1 }, { "id": "smp0133", "k": "s", "p": [80, 50], "m": "window", "w": 10, "r": 0, "o": 1 }, { "id": "smp0134", "k": "s", "p": [9, 84], "m": "chimney", "w": 9, "r": 0, "o": 1 }, { "id": "smp0135", "k": "s", "p": [8, 10], "m": "bed", "w": 16, "r": 0, "o": 1 }, { "id": "smp0137", "k": "s", "p": [34, 6], "m": "chest", "w": 8, "r": 0, "o": 1 }, { "id": "smp0138", "k": "s", "p": [44, 5], "m": "shelf", "w": 12, "r": 0, "o": 1 }, { "id": "smp0139", "k": "s", "p": [5, 41], "m": "shelf", "w": 16, "r": 90, "o": 1 }, { "id": "smp0140", "k": "s", "p": [24, 39], "m": "round", "w": 12, "r": 0, "o": 1 }, { "id": "smp0141", "k": "s", "p": [24, 39], "m": "rug", "w": 20, "r": 0, "o": 1 }, { "id": "smp0142", "k": "s", "p": [64, 46], "m": "shelf", "w": 16, "r": 0, "o": 1 }, { "id": "smp0143", "k": "s", "p": [94, 6], "m": "chest", "w": 8, "r": 0, "o": 1 }, { "id": "smp0144", "k": "s", "p": [38, 32], "m": "lamp", "w": 7, "r": 0, "o": 1 }, { "id": "smp0145", "k": "s", "p": [74, 70], "m": "round", "w": 15, "r": 0, "o": 1 }, { "id": "smp0146", "k": "s", "p": [8, 58], "m": "bush", "w": 8, "r": 0, "o": 1 }, { "id": "smp0147", "k": "s", "p": [93, 84], "m": "flower", "w": 6, "r": 0, "o": 1 }, { "id": "smp0148", "k": "s", "p": [93, 76], "m": "flower", "w": 6, "r": 40, "o": 1 }, { "id": "smp0149", "k": "s", "p": [93, 68], "m": "flower", "w": 6, "r": 80, "o": 1 }, { "id": "smp0150", "k": "s", "p": [34, 74], "m": "chair", "w": 7, "r": 180, "o": 1 }, { "id": "smp0151", "k": "s", "p": [48, 74], "m": "chair", "w": 7, "r": 180, "o": 1 }, { "id": "smp0152", "k": "t", "p": [24, 28], "w": 5, "t": "มุมอ่านหนังสือ", "o": 1 }, { "id": "smp0153", "k": "t", "p": [50, 84], "w": 6, "t": "ระเบียงหิน", "o": 1 }, { "id": "nqzcpzn3yw", "k": "s", "p": [15, 20], "m": "door", "w": 10, "r": 0, "e": 1, "o": 1 }] }], "walls": [], "members": [{ "id": "4u3hz8wyyf", "char": "Maren Holloway", "level": 5 }], "defenders": [], "basics": [{ "id": "smp0191", "o": "4u3hz8wyyf", "type": "dining", "name": "", "size": "roomy", "f": "c52wreeas5", "cells": ["4,0", "5,0", "6,0", "7,0", "4,1", "5,1", "6,1", "7,1", "4,2", "5,2", "6,2", "7,2", "4,3", "5,3", "6,3", "7,3"] }, { "id": "smp0194", "o": "4u3hz8wyyf", "type": "bedroom", "name": "ห้อง Maren", "size": "cramped", "f": "smpfloor2", "cells": ["0,0", "1,0", "0,1", "1,1"] }], "specials": [{ "id": "smp0184", "o": "4u3hz8wyyf", "key": "workshop", "vast": false, "name": "", "haunted": false, "opt": [], "f": "c52wreeas5", "cells": ["0,0", "1,0", "2,0", "3,0", "0,1", "1,1", "2,1", "3,1", "0,2", "1,2", "2,2", "3,2", "0,3", "1,3", "2,3", "3,3"] }, { "id": "smp0186", "o": "4u3hz8wyyf", "key": "library", "vast": false, "name": "", "haunted": false, "opt": [], "f": "c52wreeas5", "cells": ["6,5", "7,5", "8,5", "9,5", "6,6", "7,6", "8,6", "9,6", "6,7", "7,7", "8,7", "9,7", "6,8", "7,8", "8,8", "9,8"] }] } }, { "n": 2, "ts": 17964756e5, "meta": { "fr": [-18, -12, 22, 20], "fl": 2, "lv": [["Maren Holloway", 9]], "wall": 0, "rooms": [["smp0184", "Workshop", "roomy", 16], ["smp0186", "Library", "roomy", 16], ["smp0188", "Greenhouse", "roomy", 16], ["smp0190", "แปลงสมุนไพร", "roomy", 16], ["smp0191", "Dining Room", "roomy", 16], ["smp0194", "ห้อง Maren", "cramped", 4]] }, "data": { "kind": "land", "floors": [{ "id": "c52wreeas5", "name": "ชั้น 1", "halls": ["0,4", "1,4", "2,4", "3,4", "4,4", "5,4", "6,4", "7,4", "8,4", "9,4", "4,5", "5,5", "4,6", "5,6", "4,7", "5,7", "4,8", "5,8"], "stairs": ["9,2,n", "9,3,n"], "doors": [], "art": [{ "id": "smp0069", "k": "l", "p": [156, 110, 198, 110, 198, 136, 156, 136], "m": "wood", "f": "wood", "z": 1 }, { "id": "smp0070", "k": "l", "p": [-36, 56, -20, 56, -20, -6, -76, -6, -76, 56, -54, 56], "m": "fence" }, { "id": "smp0071", "k": "s", "p": [136, 94], "m": "well", "w": 16, "r": 0, "o": 0 }, { "id": "smp0072", "k": "s", "p": [-30, 136], "m": "fire", "w": 15, "r": 0, "o": 0 }, { "id": "smp0073", "k": "s", "p": [-48, 130], "m": "rock", "w": 10, "r": 40, "o": 0 }, { "id": "smp0074", "k": "s", "p": [-13, 132], "m": "rock", "w": 9, "r": 110, "o": 0 }, { "id": "smp0075", "k": "s", "p": [-32, 154], "m": "rock", "w": 9, "r": 200, "o": 0 }, { "id": "smp0076", "k": "s", "p": [154, 32], "m": "rock", "w": 12, "r": 20, "o": 0 }, { "id": "smp0077", "k": "s", "p": [163, 74], "m": "rock", "w": 9, "r": 80, "o": 0 }, { "id": "smp0078", "k": "s", "p": [206, 10], "m": "rock", "w": 14, "r": 150, "o": 0 }, { "id": "smp0079", "k": "s", "p": [-124, -86], "m": "crystal", "w": 13, "r": 0, "o": 0 }, { "id": "smp0080", "k": "s", "p": [36, 110], "m": "lamp", "w": 10, "r": 0, "o": 0 }, { "id": "smp0081", "k": "s", "p": [66, 110], "m": "lamp", "w": 10, "r": 0, "o": 0 }, { "id": "smp0082", "k": "s", "p": [183, 73], "m": "boat", "w": 26, "r": 82, "o": 0 }, { "id": "smp0083", "k": "s", "p": [127, 12], "m": "crate", "w": 9, "r": 10, "o": 0 }, { "id": "smp0084", "k": "s", "p": [128, 24], "m": "barrel", "w": 8, "r": 0, "o": 0 }, { "id": "smp0085", "k": "t", "p": [-60, -96], "w": 15, "t": "Elmshade Wood", "o": 0 }, { "id": "smp0086", "k": "t", "p": [204, 90], "w": 9, "t": "ลำธาร", "o": 0 }, { "id": "smp0087", "k": "t", "p": [84, 184], "w": 9, "t": "ไป Elmsgate", "o": 0 }, { "id": "smp0088", "k": "t", "p": [-142, -38], "w": 8, "t": "ทางลับจากถ้ำ", "o": 0 }, { "id": "smp0089", "k": "s", "p": [-142, -52], "m": "ladder", "w": 11, "r": 0, "o": 0 }, { "id": "smp0001", "k": "s", "p": [-135, 75], "m": "tree", "w": 20, "r": 75, "o": 0 }, { "id": "smp0002", "k": "s", "p": [-119, 53], "m": "tree", "w": 20, "r": 270, "o": 0 }, { "id": "smp0003", "k": "s", "p": [-110, 36], "m": "tree", "w": 23, "r": 228, "o": 0 }, { "id": "smp0004", "k": "s", "p": [-101, 16], "m": "tree", "w": 20, "r": 254, "o": 0 }, { "id": "smp0005", "k": "s", "p": [-94, -3], "m": "tree", "w": 23, "r": 168, "o": 0 }, { "id": "smp0006", "k": "s", "p": [-90, 3], "m": "tree", "w": 18, "r": 184, "o": 0 }, { "id": "smp0007", "k": "s", "p": [-86, -16], "m": "tree", "w": 23, "r": 207, "o": 0 }, { "id": "smp0008", "k": "s", "p": [-81, -32], "m": "tree", "w": 20, "r": 120, "o": 0 }, { "id": "smp0009", "k": "s", "p": [-81, -42], "m": "tree", "w": 18, "r": 107, "o": 0 }, { "id": "smp0010", "k": "s", "p": [-67, -47], "m": "tree", "w": 26, "r": 200, "o": 0 }, { "id": "smp0011", "k": "s", "p": [-46, -45], "m": "tree", "w": 17, "r": 98, "o": 0 }, { "id": "smp0012", "k": "s", "p": [-29, -54], "m": "tree", "w": 21, "r": 69, "o": 0 }, { "id": "smp0013", "k": "s", "p": [-16, -61], "m": "tree", "w": 20, "r": 123, "o": 0 }, { "id": "smp0014", "k": "s", "p": [1, -50], "m": "tree", "w": 22, "r": 59, "o": 0 }, { "id": "smp0015", "k": "s", "p": [17, -56], "m": "tree", "w": 20, "r": 152, "o": 0 }, { "id": "smp0016", "k": "s", "p": [35, -53], "m": "tree", "w": 23, "r": 83, "o": 0 }, { "id": "smp0017", "k": "s", "p": [60, -53], "m": "tree", "w": 25, "r": 228, "o": 0 }, { "id": "smp0018", "k": "s", "p": [61, -52], "m": "tree", "w": 22, "r": 248, "o": 0 }, { "id": "smp0019", "k": "s", "p": [84, -54], "m": "tree", "w": 23, "r": 90, "o": 0 }, { "id": "smp0020", "k": "s", "p": [99, -56], "m": "tree", "w": 20, "r": 140, "o": 0 }, { "id": "smp0021", "k": "s", "p": [120, -51], "m": "tree", "w": 18, "r": 294, "o": 0 }, { "id": "smp0022", "k": "s", "p": [125, -57], "m": "tree", "w": 18, "r": 28, "o": 0 }, { "id": "smp0023", "k": "s", "p": [154, -54], "m": "tree", "w": 23, "r": 51, "o": 0 }, { "id": "smp0024", "k": "s", "p": [166, -45], "m": "tree", "w": 18, "r": 331, "o": 0 }, { "id": "smp0025", "k": "s", "p": [-141, 114], "m": "pine", "w": 22, "r": 326, "o": 0 }, { "id": "smp0026", "k": "s", "p": [-137, 84], "m": "pine", "w": 14, "r": 89, "o": 0 }, { "id": "smp0027", "k": "s", "p": [-139, 58], "m": "pine", "w": 19, "r": 83, "o": 0 }, { "id": "smp0028", "k": "s", "p": [-127, 40], "m": "pine", "w": 20, "r": 85, "o": 0 }, { "id": "smp0029", "k": "s", "p": [-122, 22], "m": "pine", "w": 17, "r": 321, "o": 0 }, { "id": "smp0030", "k": "s", "p": [-126, 1], "m": "pine", "w": 14, "r": 328, "o": 0 }, { "id": "smp0031", "k": "s", "p": [-116, -18], "m": "pine", "w": 15, "r": 324, "o": 0 }, { "id": "smp0032", "k": "s", "p": [-117, -41], "m": "pine", "w": 19, "r": 244, "o": 0 }, { "id": "smp0033", "k": "s", "p": [-115, -58], "m": "pine", "w": 16, "r": 203, "o": 0 }, { "id": "smp0034", "k": "s", "p": [-94, -58], "m": "pine", "w": 20, "r": 257, "o": 0 }, { "id": "smp0035", "k": "s", "p": [-66, -73], "m": "pine", "w": 15, "r": 330, "o": 0 }, { "id": "smp0036", "k": "s", "p": [-47, -72], "m": "pine", "w": 22, "r": 13, "o": 0 }, { "id": "smp0037", "k": "s", "p": [-16, -76], "m": "pine", "w": 22, "r": 343, "o": 0 }, { "id": "smp0038", "k": "s", "p": [7, -81], "m": "pine", "w": 16, "r": 261, "o": 0 }, { "id": "smp0039", "k": "s", "p": [32, -82], "m": "pine", "w": 16, "r": 145, "o": 0 }, { "id": "smp0040", "k": "s", "p": [56, -81], "m": "pine", "w": 17, "r": 223, "o": 0 }, { "id": "smp0041", "k": "s", "p": [79, -84], "m": "pine", "w": 20, "r": 152, "o": 0 }, { "id": "smp0042", "k": "s", "p": [77, -84], "m": "pine", "w": 22, "r": 357, "o": 0 }, { "id": "smp0043", "k": "s", "p": [105, -76], "m": "pine", "w": 22, "r": 71, "o": 0 }, { "id": "smp0044", "k": "s", "p": [129, -83], "m": "pine", "w": 18, "r": 200, "o": 0 }, { "id": "smp0045", "k": "s", "p": [155, -72], "m": "pine", "w": 18, "r": 67, "o": 0 }, { "id": "smp0046", "k": "s", "p": [-111, 116], "m": "bush", "w": 11, "r": 187, "o": 0 }, { "id": "smp0047", "k": "s", "p": [-103, 98], "m": "bush", "w": 11, "r": 130, "o": 0 }, { "id": "smp0048", "k": "s", "p": [-94, 71], "m": "bush", "w": 9, "r": 195, "o": 0 }, { "id": "smp0049", "k": "s", "p": [-95, 62], "m": "bush", "w": 9, "r": 84, "o": 0 }, { "id": "smp0050", "k": "s", "p": [-86, 37], "m": "bush", "w": 8, "r": 278, "o": 0 }, { "id": "smp0051", "k": "s", "p": [-79, 20], "m": "bush", "w": 12, "r": 245, "o": 0 }, { "id": "smp0052", "k": "s", "p": [-73, -13], "m": "bush", "w": 11, "r": 216, "o": 0 }, { "id": "smp0053", "k": "s", "p": [-38, -32], "m": "bush", "w": 7, "r": 48, "o": 0 }, { "id": "smp0054", "k": "s", "p": [-18, -40], "m": "bush", "w": 8, "r": 3, "o": 0 }, { "id": "smp0055", "k": "s", "p": [15, -30], "m": "bush", "w": 8, "r": 48, "o": 0 }, { "id": "smp0056", "k": "s", "p": [37, -32], "m": "bush", "w": 8, "r": 164, "o": 0 }, { "id": "smp0057", "k": "s", "p": [72, -36], "m": "bush", "w": 10, "r": 278, "o": 0 }, { "id": "smp0058", "k": "s", "p": [93, -37], "m": "bush", "w": 7, "r": 82, "o": 0 }, { "id": "smp0059", "k": "s", "p": [-9, 108], "m": "flower", "w": 5, "r": 333, "o": 0 }, { "id": "smp0060", "k": "s", "p": [-3, 99], "m": "flower", "w": 5, "r": 216, "o": 0 }, { "id": "smp0061", "k": "s", "p": [2, 98], "m": "flower", "w": 5, "r": 232, "o": 0 }, { "id": "smp0062", "k": "s", "p": [16, 103], "m": "flower", "w": 7, "r": 27, "o": 0 }, { "id": "smp0063", "k": "s", "p": [23, 101], "m": "flower", "w": 4, "r": 2, "o": 0 }, { "id": "smp0064", "k": "s", "p": [68, 99], "m": "flower", "w": 5, "r": 332, "o": 0 }, { "id": "smp0065", "k": "s", "p": [81, 106], "m": "flower", "w": 5, "r": 307, "o": 0 }, { "id": "smp0066", "k": "s", "p": [92, 106], "m": "flower", "w": 6, "r": 205, "o": 0 }, { "id": "smp0067", "k": "s", "p": [94, 102], "m": "flower", "w": 6, "r": 178, "o": 0 }, { "id": "smp0068", "k": "s", "p": [106, 105], "m": "flower", "w": 6, "r": 227, "o": 0 }, { "id": "smp0090", "k": "l", "p": [0, 0, 100, 0, 100, 90, 0, 90], "m": "wall", "f": "wood", "z": 1 }, { "id": "smp0091", "k": "l", "p": [34, 90, 66, 90, 66, 102, 34, 102], "m": "wood", "f": "wood", "z": 1 }, { "id": "smp0092", "k": "s", "p": [50, 90], "m": "ddoor", "w": 20, "r": 0, "o": 1 }, { "id": "smp0093", "k": "s", "p": [0, 70], "m": "door", "w": 10, "r": 90, "o": 1 }, { "id": "smp0094", "k": "s", "p": [16, 90], "m": "window", "w": 10, "r": 0, "o": 1 }, { "id": "smp0095", "k": "s", "p": [84, 90], "m": "window", "w": 10, "r": 0, "o": 1 }, { "id": "smp0096", "k": "s", "p": [0, 16], "m": "window", "w": 10, "r": 90, "o": 1 }, { "id": "smp0097", "k": "s", "p": [58, 0], "m": "window", "w": 10, "r": 0, "o": 1 }, { "id": "smp0098", "k": "s", "p": [20, 0], "m": "window", "w": 10, "r": 0, "o": 1 }, { "id": "smp0099", "k": "s", "p": [8, 8], "m": "anvil", "w": 10, "r": 0, "o": 1 }, { "id": "smp0100", "k": "s", "p": [32, 8], "m": "gear", "w": 10, "r": 0, "o": 1 }, { "id": "smp0101", "k": "s", "p": [20, 32], "m": "table", "w": 17, "r": 0, "o": 1 }, { "id": "smp0102", "k": "s", "p": [7, 32], "m": "crate", "w": 8, "r": 0, "o": 1 }, { "id": "smp0103", "k": "s", "p": [60, 31], "m": "table", "w": 20, "r": 0, "o": 1 }, { "id": "smp0104", "k": "s", "p": [51, 8], "m": "chair", "w": 6, "r": 0, "o": 1 }, { "id": "smp0105", "k": "s", "p": [69, 8], "m": "chair", "w": 6, "r": 0, "o": 1 }, { "id": "smp0110", "k": "s", "p": [96, 59], "m": "shelf", "w": 16, "r": 90, "o": 1 }, { "id": "smp0111", "k": "s", "p": [96, 76], "m": "shelf", "w": 16, "r": 90, "o": 1 }, { "id": "smp0112", "k": "s", "p": [70, 54], "m": "shelf", "w": 16, "r": 0, "o": 1 }, { "id": "smp0113", "k": "s", "p": [70, 82], "m": "chair", "w": 7, "r": 180, "o": 1 }, { "id": "smp0114", "k": "s", "p": [50, 76], "m": "rug", "w": 17, "r": 90, "o": 1 }, { "id": "smp0115", "k": "s", "p": [107, 12], "m": "bush", "w": 8, "r": 30, "o": 1 }, { "id": "smp0116", "k": "s", "p": [114, 22], "m": "flower", "w": 6, "r": 0, "o": 1 }, { "id": "smp0117", "k": "s", "p": [106, 66], "m": "mushroom", "w": 7, "r": 0, "o": 1 }, { "id": "smp0118", "k": "s", "p": [114, 72], "m": "flower", "w": 6, "r": 40, "o": 1 }, { "id": "smp0119", "k": "s", "p": [120, 20], "m": "window", "w": 14, "r": 90, "o": 1 }, { "id": "smp0120", "k": "s", "p": [120, 60], "m": "window", "w": 14, "r": 90, "o": 1 }, { "id": "smp0121", "k": "s", "p": [-64, 10], "m": "bush", "w": 7, "r": 0, "o": 1 }, { "id": "smp0122", "k": "s", "p": [-52, 10], "m": "bush", "w": 7, "r": 60, "o": 1 }, { "id": "smp0123", "k": "s", "p": [-40, 10], "m": "bush", "w": 7, "r": 120, "o": 1 }, { "id": "smp0124", "k": "s", "p": [-64, 38], "m": "flower", "w": 6, "r": 0, "o": 1 }, { "id": "smp0125", "k": "s", "p": [-52, 38], "m": "flower", "w": 6, "r": 30, "o": 1 }, { "id": "smp0126", "k": "s", "p": [-40, 38], "m": "flower", "w": 6, "r": 60, "o": 1 }, { "id": "smp0201", "k": "c", "m": "grass", "p": [3, -7, 6, -6, -6, 21, -10, -5, 27, 21, -5, 1, -11, -4, 28, 20, -4, 2, -11, -3, 28, 20, -3, 2, -11, -2, 28, 20, -2, 2, -11, -1, 28, 20, -1, 2, -12, 0, 29, 20, 0, 2, -12, 1, 29, 20, 1, 2, -12, 2, 29, 20, 2, 2, -12, 3, 28, 20, 3, 2, -13, 4, 29, 20, 4, 2, -13, 5, 29, 20, 5, 2, -13, 6, 8, 0, 6, 16, 19, 6, 3, -13, 7, 29, 19, 7, 3, -13, 8, 29, 19, 8, 3, -14, 9, 18, 6, 9, 10, 19, 9, 3, -14, 10, 18, 6, 10, 10, 19, 10, 3, -14, 11, 18, 6, 11, 10, 19, 11, 3, -14, 12, 18, -14, 13, 18, -16, 14, 20, 6, 14, 10, 20, 14, 2, -16, 15, 20, 6, 15, 10, 20, 15, 2, -16, 16, 20, 6, 16, 11, 20, 16, 2, -18, 17, 22, 6, 17, 11, 20, 17, 2, -18, 18, 22, 6, 18, 11, 20, 18, 2, -18, 19, 22, 6, 19, 11, 20, 19, 2], "o": 0 }, { "id": "smp0202", "k": "c", "m": "forest", "p": [-18, -12, 37, -18, -11, 37, -18, -10, 37, -18, -9, 37, -18, -8, 36, -18, -7, 21, 9, -7, 8, -18, -6, 12, 15, -6, 2, -18, -5, 8, -18, -4, 7, -18, -3, 7, -18, -2, 7, -18, -1, 7, -18, 0, 6, -18, 1, 6, -18, 2, 6, -18, 3, 6, -18, 4, 5, -18, 5, 5, -18, 6, 5, -18, 7, 5, -18, 8, 5, -18, 9, 4, -18, 10, 4, -18, 11, 4, -18, 12, 4, -18, 13, 4, -18, 14, 2, -18, 15, 2, -18, 16, 2], "o": 0 }, { "id": "smp0203", "k": "c", "m": "water", "p": [19, -12, 3, 19, -11, 3, 19, -10, 3, 19, -9, 3, 18, -8, 4, 17, -7, 5, 17, -6, 5, 17, -5, 4, 17, -4, 3, 17, -3, 3, 17, -2, 3, 17, -1, 3, 17, 0, 3, 17, 1, 3, 17, 2, 3, 16, 3, 4, 16, 4, 4, 16, 5, 4, 16, 6, 3, 16, 7, 3, 16, 8, 3, 16, 9, 3, 16, 10, 3, 16, 11, 3, 16, 14, 4, 16, 15, 4, 17, 16, 3, 17, 17, 3, 17, 18, 3, 17, 19, 3], "o": 0 }, { "id": "smp0204", "k": "c", "m": "road", "p": [-5, 6, 5, 4, 9, 2, 4, 10, 2, 4, 11, 2, 4, 12, 18, 4, 13, 18, 4, 14, 2, 4, 15, 2, 4, 16, 2, 4, 17, 2, 4, 18, 2, 4, 19, 2], "o": 0 }, { "id": "b2eaiutfza", "k": "s", "p": [25, 40], "m": "door", "w": 10, "r": 180, "e": 1, "o": 1 }, { "id": "e836cywb7a", "k": "s", "p": [65, 40], "m": "door", "w": 10, "r": 180, "e": 1, "o": 1 }, { "id": "ujnxvzx49x", "k": "s", "p": [60, 65], "m": "door", "w": 10, "r": 90, "e": 1, "o": 1 }, { "id": "ytw2mehin9", "k": "s", "p": [100, 45], "m": "door", "w": 10, "r": 90, "e": 1, "o": 1 }], "fr": [-18, -12, 22, 20] }, { "id": "smpfloor2", "name": "ชั้น 2", "halls": [], "stairs": ["9,2,n", "9,3,n"], "doors": [], "art": [{ "id": "smp0127", "k": "l", "p": [0, 0, 100, 0, 100, 50, 0, 50], "m": "wall", "f": "wood", "z": 1 }, { "id": "smp0128", "k": "l", "p": [0, 50, 0, 90, 100, 90, 100, 50], "m": "fence", "f": "stone" }, { "id": "smp0129", "k": "s", "p": [40, 50], "m": "slide", "w": 20, "r": 0, "o": 1 }, { "id": "smp0130", "k": "s", "p": [10, 0], "m": "window", "w": 10, "r": 0, "o": 1 }, { "id": "smp0131", "k": "s", "p": [60, 0], "m": "window", "w": 10, "r": 0, "o": 1 }, { "id": "smp0132", "k": "s", "p": [0, 30], "m": "window", "w": 10, "r": 90, "o": 1 }, { "id": "smp0133", "k": "s", "p": [80, 50], "m": "window", "w": 10, "r": 0, "o": 1 }, { "id": "smp0134", "k": "s", "p": [9, 84], "m": "chimney", "w": 9, "r": 0, "o": 1 }, { "id": "smp0135", "k": "s", "p": [8, 10], "m": "bed", "w": 16, "r": 0, "o": 1 }, { "id": "smp0137", "k": "s", "p": [34, 6], "m": "chest", "w": 8, "r": 0, "o": 1 }, { "id": "smp0138", "k": "s", "p": [44, 5], "m": "shelf", "w": 12, "r": 0, "o": 1 }, { "id": "smp0139", "k": "s", "p": [5, 41], "m": "shelf", "w": 16, "r": 90, "o": 1 }, { "id": "smp0140", "k": "s", "p": [24, 39], "m": "round", "w": 12, "r": 0, "o": 1 }, { "id": "smp0141", "k": "s", "p": [24, 39], "m": "rug", "w": 20, "r": 0, "o": 1 }, { "id": "smp0142", "k": "s", "p": [64, 46], "m": "shelf", "w": 16, "r": 0, "o": 1 }, { "id": "smp0143", "k": "s", "p": [94, 6], "m": "chest", "w": 8, "r": 0, "o": 1 }, { "id": "smp0144", "k": "s", "p": [38, 32], "m": "lamp", "w": 7, "r": 0, "o": 1 }, { "id": "smp0145", "k": "s", "p": [74, 70], "m": "round", "w": 15, "r": 0, "o": 1 }, { "id": "smp0146", "k": "s", "p": [8, 58], "m": "bush", "w": 8, "r": 0, "o": 1 }, { "id": "smp0147", "k": "s", "p": [93, 84], "m": "flower", "w": 6, "r": 0, "o": 1 }, { "id": "smp0148", "k": "s", "p": [93, 76], "m": "flower", "w": 6, "r": 40, "o": 1 }, { "id": "smp0149", "k": "s", "p": [93, 68], "m": "flower", "w": 6, "r": 80, "o": 1 }, { "id": "smp0150", "k": "s", "p": [34, 74], "m": "chair", "w": 7, "r": 180, "o": 1 }, { "id": "smp0151", "k": "s", "p": [48, 74], "m": "chair", "w": 7, "r": 180, "o": 1 }, { "id": "smp0152", "k": "t", "p": [24, 28], "w": 5, "t": "มุมอ่านหนังสือ", "o": 1 }, { "id": "smp0153", "k": "t", "p": [50, 84], "w": 6, "t": "ระเบียงหิน", "o": 1 }, { "id": "nqzcpzn3yw", "k": "s", "p": [15, 20], "m": "door", "w": 10, "r": 0, "e": 1, "o": 1 }] }], "walls": [], "members": [{ "id": "4u3hz8wyyf", "char": "Maren Holloway", "level": 9 }], "defenders": [], "basics": [{ "id": "smp0191", "o": "4u3hz8wyyf", "type": "dining", "name": "", "size": "roomy", "f": "c52wreeas5", "cells": ["4,0", "5,0", "6,0", "7,0", "4,1", "5,1", "6,1", "7,1", "4,2", "5,2", "6,2", "7,2", "4,3", "5,3", "6,3", "7,3"] }, { "id": "smp0194", "o": "4u3hz8wyyf", "type": "bedroom", "name": "ห้อง Maren", "size": "cramped", "f": "smpfloor2", "cells": ["0,0", "1,0", "0,1", "1,1"] }], "specials": [{ "id": "smp0184", "o": "4u3hz8wyyf", "key": "workshop", "vast": false, "name": "", "haunted": false, "opt": [], "f": "c52wreeas5", "cells": ["0,0", "1,0", "2,0", "3,0", "0,1", "1,1", "2,1", "3,1", "0,2", "1,2", "2,2", "3,2", "0,3", "1,3", "2,3", "3,3"] }, { "id": "smp0186", "o": "4u3hz8wyyf", "key": "library", "vast": false, "name": "", "haunted": false, "opt": [], "f": "c52wreeas5", "cells": ["6,5", "7,5", "8,5", "9,5", "6,6", "7,6", "8,6", "9,6", "6,7", "7,7", "8,7", "9,7", "6,8", "7,8", "8,8", "9,8"] }, { "id": "smp0188", "o": "4u3hz8wyyf", "key": "greenhouse", "vast": false, "name": "", "haunted": false, "opt": [], "f": "c52wreeas5", "cells": ["10,0", "11,0", "10,1", "11,1", "10,2", "11,2", "10,3", "11,3", "10,4", "11,4", "10,5", "11,5", "10,6", "11,6", "10,7", "11,7"] }, { "id": "smp0190", "o": "4u3hz8wyyf", "key": "garden", "vast": false, "name": "แปลงสมุนไพร", "haunted": false, "opt": [], "f": "c52wreeas5", "cells": ["-7,0", "-6,0", "-5,0", "-4,0", "-7,1", "-6,1", "-5,1", "-4,1", "-7,2", "-6,2", "-5,2", "-4,2", "-7,3", "-6,3", "-5,3", "-4,3"] }] } }, { "n": 3, "ts": 17977716e5, "meta": { "fr": [-18, -12, 22, 20], "fl": 3, "lv": [["Maren Holloway", 9]], "wall": 0, "rooms": [["smp0184", "Workshop", "roomy", 16], ["smp0186", "Library", "roomy", 16], ["smp0188", "Greenhouse", "roomy", 16], ["smp0190", "แปลงสมุนไพร", "roomy", 16], ["smp0191", "Dining Room", "roomy", 16], ["smp0192", "Kitchen", "cramped", 4], ["smp0193", "Parlor", "roomy", 16], ["smp0194", "ห้อง Maren", "cramped", 4], ["smp0195", "ห้องรับรอง", "cramped", 4], ["smp0196", "ห้องเก็บของ", "cramped", 4]] }, "data": { "kind": "land", "floors": [{ "id": "smpbase1", "name": "ใต้ดิน 1", "halls": ["3,1", "4,1", "5,1", "6,1", "7,1", "8,1", "9,1"], "stairs": ["8,2,s", "8,3,s"], "doors": [], "art": [{ "id": "smp0160", "k": "s", "p": [-60, 60], "m": "mushroom", "w": 10, "r": 0, "o": 1 }, { "id": "smp0161", "k": "s", "p": [-54, 46], "m": "mushroom", "w": 7, "r": 0, "o": 1 }, { "id": "smp0162", "k": "s", "p": [-86, 2], "m": "mushroom", "w": 9, "r": 0, "o": 1 }, { "id": "smp0163", "k": "s", "p": [-120, 46], "m": "mushroom", "w": 8, "r": 0, "o": 1 }, { "id": "smp0164", "k": "s", "p": [-60, 6], "m": "stalag", "w": 12, "r": 0, "o": 1 }, { "id": "smp0165", "k": "s", "p": [-112, 62], "m": "stalag", "w": 10, "r": 0, "o": 1 }, { "id": "smp0166", "k": "s", "p": [-121, 20], "m": "crystal", "w": 12, "r": 0, "o": 1 }, { "id": "smp0167", "k": "s", "p": [-131, -16], "m": "crystal", "w": 9, "r": 0, "o": 1 }, { "id": "smp0168", "k": "s", "p": [-34, 6], "m": "ore", "w": 13, "r": 0, "o": 1 }, { "id": "smp0169", "k": "s", "p": [-154, -14], "m": "ore", "w": 11, "r": 0, "o": 1 }, { "id": "smp0170", "k": "s", "p": [6, 25], "m": "beam", "w": 19, "r": 70, "o": 1 }, { "id": "smp0171", "k": "s", "p": [-32, 39], "m": "beam", "w": 19, "r": 95, "o": 1 }, { "id": "smp0172", "k": "s", "p": [-142, -52], "m": "ladder", "w": 11, "r": 0, "o": 1 }, { "id": "smp0173", "k": "s", "p": [36, 13], "m": "torch", "w": 8, "r": 0, "o": 1 }, { "id": "smp0174", "k": "s", "p": [66, 13], "m": "torch", "w": 8, "r": 0, "o": 1 }, { "id": "smp0175", "k": "s", "p": [-90, 44], "m": "boat", "w": 19, "r": 25, "o": 1 }, { "id": "smp0176", "k": "s", "p": [46, 25], "m": "barrel", "w": 8, "r": 0, "o": 1 }, { "id": "smp0177", "k": "s", "p": [54, 25], "m": "barrel", "w": 8, "r": 0, "o": 1 }, { "id": "smp0178", "k": "s", "p": [46, 35], "m": "crate", "w": 8, "r": 0, "o": 1 }, { "id": "smp0179", "k": "t", "p": [-94, 31], "w": 6, "t": "แอ่งน้ำใส", "o": 1 }, { "id": "smp0180", "k": "t", "p": [-112, -56], "w": 6, "t": "ทางลับขึ้นไปในป่า", "o": 1 }, { "id": "smp0197", "k": "c", "m": "cave", "p": [-15, -6, 1, -15, -5, 2, -15, -4, 2, -15, -3, 2, -14, -2, 2, -14, -1, 8, -13, 0, 1, -9, 0, 4, -13, 1, 9, 1, 1, 3, -13, 2, 2, -8, 2, 4, -2, 2, 5, -13, 3, 1, -7, 3, 8, -13, 4, 2, -7, 4, 5, -12, 5, 1, -7, 5, 3, -12, 6, 3, -6, 6, 1, -10, 7, 1, -8, 7, 2], "o": 1 }, { "id": "smp0198", "k": "c", "m": "water", "p": [-11, 2, 3, -12, 3, 5, -11, 4, 4, -11, 5, 4], "o": 1 }, { "id": "smp0199", "k": "c", "m": "moss", "p": [-12, 0, 3, -9, 6, 3, -9, 7, 1], "o": 1 }, { "id": "ujpuy3xkqw", "k": "s", "p": [45, 20], "m": "door", "w": 10, "r": 0, "e": 1, "o": 1 }], "b": 1 }, { "id": "c52wreeas5", "name": "ชั้น 1", "halls": ["0,4", "1,4", "2,4", "3,4", "4,4", "5,4", "6,4", "7,4", "8,4", "9,4", "4,5", "5,5", "4,6", "5,6", "4,7", "5,7", "4,8", "5,8"], "stairs": ["8,2,s", "8,3,s", "9,2,n", "9,3,n"], "doors": [], "art": [{ "id": "smp0069", "k": "l", "p": [156, 110, 198, 110, 198, 136, 156, 136], "m": "wood", "f": "wood", "z": 1 }, { "id": "smp0070", "k": "l", "p": [-36, 56, -20, 56, -20, -6, -76, -6, -76, 56, -54, 56], "m": "fence" }, { "id": "smp0071", "k": "s", "p": [136, 94], "m": "well", "w": 16, "r": 0, "o": 0 }, { "id": "smp0072", "k": "s", "p": [-30, 136], "m": "fire", "w": 15, "r": 0, "o": 0 }, { "id": "smp0073", "k": "s", "p": [-48, 130], "m": "rock", "w": 10, "r": 40, "o": 0 }, { "id": "smp0074", "k": "s", "p": [-13, 132], "m": "rock", "w": 9, "r": 110, "o": 0 }, { "id": "smp0075", "k": "s", "p": [-32, 154], "m": "rock", "w": 9, "r": 200, "o": 0 }, { "id": "smp0076", "k": "s", "p": [154, 32], "m": "rock", "w": 12, "r": 20, "o": 0 }, { "id": "smp0077", "k": "s", "p": [163, 74], "m": "rock", "w": 9, "r": 80, "o": 0 }, { "id": "smp0078", "k": "s", "p": [206, 10], "m": "rock", "w": 14, "r": 150, "o": 0 }, { "id": "smp0079", "k": "s", "p": [-124, -86], "m": "crystal", "w": 13, "r": 0, "o": 0 }, { "id": "smp0080", "k": "s", "p": [36, 110], "m": "lamp", "w": 10, "r": 0, "o": 0 }, { "id": "smp0081", "k": "s", "p": [66, 110], "m": "lamp", "w": 10, "r": 0, "o": 0 }, { "id": "smp0082", "k": "s", "p": [183, 73], "m": "boat", "w": 26, "r": 82, "o": 0 }, { "id": "smp0083", "k": "s", "p": [127, 12], "m": "crate", "w": 9, "r": 10, "o": 0 }, { "id": "smp0084", "k": "s", "p": [128, 24], "m": "barrel", "w": 8, "r": 0, "o": 0 }, { "id": "smp0085", "k": "t", "p": [-60, -96], "w": 15, "t": "Elmshade Wood", "o": 0 }, { "id": "smp0086", "k": "t", "p": [204, 90], "w": 9, "t": "ลำธาร", "o": 0 }, { "id": "smp0087", "k": "t", "p": [84, 184], "w": 9, "t": "ไป Elmsgate", "o": 0 }, { "id": "smp0088", "k": "t", "p": [-142, -38], "w": 8, "t": "ทางลับจากถ้ำ", "o": 0 }, { "id": "smp0089", "k": "s", "p": [-142, -52], "m": "ladder", "w": 11, "r": 0, "o": 0 }, { "id": "smp0001", "k": "s", "p": [-135, 75], "m": "tree", "w": 20, "r": 75, "o": 0 }, { "id": "smp0002", "k": "s", "p": [-119, 53], "m": "tree", "w": 20, "r": 270, "o": 0 }, { "id": "smp0003", "k": "s", "p": [-110, 36], "m": "tree", "w": 23, "r": 228, "o": 0 }, { "id": "smp0004", "k": "s", "p": [-101, 16], "m": "tree", "w": 20, "r": 254, "o": 0 }, { "id": "smp0005", "k": "s", "p": [-94, -3], "m": "tree", "w": 23, "r": 168, "o": 0 }, { "id": "smp0006", "k": "s", "p": [-90, 3], "m": "tree", "w": 18, "r": 184, "o": 0 }, { "id": "smp0007", "k": "s", "p": [-86, -16], "m": "tree", "w": 23, "r": 207, "o": 0 }, { "id": "smp0008", "k": "s", "p": [-81, -32], "m": "tree", "w": 20, "r": 120, "o": 0 }, { "id": "smp0009", "k": "s", "p": [-81, -42], "m": "tree", "w": 18, "r": 107, "o": 0 }, { "id": "smp0010", "k": "s", "p": [-67, -47], "m": "tree", "w": 26, "r": 200, "o": 0 }, { "id": "smp0011", "k": "s", "p": [-46, -45], "m": "tree", "w": 17, "r": 98, "o": 0 }, { "id": "smp0012", "k": "s", "p": [-29, -54], "m": "tree", "w": 21, "r": 69, "o": 0 }, { "id": "smp0013", "k": "s", "p": [-16, -61], "m": "tree", "w": 20, "r": 123, "o": 0 }, { "id": "smp0014", "k": "s", "p": [1, -50], "m": "tree", "w": 22, "r": 59, "o": 0 }, { "id": "smp0015", "k": "s", "p": [17, -56], "m": "tree", "w": 20, "r": 152, "o": 0 }, { "id": "smp0016", "k": "s", "p": [35, -53], "m": "tree", "w": 23, "r": 83, "o": 0 }, { "id": "smp0017", "k": "s", "p": [60, -53], "m": "tree", "w": 25, "r": 228, "o": 0 }, { "id": "smp0018", "k": "s", "p": [61, -52], "m": "tree", "w": 22, "r": 248, "o": 0 }, { "id": "smp0019", "k": "s", "p": [84, -54], "m": "tree", "w": 23, "r": 90, "o": 0 }, { "id": "smp0020", "k": "s", "p": [99, -56], "m": "tree", "w": 20, "r": 140, "o": 0 }, { "id": "smp0021", "k": "s", "p": [120, -51], "m": "tree", "w": 18, "r": 294, "o": 0 }, { "id": "smp0022", "k": "s", "p": [125, -57], "m": "tree", "w": 18, "r": 28, "o": 0 }, { "id": "smp0023", "k": "s", "p": [154, -54], "m": "tree", "w": 23, "r": 51, "o": 0 }, { "id": "smp0024", "k": "s", "p": [166, -45], "m": "tree", "w": 18, "r": 331, "o": 0 }, { "id": "smp0025", "k": "s", "p": [-141, 114], "m": "pine", "w": 22, "r": 326, "o": 0 }, { "id": "smp0026", "k": "s", "p": [-137, 84], "m": "pine", "w": 14, "r": 89, "o": 0 }, { "id": "smp0027", "k": "s", "p": [-139, 58], "m": "pine", "w": 19, "r": 83, "o": 0 }, { "id": "smp0028", "k": "s", "p": [-127, 40], "m": "pine", "w": 20, "r": 85, "o": 0 }, { "id": "smp0029", "k": "s", "p": [-122, 22], "m": "pine", "w": 17, "r": 321, "o": 0 }, { "id": "smp0030", "k": "s", "p": [-126, 1], "m": "pine", "w": 14, "r": 328, "o": 0 }, { "id": "smp0031", "k": "s", "p": [-116, -18], "m": "pine", "w": 15, "r": 324, "o": 0 }, { "id": "smp0032", "k": "s", "p": [-117, -41], "m": "pine", "w": 19, "r": 244, "o": 0 }, { "id": "smp0033", "k": "s", "p": [-115, -58], "m": "pine", "w": 16, "r": 203, "o": 0 }, { "id": "smp0034", "k": "s", "p": [-94, -58], "m": "pine", "w": 20, "r": 257, "o": 0 }, { "id": "smp0035", "k": "s", "p": [-66, -73], "m": "pine", "w": 15, "r": 330, "o": 0 }, { "id": "smp0036", "k": "s", "p": [-47, -72], "m": "pine", "w": 22, "r": 13, "o": 0 }, { "id": "smp0037", "k": "s", "p": [-16, -76], "m": "pine", "w": 22, "r": 343, "o": 0 }, { "id": "smp0038", "k": "s", "p": [7, -81], "m": "pine", "w": 16, "r": 261, "o": 0 }, { "id": "smp0039", "k": "s", "p": [32, -82], "m": "pine", "w": 16, "r": 145, "o": 0 }, { "id": "smp0040", "k": "s", "p": [56, -81], "m": "pine", "w": 17, "r": 223, "o": 0 }, { "id": "smp0041", "k": "s", "p": [79, -84], "m": "pine", "w": 20, "r": 152, "o": 0 }, { "id": "smp0042", "k": "s", "p": [77, -84], "m": "pine", "w": 22, "r": 357, "o": 0 }, { "id": "smp0043", "k": "s", "p": [105, -76], "m": "pine", "w": 22, "r": 71, "o": 0 }, { "id": "smp0044", "k": "s", "p": [129, -83], "m": "pine", "w": 18, "r": 200, "o": 0 }, { "id": "smp0045", "k": "s", "p": [155, -72], "m": "pine", "w": 18, "r": 67, "o": 0 }, { "id": "smp0046", "k": "s", "p": [-111, 116], "m": "bush", "w": 11, "r": 187, "o": 0 }, { "id": "smp0047", "k": "s", "p": [-103, 98], "m": "bush", "w": 11, "r": 130, "o": 0 }, { "id": "smp0048", "k": "s", "p": [-94, 71], "m": "bush", "w": 9, "r": 195, "o": 0 }, { "id": "smp0049", "k": "s", "p": [-95, 62], "m": "bush", "w": 9, "r": 84, "o": 0 }, { "id": "smp0050", "k": "s", "p": [-86, 37], "m": "bush", "w": 8, "r": 278, "o": 0 }, { "id": "smp0051", "k": "s", "p": [-79, 20], "m": "bush", "w": 12, "r": 245, "o": 0 }, { "id": "smp0052", "k": "s", "p": [-73, -13], "m": "bush", "w": 11, "r": 216, "o": 0 }, { "id": "smp0053", "k": "s", "p": [-38, -32], "m": "bush", "w": 7, "r": 48, "o": 0 }, { "id": "smp0054", "k": "s", "p": [-18, -40], "m": "bush", "w": 8, "r": 3, "o": 0 }, { "id": "smp0055", "k": "s", "p": [15, -30], "m": "bush", "w": 8, "r": 48, "o": 0 }, { "id": "smp0056", "k": "s", "p": [37, -32], "m": "bush", "w": 8, "r": 164, "o": 0 }, { "id": "smp0057", "k": "s", "p": [72, -36], "m": "bush", "w": 10, "r": 278, "o": 0 }, { "id": "smp0058", "k": "s", "p": [93, -37], "m": "bush", "w": 7, "r": 82, "o": 0 }, { "id": "smp0059", "k": "s", "p": [-9, 108], "m": "flower", "w": 5, "r": 333, "o": 0 }, { "id": "smp0060", "k": "s", "p": [-3, 99], "m": "flower", "w": 5, "r": 216, "o": 0 }, { "id": "smp0061", "k": "s", "p": [2, 98], "m": "flower", "w": 5, "r": 232, "o": 0 }, { "id": "smp0062", "k": "s", "p": [16, 103], "m": "flower", "w": 7, "r": 27, "o": 0 }, { "id": "smp0063", "k": "s", "p": [23, 101], "m": "flower", "w": 4, "r": 2, "o": 0 }, { "id": "smp0064", "k": "s", "p": [68, 99], "m": "flower", "w": 5, "r": 332, "o": 0 }, { "id": "smp0065", "k": "s", "p": [81, 106], "m": "flower", "w": 5, "r": 307, "o": 0 }, { "id": "smp0066", "k": "s", "p": [92, 106], "m": "flower", "w": 6, "r": 205, "o": 0 }, { "id": "smp0067", "k": "s", "p": [94, 102], "m": "flower", "w": 6, "r": 178, "o": 0 }, { "id": "smp0068", "k": "s", "p": [106, 105], "m": "flower", "w": 6, "r": 227, "o": 0 }, { "id": "smp0090", "k": "l", "p": [0, 0, 100, 0, 100, 90, 0, 90], "m": "wall", "f": "wood", "z": 1 }, { "id": "smp0091", "k": "l", "p": [34, 90, 66, 90, 66, 102, 34, 102], "m": "wood", "f": "wood", "z": 1 }, { "id": "smp0092", "k": "s", "p": [50, 90], "m": "ddoor", "w": 20, "r": 0, "o": 1 }, { "id": "smp0093", "k": "s", "p": [0, 70], "m": "door", "w": 10, "r": 90, "o": 1 }, { "id": "smp0094", "k": "s", "p": [16, 90], "m": "window", "w": 10, "r": 0, "o": 1 }, { "id": "smp0095", "k": "s", "p": [84, 90], "m": "window", "w": 10, "r": 0, "o": 1 }, { "id": "smp0096", "k": "s", "p": [0, 16], "m": "window", "w": 10, "r": 90, "o": 1 }, { "id": "smp0097", "k": "s", "p": [58, 0], "m": "window", "w": 10, "r": 0, "o": 1 }, { "id": "smp0098", "k": "s", "p": [20, 0], "m": "window", "w": 10, "r": 0, "o": 1 }, { "id": "smp0099", "k": "s", "p": [8, 8], "m": "anvil", "w": 10, "r": 0, "o": 1 }, { "id": "smp0100", "k": "s", "p": [32, 8], "m": "gear", "w": 10, "r": 0, "o": 1 }, { "id": "smp0101", "k": "s", "p": [20, 32], "m": "table", "w": 17, "r": 0, "o": 1 }, { "id": "smp0102", "k": "s", "p": [7, 32], "m": "crate", "w": 8, "r": 0, "o": 1 }, { "id": "smp0103", "k": "s", "p": [60, 31], "m": "table", "w": 20, "r": 0, "o": 1 }, { "id": "smp0104", "k": "s", "p": [51, 8], "m": "chair", "w": 6, "r": 0, "o": 1 }, { "id": "smp0105", "k": "s", "p": [69, 8], "m": "chair", "w": 6, "r": 0, "o": 1 }, { "id": "smp0106", "k": "s", "p": [86, 6], "m": "hearth", "w": 11, "r": 0, "o": 1 }, { "id": "smp0107", "k": "s", "p": [96, 16], "m": "barrel", "w": 6, "r": 0, "o": 1 }, { "id": "smp0108", "k": "s", "p": [6, 82], "m": "hearth", "w": 11, "r": 270, "o": 1 }, { "id": "smp0109", "k": "s", "p": [31, 58], "m": "round", "w": 14, "r": 0, "o": 1 }, { "id": "smp0110", "k": "s", "p": [96, 59], "m": "shelf", "w": 16, "r": 90, "o": 1 }, { "id": "smp0111", "k": "s", "p": [96, 76], "m": "shelf", "w": 16, "r": 90, "o": 1 }, { "id": "smp0112", "k": "s", "p": [70, 54], "m": "shelf", "w": 16, "r": 0, "o": 1 }, { "id": "smp0113", "k": "s", "p": [70, 82], "m": "chair", "w": 7, "r": 180, "o": 1 }, { "id": "smp0114", "k": "s", "p": [50, 76], "m": "rug", "w": 17, "r": 90, "o": 1 }, { "id": "smp0115", "k": "s", "p": [107, 12], "m": "bush", "w": 8, "r": 30, "o": 1 }, { "id": "smp0116", "k": "s", "p": [114, 22], "m": "flower", "w": 6, "r": 0, "o": 1 }, { "id": "smp0117", "k": "s", "p": [106, 66], "m": "mushroom", "w": 7, "r": 0, "o": 1 }, { "id": "smp0118", "k": "s", "p": [114, 72], "m": "flower", "w": 6, "r": 40, "o": 1 }, { "id": "smp0119", "k": "s", "p": [120, 20], "m": "window", "w": 14, "r": 90, "o": 1 }, { "id": "smp0120", "k": "s", "p": [120, 60], "m": "window", "w": 14, "r": 90, "o": 1 }, { "id": "smp0121", "k": "s", "p": [-64, 10], "m": "bush", "w": 7, "r": 0, "o": 1 }, { "id": "smp0122", "k": "s", "p": [-52, 10], "m": "bush", "w": 7, "r": 60, "o": 1 }, { "id": "smp0123", "k": "s", "p": [-40, 10], "m": "bush", "w": 7, "r": 120, "o": 1 }, { "id": "smp0124", "k": "s", "p": [-64, 38], "m": "flower", "w": 6, "r": 0, "o": 1 }, { "id": "smp0125", "k": "s", "p": [-52, 38], "m": "flower", "w": 6, "r": 30, "o": 1 }, { "id": "smp0126", "k": "s", "p": [-40, 38], "m": "flower", "w": 6, "r": 60, "o": 1 }, { "id": "smp0201", "k": "c", "m": "grass", "p": [3, -7, 6, -6, -6, 21, -10, -5, 27, 21, -5, 1, -11, -4, 28, 20, -4, 2, -11, -3, 28, 20, -3, 2, -11, -2, 28, 20, -2, 2, -11, -1, 28, 20, -1, 2, -12, 0, 29, 20, 0, 2, -12, 1, 29, 20, 1, 2, -12, 2, 29, 20, 2, 2, -12, 3, 28, 20, 3, 2, -13, 4, 29, 20, 4, 2, -13, 5, 29, 20, 5, 2, -13, 6, 8, 0, 6, 16, 19, 6, 3, -13, 7, 29, 19, 7, 3, -13, 8, 29, 19, 8, 3, -14, 9, 18, 6, 9, 10, 19, 9, 3, -14, 10, 18, 6, 10, 10, 19, 10, 3, -14, 11, 18, 6, 11, 10, 19, 11, 3, -14, 12, 18, -14, 13, 18, -16, 14, 20, 6, 14, 10, 20, 14, 2, -16, 15, 20, 6, 15, 10, 20, 15, 2, -16, 16, 20, 6, 16, 11, 20, 16, 2, -18, 17, 22, 6, 17, 11, 20, 17, 2, -18, 18, 22, 6, 18, 11, 20, 18, 2, -18, 19, 22, 6, 19, 11, 20, 19, 2], "o": 0 }, { "id": "smp0202", "k": "c", "m": "forest", "p": [-18, -12, 37, -18, -11, 37, -18, -10, 37, -18, -9, 37, -18, -8, 36, -18, -7, 21, 9, -7, 8, -18, -6, 12, 15, -6, 2, -18, -5, 8, -18, -4, 7, -18, -3, 7, -18, -2, 7, -18, -1, 7, -18, 0, 6, -18, 1, 6, -18, 2, 6, -18, 3, 6, -18, 4, 5, -18, 5, 5, -18, 6, 5, -18, 7, 5, -18, 8, 5, -18, 9, 4, -18, 10, 4, -18, 11, 4, -18, 12, 4, -18, 13, 4, -18, 14, 2, -18, 15, 2, -18, 16, 2], "o": 0 }, { "id": "smp0203", "k": "c", "m": "water", "p": [19, -12, 3, 19, -11, 3, 19, -10, 3, 19, -9, 3, 18, -8, 4, 17, -7, 5, 17, -6, 5, 17, -5, 4, 17, -4, 3, 17, -3, 3, 17, -2, 3, 17, -1, 3, 17, 0, 3, 17, 1, 3, 17, 2, 3, 16, 3, 4, 16, 4, 4, 16, 5, 4, 16, 6, 3, 16, 7, 3, 16, 8, 3, 16, 9, 3, 16, 10, 3, 16, 11, 3, 16, 14, 4, 16, 15, 4, 17, 16, 3, 17, 17, 3, 17, 18, 3, 17, 19, 3], "o": 0 }, { "id": "smp0204", "k": "c", "m": "road", "p": [-5, 6, 5, 4, 9, 2, 4, 10, 2, 4, 11, 2, 4, 12, 18, 4, 13, 18, 4, 14, 2, 4, 15, 2, 4, 16, 2, 4, 17, 2, 4, 18, 2, 4, 19, 2], "o": 0 }, { "id": "b2eaiutfza", "k": "s", "p": [25, 40], "m": "door", "w": 10, "r": 180, "e": 1, "o": 1 }, { "id": "e836cywb7a", "k": "s", "p": [65, 40], "m": "door", "w": 10, "r": 180, "e": 1, "o": 1 }, { "id": "95prnaxhj3", "k": "s", "p": [40, 65], "m": "door", "w": 10, "r": 90, "e": 1, "o": 1 }, { "id": "ujnxvzx49x", "k": "s", "p": [60, 65], "m": "door", "w": 10, "r": 90, "e": 1, "o": 1 }, { "id": "ytw2mehin9", "k": "s", "p": [100, 45], "m": "door", "w": 10, "r": 90, "e": 1, "o": 1 }, { "id": "bry8yiyavg", "k": "s", "p": [80, 15], "m": "door", "w": 10, "r": 90, "e": 1, "o": 1 }], "fr": [-18, -12, 22, 20] }, { "id": "smpfloor2", "name": "ชั้น 2", "halls": [], "stairs": ["9,2,n", "9,3,n"], "doors": [], "art": [{ "id": "smp0127", "k": "l", "p": [0, 0, 100, 0, 100, 50, 0, 50], "m": "wall", "f": "wood", "z": 1 }, { "id": "smp0128", "k": "l", "p": [0, 50, 0, 90, 100, 90, 100, 50], "m": "fence", "f": "stone" }, { "id": "smp0129", "k": "s", "p": [40, 50], "m": "slide", "w": 20, "r": 0, "o": 1 }, { "id": "smp0130", "k": "s", "p": [10, 0], "m": "window", "w": 10, "r": 0, "o": 1 }, { "id": "smp0131", "k": "s", "p": [60, 0], "m": "window", "w": 10, "r": 0, "o": 1 }, { "id": "smp0132", "k": "s", "p": [0, 30], "m": "window", "w": 10, "r": 90, "o": 1 }, { "id": "smp0133", "k": "s", "p": [80, 50], "m": "window", "w": 10, "r": 0, "o": 1 }, { "id": "smp0134", "k": "s", "p": [9, 84], "m": "chimney", "w": 9, "r": 0, "o": 1 }, { "id": "smp0135", "k": "s", "p": [8, 10], "m": "bed", "w": 16, "r": 0, "o": 1 }, { "id": "smp0136", "k": "s", "p": [58, 10], "m": "bed", "w": 16, "r": 0, "o": 1 }, { "id": "smp0137", "k": "s", "p": [34, 6], "m": "chest", "w": 8, "r": 0, "o": 1 }, { "id": "smp0138", "k": "s", "p": [44, 5], "m": "shelf", "w": 12, "r": 0, "o": 1 }, { "id": "smp0139", "k": "s", "p": [5, 41], "m": "shelf", "w": 16, "r": 90, "o": 1 }, { "id": "smp0140", "k": "s", "p": [24, 39], "m": "round", "w": 12, "r": 0, "o": 1 }, { "id": "smp0141", "k": "s", "p": [24, 39], "m": "rug", "w": 20, "r": 0, "o": 1 }, { "id": "smp0142", "k": "s", "p": [64, 46], "m": "shelf", "w": 16, "r": 0, "o": 1 }, { "id": "smp0143", "k": "s", "p": [94, 6], "m": "chest", "w": 8, "r": 0, "o": 1 }, { "id": "smp0144", "k": "s", "p": [38, 32], "m": "lamp", "w": 7, "r": 0, "o": 1 }, { "id": "smp0145", "k": "s", "p": [74, 70], "m": "round", "w": 15, "r": 0, "o": 1 }, { "id": "smp0146", "k": "s", "p": [8, 58], "m": "bush", "w": 8, "r": 0, "o": 1 }, { "id": "smp0147", "k": "s", "p": [93, 84], "m": "flower", "w": 6, "r": 0, "o": 1 }, { "id": "smp0148", "k": "s", "p": [93, 76], "m": "flower", "w": 6, "r": 40, "o": 1 }, { "id": "smp0149", "k": "s", "p": [93, 68], "m": "flower", "w": 6, "r": 80, "o": 1 }, { "id": "smp0150", "k": "s", "p": [34, 74], "m": "chair", "w": 7, "r": 180, "o": 1 }, { "id": "smp0151", "k": "s", "p": [48, 74], "m": "chair", "w": 7, "r": 180, "o": 1 }, { "id": "smp0152", "k": "t", "p": [24, 28], "w": 5, "t": "มุมอ่านหนังสือ", "o": 1 }, { "id": "smp0153", "k": "t", "p": [50, 84], "w": 6, "t": "ระเบียงหิน", "o": 1 }, { "id": "nqzcpzn3yw", "k": "s", "p": [15, 20], "m": "door", "w": 10, "r": 0, "e": 1, "o": 1 }, { "id": "c8a48aijjk", "k": "s", "p": [55, 20], "m": "door", "w": 10, "r": 0, "e": 1, "o": 1 }] }], "walls": [], "members": [{ "id": "4u3hz8wyyf", "char": "Maren Holloway", "level": 9 }], "defenders": [], "basics": [{ "id": "smp0191", "o": "4u3hz8wyyf", "type": "dining", "name": "", "size": "roomy", "f": "c52wreeas5", "cells": ["4,0", "5,0", "6,0", "7,0", "4,1", "5,1", "6,1", "7,1", "4,2", "5,2", "6,2", "7,2", "4,3", "5,3", "6,3", "7,3"] }, { "id": "smp0192", "o": "4u3hz8wyyf", "type": "kitchen", "name": "", "size": "cramped", "f": "c52wreeas5", "cells": ["8,0", "9,0", "8,1", "9,1"] }, { "id": "smp0193", "o": "4u3hz8wyyf", "type": "parlor", "name": "", "size": "roomy", "f": "c52wreeas5", "cells": ["0,5", "1,5", "2,5", "3,5", "0,6", "1,6", "2,6", "3,6", "0,7", "1,7", "2,7", "3,7", "0,8", "1,8", "2,8", "3,8"] }, { "id": "smp0194", "o": "4u3hz8wyyf", "type": "bedroom", "name": "ห้อง Maren", "size": "cramped", "f": "smpfloor2", "cells": ["0,0", "1,0", "0,1", "1,1"] }, { "id": "smp0195", "o": "4u3hz8wyyf", "type": "bedroom", "name": "ห้องรับรอง", "size": "cramped", "f": "smpfloor2", "cells": ["5,0", "6,0", "5,1", "6,1"] }, { "id": "smp0196", "o": "4u3hz8wyyf", "type": "storage", "name": "ห้องเก็บของ", "size": "cramped", "f": "smpbase1", "cells": ["4,2", "5,2", "4,3", "5,3"] }], "specials": [{ "id": "smp0184", "o": "4u3hz8wyyf", "key": "workshop", "vast": false, "name": "", "haunted": false, "opt": [], "f": "c52wreeas5", "cells": ["0,0", "1,0", "2,0", "3,0", "0,1", "1,1", "2,1", "3,1", "0,2", "1,2", "2,2", "3,2", "0,3", "1,3", "2,3", "3,3"] }, { "id": "smp0186", "o": "4u3hz8wyyf", "key": "library", "vast": false, "name": "", "haunted": false, "opt": [], "f": "c52wreeas5", "cells": ["6,5", "7,5", "8,5", "9,5", "6,6", "7,6", "8,6", "9,6", "6,7", "7,7", "8,7", "9,7", "6,8", "7,8", "8,8", "9,8"] }, { "id": "smp0188", "o": "4u3hz8wyyf", "key": "greenhouse", "vast": false, "name": "", "haunted": false, "opt": [], "f": "c52wreeas5", "cells": ["10,0", "11,0", "10,1", "11,1", "10,2", "11,2", "10,3", "11,3", "10,4", "11,4", "10,5", "11,5", "10,6", "11,6", "10,7", "11,7"] }, { "id": "smp0190", "o": "4u3hz8wyyf", "key": "garden", "vast": false, "name": "แปลงสมุนไพร", "haunted": false, "opt": [], "f": "c52wreeas5", "cells": ["-7,0", "-6,0", "-5,0", "-4,0", "-7,1", "-6,1", "-5,1", "-4,1", "-7,2", "-6,2", "-5,2", "-4,2", "-7,3", "-6,3", "-5,3", "-4,3"] }] } }] };
 
 // worker/worker.js
-var REACH = 250;
+var REACH2 = 250;
 var MAX_FLOORS = 12;
 var MAX_PER_USER = 10;
 var Err = class extends Error {
@@ -1615,7 +2067,7 @@ function cells(v, max) {
   const out = /* @__PURE__ */ new Set();
   for (const c of arr(v, max + 200)) {
     const m = /^(-?\d{1,3}),(-?\d{1,3})$/.exec(c);
-    if (m && Math.abs(m[1]) < REACH && Math.abs(m[2]) < REACH) out.add(+m[1] + "," + +m[2]);
+    if (m && Math.abs(m[1]) < REACH2 && Math.abs(m[2]) < REACH2) out.add(+m[1] + "," + +m[2]);
     if (out.size >= max) break;
   }
   return [...out];
@@ -1634,24 +2086,24 @@ var cleanBase = (b) => ({
   story: str(b.story, 6e3),
   images: arr(b.images, 8).map((i) => ({ url: url(i && i.url), cap: str(i && i.cap, 120) })).filter((i) => i.url)
 });
-var word = (v) => /^[a-z]{1,16}$/.test(v) ? v : "";
+var word2 = (v) => /^[a-z]{1,16}$/.test(v) ? v : "";
 var cleanArt = (v) => arr(v, 800).filter(withId()).filter((a) => ["l", "g", "s", "t", "c"].includes(a.k)).map((a) => {
   if (a.k === "c") {
     const q = arr(a.p, 9e3), p2 = [];
     for (let i = 0; i + 2 < q.length; i += 3) {
-      const x = int(q[i], -REACH, REACH), y = int(q[i + 1], -REACH, REACH);
-      p2.push(x, y, int(q[i + 2], 1, REACH - x + 1, 1));
+      const x = int(q[i], -REACH2, REACH2), y = int(q[i + 1], -REACH2, REACH2);
+      p2.push(x, y, int(q[i + 2], 1, REACH2 - x + 1, 1));
     }
-    return { id: a.id, k: "c", m: word(a.m), p: p2, o: a.o ? 1 : 0 };
+    return { id: a.id, k: "c", m: word2(a.m), p: p2, o: a.o ? 1 : 0 };
   }
-  const p = arr(a.p, a.k === "s" || a.k === "t" ? 2 : 600).map((n) => int(n, -REACH * 10, REACH * 10, 0));
+  const p = arr(a.p, a.k === "s" || a.k === "t" ? 2 : 600).map((n) => int(n, -REACH2 * 10, REACH2 * 10, 0));
   if (p.length % 2) p.pop();
   const o2 = { id: a.id, k: a.k, p };
-  if (a.k !== "t") o2.m = word(a.m);
+  if (a.k !== "t") o2.m = word2(a.m);
   if (a.k !== "l") o2.w = int(a.w, 2, 400, 10);
   if (a.k === "s") o2.r = int(a.r, 0, 359);
   if (a.k === "t") o2.t = str(a.t, 60);
-  if (a.k === "l" && word(a.f)) o2.f = a.f;
+  if (a.k === "l" && word2(a.f)) o2.f = a.f;
   if (a.z) o2.z = 1;
   if (a.s) o2.s = 1;
   if (a.a) o2.a = 1;
@@ -1671,7 +2123,7 @@ var cleanStairs = (v) => {
 };
 var sheet = (v) => {
   if (!Array.isArray(v) || v.length !== 4) return {};
-  const q = v.map((n) => int(n, -REACH, REACH, 0));
+  const q = v.map((n) => int(n, -REACH2, REACH2, 0));
   return q[2] - q[0] >= 4 && q[3] - q[1] >= 4 ? { fr: q } : {};
 };
 var cleanFloors = (v) => {
@@ -1742,9 +2194,9 @@ var cleanSpecial = (r, o2, old, dm) => {
   return s;
 };
 function finish(doc, mid) {
-  const floors = new Set(doc.floors.map((f) => f.id)), used2 = /* @__PURE__ */ new Map();
+  const floors2 = new Set(doc.floors.map((f) => f.id)), used2 = /* @__PURE__ */ new Map();
   for (const r of [...doc.basics, ...doc.specials]) {
-    if (r.cells.length && !floors.has(r.f)) {
+    if (r.cells.length && !floors2.has(r.f)) {
       if (r.o !== mid) bad("floor_in_use", 409);
       r.cells = [];
       r.f = "";
@@ -1756,7 +2208,7 @@ function finish(doc, mid) {
     }
   }
   if (doc.kind === "mobile" && doc.walls.length) bad("mobile_wall", 409);
-  doc.walls = doc.walls.filter((w) => floors.has(w.f) || w.o !== mid && bad("floor_in_use", 409));
+  doc.walls = doc.walls.filter((w) => floors2.has(w.f) || w.o !== mid && bad("floor_in_use", 409));
   for (const w of doc.walls) {
     const k = w.f + "|" + w.c;
     if (used2.has(k)) bad("overlap", 409);
@@ -1852,6 +2304,14 @@ function applyPatch(doc, user, p) {
     for (const w of arr(m.walls, 3e3)) if (w && isId(w.f)) (wf[w.f] = wf[w.f] || []).push(w.c);
     doc.walls = [...doc.walls.filter((w) => w.o !== mid), ...Object.keys(wf).flatMap((f) => cells(wf[f], 3e3).map((c) => ({ o: mid, f, c })))];
   }
+  if (p.plan) {
+    const todo = arr(p.plan, 700).filter(withId()).map((x) => ({ x, r: [...doc.specials, ...doc.basics].find((r) => r.id === x.id) })).filter(({ r }) => r && r.o !== mid);
+    for (const o2 of new Set(todo.map(({ r }) => r.o))) check("m:" + o2);
+    for (const { x, r } of todo) {
+      r.cells = cells(x.cells, r.key ? 36 : SIZES[r.size] || 4);
+      r.f = r.cells.length && isId(x.f) ? x.f : "";
+    }
+  }
   finish(doc, mid);
   if (p.mine) {
     const mason = !!p.mason && doc.specials.some((r) => r.o === mid && r.key === "guildhall" && r.opt[0] === "กิลด์ช่างหิน"), c = buildCost(before, { ...doc, members: before.members }, mid, { mason });
@@ -1900,6 +2360,7 @@ async function api(store, user, method, path2, body = {}) {
     }
     const row = await store.get(id);
     if (!row) bad("not_found", 404);
+    if (sub === "rev") return { updated: row.doc.updated };
     if (sub === "chars") {
       const m = user && row.doc.members.find((x) => x.id === parts[3]);
       if (!m || !(user.dm || m.uid === user.uid)) bad("forbidden", 403);
@@ -2174,7 +2635,7 @@ async function roster(env, uid) {
     return bad("roster", 503);
   }
 }
-async function handle(req, env) {
+async function handle(req, env, ctx) {
   const u = new URL(req.url);
   const site = new URL(env.SITE_URL).origin;
   const cors = { "Access-Control-Allow-Origin": site, Vary: "Origin" };
@@ -2186,6 +2647,8 @@ async function handle(req, env) {
   } });
   if (u.pathname === "/auth/login") return login(req, env, u);
   if (u.pathname === "/auth/callback") return callback(req, env, u);
+  const lv = /^\/bastions\/([a-z0-9]{4,20})\/live$/.exec(u.pathname);
+  if (lv) return env.LIVE && req.headers.get("Upgrade") === "websocket" && req.headers.get("Origin") === site ? room(env, lv[1]).fetch(req) : new Response(null, { status: 426 });
   const json = (o2, status = 200) => new Response(JSON.stringify(o2), { status, headers: { ...cors, "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" } });
   try {
     const auth = /^Bearer (.+)$/.exec(req.headers.get("Authorization") || "");
@@ -2206,6 +2669,11 @@ async function handle(req, env) {
     const gone = req.method === "DELETE" && !at[2] && at[1] ? await store.get(at[1]) : null;
     const out = await api(store, user, req.method, u.pathname, body);
     if (gone) await goodbye(env, gone.doc);
+    if (env.LIVE && req.method !== "GET" && at[1]) {
+      const tell = room(env, at[1]).fetch(`https://live/bastions/${at[1]}/saved`).catch((e) => console.error("live " + e.message));
+      if (ctx) ctx.waitUntil(tell);
+      else await tell;
+    }
     if (["turn", "choose"].includes(at[2]) && await sync(store, env, at[1])) out.doc = pub((await store.get(at[1])).doc, user);
     return json(out);
   } catch (e) {
@@ -2214,6 +2682,8 @@ async function handle(req, env) {
     return json({ error: "server" }, 500);
   }
 }
+var room = (env, id) => env.LIVE.get(env.LIVE.idFromName(id));
+var Live = makeLive({ cleanFloors, cleanSpecial, cleanBasic, cells, finish, isId, newId, str, verify, SIZES, store: (env) => d1store(env.DB) });
 var worker_default = {
   fetch: handle,
   _api: api,
@@ -2222,5 +2692,6 @@ var worker_default = {
   /* เต๋าล็อกผลสำหรับเทสต์ */
 };
 export {
+  Live,
   worker_default as default
 };

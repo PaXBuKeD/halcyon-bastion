@@ -10,6 +10,7 @@
  * ไฟล์นี้ไม่มีรหัสลับ หน้าเว็บโหมดทดลองใช้ฟังก์ชัน api() ตัวเดียวกันนี้กับข้อมูลในเบราว์เซอร์
  */
 
+import { makeLive } from './live.js';
 import { ROOM } from '../js/rooms.js';
 import { PLACE, full } from '../js/places.js';
 import { buildCost, buildText, crewNames } from '../js/rules.js';
@@ -192,6 +193,12 @@ function applyPatch(doc, user, p) {
     for (const w of arr(m.walls, 3000)) if (w && isId(w.f)) (wf[w.f] = wf[w.f] || []).push(w.c);
     doc.walls = [...doc.walls.filter(w => w.o !== mid), ...Object.keys(wf).flatMap(f => cells(wf[f], 3000).map(c => ({ o: mid, f, c })))];
   }
+  // ผังวาดช่วยกันได้: สมาชิกย้าย วาด หรือเก็บห้องของเพื่อนได้ แต่ขนาด ชื่อ และ Order ของห้องยังเป็นของเจ้าของห้องคนเดียว
+  if (p.plan) {
+    const todo = arr(p.plan, 700).filter(withId()).map(x => ({ x, r: [...doc.specials, ...doc.basics].find(r => r.id === x.id) })).filter(({ r }) => r && r.o !== mid);
+    for (const o of new Set(todo.map(({ r }) => r.o))) check('m:' + o);
+    for (const { x, r } of todo) { r.cells = cells(x.cells, r.key ? 36 : SIZES[r.size] || 4); r.f = r.cells.length && isId(x.f) ? x.f : ''; }
+  }
   finish(doc, mid);
   if (p.mine) {
     const mason = !!p.mason && doc.specials.some(r => r.o === mid && r.key === 'guildhall' && r.opt[0] === 'กิลด์ช่างหิน'), c = buildCost(before, { ...doc, members: before.members }, mid, { mason });
@@ -240,6 +247,7 @@ async function api(store, user, method, path, body = {}) {
       return { doc: (await store.snap(id, int(parts[3], 0, 1e6))) || bad('not_found', 404) };
     }
     const row = await store.get(id); if (!row) bad('not_found', 404);
+    if (sub === 'rev') return { updated: row.doc.updated }; // หน้าเว็บถามเป็นระยะว่ามีใครแก้หรือยัง
     if (sub === 'chars') { // ตัวละครของสมาชิกคนนี้ เจ้าตัวกับ DM ดูได้
       const m = user && row.doc.members.find(x => x.id === parts[3]); if (!m || !(user.dm || m.uid === user.uid)) bad('forbidden', 403);
       return { list: await store.chars(m.uid) };
@@ -436,7 +444,7 @@ async function roster(env, uid) {
   try { return (await env.DESK.charsOf(uid)).map(({ id, name, cls, level }) => ({ id, name, cls, level })); } catch (e) { console.error('roster ' + (e && e.message)); return bad('roster', 503); }
 }
 
-async function handle(req, env) {
+async function handle(req, env, ctx) {
   const u = new URL(req.url);
   const site = new URL(env.SITE_URL).origin;
   const cors = { 'Access-Control-Allow-Origin': site, Vary: 'Origin' };
@@ -444,6 +452,8 @@ async function handle(req, env) {
     'Access-Control-Allow-Methods': 'GET, POST, PATCH, DELETE', 'Access-Control-Allow-Headers': 'Authorization, Content-Type', 'Access-Control-Max-Age': '86400' } });
   if (u.pathname === '/auth/login') return login(req, env, u);
   if (u.pathname === '/auth/callback') return callback(req, env, u);
+  const lv = /^\/bastions\/([a-z0-9]{4,20})\/live$/.exec(u.pathname);
+  if (lv) return env.LIVE && req.headers.get('Upgrade') === 'websocket' && req.headers.get('Origin') === site ? room(env, lv[1]).fetch(req) : new Response(null, { status: 426 });
   const json = (o, status = 200) => new Response(JSON.stringify(o), { status, headers: { ...cors, 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' } });
   try {
     const auth = /^Bearer (.+)$/.exec(req.headers.get('Authorization') || '');
@@ -460,6 +470,7 @@ async function handle(req, env) {
     const gone = req.method === 'DELETE' && !at[2] && at[1] ? await store.get(at[1]) : null;
     const out = await api(store, user, req.method, u.pathname, body);
     if (gone) await goodbye(env, gone.doc);
+    if (env.LIVE && req.method !== 'GET' && at[1]) { const tell = room(env, at[1]).fetch(`https://live/bastions/${at[1]}/saved`).catch(e => console.error('live ' + e.message)); if (ctx) ctx.waitUntil(tell); else await tell; } // คนที่เปิดฐานนี้อยู่ได้ของใหม่ทันที
     // ผลของ turn ลง thread ทันที ไม่ต้องรอภาพจากหน้าเว็บ
     if (['turn', 'choose'].includes(at[2]) && await sync(store, env, at[1])) out.doc = pub((await store.get(at[1])).doc, user);
     return json(out);
@@ -469,5 +480,9 @@ async function handle(req, env) {
     return json({ error: 'server' }, 500);
   }
 }
+
+/* ---------- ร่างร่วมกันแบบเรียลไทม์ ---------- */
+const room = (env, id) => env.LIVE.get(env.LIVE.idFromName(id));
+export const Live = makeLive({ cleanFloors, cleanSpecial, cleanBasic, cells, finish, isId, newId, str, verify, SIZES, store: env => d1store(env.DB) });
 
 export default { fetch: handle, _api: api, _sign: sign, _rig: rig /* เต๋าล็อกผลสำหรับเทสต์ */ };

@@ -1,6 +1,8 @@
 import { ROOMS, ROOM, BASICS } from './rooms.js';
 import * as R from './rules.js';
 import { upgrade } from './open.js';
+import { merge, moved, partsOf, same } from './merge.js';
+import { makeLive, COLORS } from './live.js';
 import { crewNeed, history, pastRooms, nameOf } from './story.js';
 import { makeGrowth } from './growview.js';
 import { PLACES, PLACE, travel, miles, full } from './places.js';
@@ -9,7 +11,7 @@ import { attention, wallState } from './layout.js';
 import { makeViewer } from './viewer.js';
 import { groundOf, isShared, baseOf as homeFloor } from './art.js';
 import { makeEditor } from './editor.js';
-import { call, login, logout, takeLogin, DEMO, DEMO_USERS, store } from './api.js';
+import { call, ApiError, login, logout, takeLogin, DEMO, DEMO_USERS, store } from './api.js';
 import { COMPENDIUM } from './config.js';
 import { GUIDE } from './guide.js';
 import { hauntAt } from './turn.js';
@@ -45,35 +47,54 @@ const mine = (d, m) => ({
   member: d.members.find(x => x.id === m), basics: d.basics.filter(r => r.o === m), specials: d.specials.filter(r => r.o === m), walls: d.walls.filter(r => r.o === m), log: d.log.filter(r => r.o === m),
 });
 const baseOf = d => ({ name: d.name, place: d.place || '', kind: d.kind, tagline: d.tagline, story: d.story, images: d.images });
-const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
-function changed() {
-  if (!S.d || !me()) return [];
-  const o = S.doc, d = S.d, c = [];
+function changed(d = S.d) {
+  if (!d || !me()) return [];
+  const o = S.doc, c = [];
   if (isFounder() && !same(baseOf(o), baseOf(d))) c.push('base');
   if (!same(o.floors, d.floors)) c.push('floors');
   if (!same(o.defenders, d.defenders)) c.push('defenders');
   if (!same(mine(o, me()), mine(d, me()))) c.push('mine');
+  if (moved(o, d, me()).length) c.push('plan');
   return c;
 }
+/** ส่วนที่ยังไม่ได้อยู่ในร่างร่วมกัน (ข้อมูลฐาน, Level, Defender) ออกจากหน้าแล้วจะหาย */
+const unsafe = () => (!S.d ? 0 : tie.on && tie.synced() ? changed({ ...S.d, ...partsOf(S.doc) }).length : changed().length);
+/** ฐานจริงเปลี่ยนจาก turn หรือสมาชิก ร่างที่ยังไม่บันทึกอยู่ครบ */
+function fresh(doc, sent) {
+  if (!tie.on || !S.d) return sent && !same(S.d, sent) ? adopt(doc, sent) : setDoc(doc); upgrade(doc); const p = partsOf(S.d);
+  S.d = merge({ ...(sent || S.doc), ...p }, S.d, { ...doc, ...p }, me()).doc; S.doc = doc;
+}
 function setDoc(doc) { ed.reset(); upgrade(doc); S.doc = doc; S.d = cp(doc); if (!doc.floors.some(f => f.id === S.floor)) S.floor = groundOf(doc).id; }
-async function push(extra = {}) {
+/** รับฐานล่าสุดจากเซิร์ฟเวอร์ โดยสิ่งที่เรายังไม่ได้บันทึกยังอยู่ครบ คืนชื่อห้องที่ชนกับของเพื่อน */
+function adopt(doc, base = S.doc) {
+  upgrade(doc); const r = merge(base, S.d, doc, me()); ed.rebase(base, doc); S.doc = doc; S.d = r.doc; if (!S.d.floors.some(f => f.id === S.floor)) S.floor = groundOf(S.d).id; return r.hit;
+}
+const clashText = hit => `${hit.slice(0, 4).join(', ')} ชนกับของที่เพื่อนวางไว้ เว็บย้ายกลับที่เดิมหรือเก็บออกจากผังให้ ตรวจแล้วบันทึกอีกครั้ง`;
+/** ฐานที่แชร์กัน: ดึงงานของเพื่อนมาใส่ผังที่เปิดอยู่เป็นระยะ ไม่ขัดจังหวะตอนกำลังลากหรือพิมพ์ */
+async function live() {
+  const d = S.doc, idle = () => S.doc === d && !S.busy && !document.hidden && !$('#dlg').open && !tie.on && !ed.busy() && !/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName);
+  if (!d || !me() || d.members.length < 2 || !idle()) return;
+  try {
+    if ((await call('GET', `/bastions/${d.id}/rev`)).updated === d.updated) return; const { doc } = await call('GET', '/bastions/' + d.id); if (!idle()) return; // กำลังทำอะไรอยู่ รอรอบหน้า
+    const hit = adopt(doc); re(); toast(hit.length ? clashText(hit) : 'เพื่อนเพิ่งแก้ฐาน เว็บอัปเดตให้แล้ว', !!hit.length);
+  } catch { /* รอบหน้าลองใหม่ */ }
+}
+setInterval(live, 8000);
+async function push(extra = {}, tries = 0) {
   const ch = changed(), m = me(), d = S.d, p = { revs: S.doc.revs, ...extra };
   if (S.as && S.as !== S.doc.me) p.as = S.as;
   if (ch.includes('base')) p.base = baseOf(d);
   if (ch.includes('floors')) p.floors = d.floors;
   if (ch.includes('defenders')) p.defenders = d.defenders;
+  if (ch.includes('plan')) p.plan = moved(S.doc, d, m);
   if (ch.includes('mine')) Object.assign(p, { mine: mine(d, m), mason: !!S.mason, dt: S.dt, gp: S.gp });
-  try { setDoc((await call('PATCH', '/bastions/' + d.id, p)).doc); } catch (e) {
-    if (e.code !== 'conflict') throw e;
-    // มีคนบันทึกก่อน: เอาของล่าสุดมา แล้ววางส่วนที่เราแก้ทับเฉพาะส่วนที่คนอื่นไม่ได้แตะ
-    const fresh = (await call('GET', '/bastions/' + d.id)).doc, keep = k => ch.includes(k) && (fresh.revs[k] || 0) === (S.doc.revs[k] || 0), old = S.d;
-    const mk = (fresh.revs['m:' + m] || 0) === (S.doc.revs['m:' + m] || 0) && ch.includes('mine');
-    setDoc(fresh); const n = S.d;
-    if (keep('base')) Object.assign(n, baseOf(old));
-    if (keep('floors')) n.floors = old.floors;
-    if (keep('defenders')) n.defenders = old.defenders;
-    if (mk) { const w = mine(old, m); n.members = n.members.map(x => (x.id === m ? w.member : x)); for (const k of ['basics', 'specials', 'walls', 'log']) n[k] = n[k].filter(r => r.o !== m).concat(w[k]); }
-    draw(); throw Object.assign(new Error('มีคนอื่นแก้ฐานนี้ไปก่อน เว็บรวมของล่าสุดให้แล้ว ตรวจอีกครั้งแล้วกดบันทึกใหม่'), { code: 'conflict' });
+  const sent = cp(d);
+  try { const { doc } = await call('PATCH', '/bastions/' + d.id, p); fresh(doc, sent); } catch (e) {
+    if (!['conflict', 'overlap', 'floor_in_use'].includes(e.code) || tries > 3) throw e;
+    // มีคนบันทึกก่อน: รวมกับของล่าสุดแล้วบันทึกต่อให้เลย หยุดถามเฉพาะตอนห้องชนกัน
+    const { doc } = await call('GET', '/bastions/' + d.id); if (doc.updated === S.doc.updated) throw e;
+    const hit = adopt(doc); if (hit.length) { draw(); throw Object.assign(new Error(clashText(hit)), { code: 'conflict' }); }
+    return push(extra, tries + 1);
   }
 }
 function askSave() {
@@ -213,7 +234,9 @@ function drawBase() {
       <dl>${d.members.map(m => `<div><dt>${many ? (m.id === d.founder ? 'ผู้ก่อตั้ง' : 'ร่วมฐาน') : 'เจ้าของ'}</dt><dd>${esc(m.char)} <small>Level ${m.level}</small></dd></div>`).join('')}<div><dt>Defender</dt><dd>${R.defCount(d)}</dd></div></dl></section>
     ${dmPick ? `<div class="dm"><label>DM แก้ในฐานะ <select data-act="as"><option value="">${d.me ? 'ตัวเอง' : 'ไม่แก้ (ดูอย่างเดียว)'}</option>${opts(d.members.filter(m => m.id !== d.me).map(m => [m.id, m.char]), S.as)}</select></label></div>` : ''}
     <nav class="tabs" role="tablist">${(me() ? [...TABS, SET] : TABS).map(([k, t]) => `<button role="tab" aria-selected="${S.tab === k}" data-act="tab" data-v="${k}">${t}</button>`).join('')}</nav>
+    <div id="team" aria-live="off"></div>
     <div id="tab">${{ home: tabHome, plan: tabPlan, rooms: tabRooms, crew: tabCrew, turn: tabTurn, log: tabLog, set: tabSet }[S.tab === 'set' && !me() ? (S.tab = 'home') : S.tab]()}</div>`;
+  drawTeam(); tie.here({ tab: S.tab, f: S.floor, tool: S.tool, sel: S.tab === 'plan' ? S.sel : '' });
   if (S.tab === 'plan') ed.wire(); else ed.leave();
   if (S.tab === 'home') view.wire(); else view.leave();
   if (S.tab === 'log') grow.wire(); else grow.leave();
@@ -264,7 +287,7 @@ function tabSet() {
       ${d.images.map((i, n) => `<div class="imgrow"><input type="url" aria-label="ลิงก์ภาพ" data-img="${n}|url" value="${esc(i.url)}" placeholder="https://…"><input aria-label="คำบรรยายภาพ" data-img="${n}|cap" value="${esc(i.cap)}" placeholder="คำบรรยาย">${btn('img-del', 'ลบ', 'ghost sm', `data-v="${n}"`)}</div>`).join('')}
       ${d.images.length < 8 ? btn('img-add', 'เพิ่มภาพ', 'sm') : ''}<p class="mut">ใส่ลิงก์ตรงของไฟล์ภาพ (https) ภาพแรกเป็นภาพปก ลิงก์ภาพจาก Discord หมดอายุเอง ควรฝากภาพที่อื่น เช่น postimages</p></section>` : ''}
     <section class="box"><h2>สมาชิกของฐาน</h2>${d.members.map(x => `<p class="mem">${x.avatar ? `<img src="${esc(x.avatar)}" alt="">` : ''}<span>${esc(x.char)} <small>${esc(x.dname)}</small></span>${S.user?.dm && d.members.length > 1 ? btn('kick', 'นำออก', 'ghost sm', `data-v="${x.id}"`) : ''}</p>`).join('')}
-      ${d.invite ? `<div class="row">${btn('invite', 'คัดลอกลิงก์ชวน', 'sm')}${btn('invite-new', 'เปลี่ยนลิงก์', 'ghost sm')}</div><p class="mut">คนที่เปิดลิงก์นี้เข้าร่วมฐานได้ แต่ละคนแก้ได้เฉพาะห้องและกำแพงของตัวเอง</p>` : ''}
+      ${d.invite ? `<div class="row">${btn('invite', 'คัดลอกลิงก์ชวน', 'sm')}${btn('invite-new', 'เปลี่ยนลิงก์', 'ghost sm')}</div><p class="mut">คนที่เปิดลิงก์นี้เข้าร่วมฐานได้ ทุกคนช่วยกันวาดผังและย้ายห้องของกันได้ ส่วนรายละเอียดห้อง กำแพงป้องกัน และ Bastion turn แก้ได้เฉพาะของตัวเอง</p>` : ''}
       <div class="row">${d.me && d.members.length > 1 ? btn('leave', 'แยกตัวออกจากฐาน', 'ghost sm danger') : ''}${(d.me && d.members.length === 1) || S.user?.dm ? btn('del', 'ลบ Bastion', 'ghost sm danger') : ''}</div></section></div>`;
 }
 
@@ -355,10 +378,30 @@ const findRoom = id => S.d.specials.find(r => r.id === id) || S.d.basics.find(r 
 const capOf = r => SIZE[r.key ? R.sizeOf(r) : r.size].cells;
 let textDone = null;
 const view = makeViewer(() => S.d);
-const ed = makeEditor({ S, me: () => me(), own: r => own(r), toast, refresh: () => re(), askText(v, fn) {
+const ed = makeEditor({ S, me: () => me(), own: r => (r.id ? !!me() : own(r)), who: id => who(id), toast, refresh: () => re(), peers: () => ({ at: Object.values(tie.L.at).map(a => { const w = tie.L.who.find(x => x.sid === a.sid); return w && a.tab === 'plan' ? { ...a, name: w.n, col: color(w.mid) } : null; }).filter(Boolean), rooms: Object.entries(tie.L.flash).map(([id, m]) => ({ id, col: color(m) })) }), onPoint: p => tie.here(p ? { x: p.x, y: p.y } : { x: null, y: null }), askText(v, fn) {
   textDone = fn; dlg(`<form data-act="text"><h2>ข้อความบนผัง</h2>${field('ข้อความ', `<input name="t" maxlength="60" required value="${esc(v)}" autofocus>`)}<div class="row end">${btn('close', 'ยกเลิก', 'ghost')}<button class="main">วาง</button></div></form>`);
 } });
 const tabPlan = () => ed.html();
+/* ---------- ร่างร่วมกันแบบเรียลไทม์ ---------- */
+const color = m => COLORS[Math.max(0, S.doc?.members.findIndex(x => x.id === m) ?? 0) % COLORS.length];
+const typing = () => { const a = document.activeElement; return !!a?.closest('#app') && (a.tagName === 'TEXTAREA' || (a.tagName === 'INPUT' && !['checkbox', 'radio'].includes(a.type))); };
+const tie = makeLive({
+  S, me: () => me(), dragging: () => ed.busy(), busy: () => ed.busy() || typing(), rebase: (a, b) => ed.rebase(a, b),
+  redraw: () => { if (!S.d.floors.some(f => f.id === S.floor)) S.floor = groundOf(S.d).id; re(); }, official: async () => (await call('GET', '/bastions/' + S.doc.id)).doc,
+  trouble: (code, hit) => toast(hit ? clashText(hit) : `ร่างนี้ยังส่งให้เพื่อนไม่ได้: ${new ApiError(code).message}`, true),
+  gone: () => { S.doc = S.d = null; tie.leave(); toast('ฐานนี้ถูกลบแล้ว', true); location.hash = '#/'; }, info: only => { if (!S.d) return; ed.drawPeers(); drawTeam(); if (!only) drawBar(); },
+});
+const TOOL = { move: 'จัดผัง', draw: 'วาดห้อง', arr: 'จัดห้องทั้งหลัง', wall: 'สร้างกำแพงป้องกัน', hall: 'วาดทางเดิน', stair: 'วางบันได', door: 'ใส่ประตูหรือหน้าต่าง', erase: 'ลบของ', ground: 'ระบายพื้นที่', scene: 'สุ่มพื้นที่รอบฐาน', stamp: 'วางของตกแต่ง', text: 'เขียนข้อความ' };
+const ago = t => { const s = Math.max(0, Math.round((Date.now() - t) / 1000)); return s < 60 ? 'เมื่อกี้' : s < 3600 ? `${Math.floor(s / 60)} นาทีก่อน` : s < 86400 ? `${Math.floor(s / 3600)} ชม. ก่อน` : day(t); };
+/** ใครอยู่ในฐานตอนนี้ กำลังทำอะไร และแก้อะไรไปล่าสุด */
+function drawTeam() {
+  const e = $('#team'); if (!e) return; const solo = S.doc.members.length < 2 && tie.L.who.length < 2; if (!tie.on || solo) { e.innerHTML = ''; e.className = ''; return; } e.className = 'on';
+  const seen = new Set(), ppl = tie.L.who.filter(w => { const k = w.sid === tie.sid ? 'me' : w.mid + w.n; return !seen.has(k) && seen.add(k); }), doing = w => { if (w.sid === tie.sid) return 'คุณ'; const a = tie.L.at[w.sid]; if (!a) return 'เปิดดูอยู่'; if (a.tab !== 'plan') return `แท็บ${[...TABS, SET].find(t => t[0] === a.tab)?.[1] || ''}`; const r = a.sel && findRoom(a.sel), f = S.d.floors.find(x => x.id === a.f); return `${r ? `กำลังแก้ ${nameOf(r)}` : `กำลัง${TOOL[a.tool] || 'วาดผัง'}`}${f ? ` · ${f.name}` : ''}`; };
+  const F = [...tie.L.feed].reverse(), row = l => `<li style="--c:${color(l.mid)}"><b>${esc(l.n)}</b> ${esc(l.t)} <time>${ago(l.ts)}</time></li>`, open = e.querySelector('details')?.open;
+  const html = `<div class="ppl">${ppl.map(w => `<span style="--c:${color(w.mid)}"><i></i><b>${esc(w.n)}</b> <small>${esc(doing(w))}</small></span>`).join('')}</div>${F.length ? `<details${open ? ' open' : ''}><summary><ul>${row(F[0])}</ul></summary><ul>${F.slice(1).map(row).join('') || '<li>ยังไม่มีรายการก่อนหน้า</li>'}</ul></details>` : ''}`;
+  if (e.dataset.h !== html) { e.innerHTML = html; e.dataset.h = html; }
+}
+setInterval(() => { if (S.d) drawTeam(); }, 30000);
 
 /* ---------- แท็บ Bastion turn ---------- */
 function tabTurn() {
@@ -377,8 +420,8 @@ function tabTurn() {
       ${field('จำนวน turn อย่างน้อย', `<input type="number" min="0" max="60" data-s="extra" data-re value="${S.extra || ''}">`, 'เพิ่มได้ถ้าต้องอยู่ใน Bastion นานกว่านี้')}${purse()}
       ${field('โน้ตเพิ่มเติม', `<textarea rows="2" data-s="note" data-re>${esc(S.note)}</textarea>`)}
       <pre id="out">${esc(S.plan.length ? R.turnText(d, m.id, t, S) : 'เลือก Order ของแต่ละห้องก่อน')}</pre>
-      ${changed().length ? '<p class="warn">มีการแก้ฐานที่ยังไม่ได้บันทึก บันทึกก่อนแล้วค่อยทำ turn</p>' : ''}
-      ${m.hold ? '<p class="warn">เลือกผลเหตุการณ์ของ turn ที่แล้วก่อน จึงทำ turn ใหม่ได้</p>' : ''}<div class="row">${btn('turn-go', 'ทำ Bastion turn', 'main', S.plan.length && !changed().length && !m.hold ? '' : 'disabled')}</div>
+      ${changed().includes('mine') ? '<p class="warn">ห้องหรือข้อมูลของคุณยังเป็นร่าง บันทึกจริงก่อนแล้วค่อยทำ turn</p>' : ''}
+      ${m.hold ? '<p class="warn">เลือกผลเหตุการณ์ของ turn ที่แล้วก่อน จึงทำ turn ใหม่ได้</p>' : ''}<div class="row">${btn('turn-go', 'ทำ Bastion turn', 'main', S.plan.length && !changed().includes('mine') && !m.hold ? '' : 'disabled')}</div>
       <p class="mut">กดแล้วเว็บจดให้ และ Tally โพสต์ลง thread ทันที ถ้ามีห้องผีสิง เว็บทอยเช็คและคิดผลให้ด้วย Order ที่มี 🎲 ยังทอยเองด้วย Avrae เว็บไม่แตะ Sheet แต่จะเพิ่ม Defender จาก Barrack, Menagerie และ Construct Forge เปลี่ยนชนิดสวน และไล่ผีให้</p></section></aside></div>`;
 }
 /** หลังทำ turn: แสดงผล หรือพาไปที่กล่องเลือกถ้ายังรอเลือกผล */
@@ -432,9 +475,9 @@ function tabLog() {
 function drawBar() {
   const c = S.d && location.hash.startsWith('#/b/') ? changed() : [];
   $('#bar').className = c.length ? 'on' : '';
-  if (!c.length) { $('#bar').innerHTML = ''; return; }
+  if (tie.on) tie.push(); if (!c.length) { $('#bar').innerHTML = ''; return; }
   const b = cost();
-  $('#bar').innerHTML = `<span>ยังไม่ได้บันทึก${b.items.length ? ` <b>${fmt(b.gp)} GP · ${b.dt} DT</b>${b.free ? ` (ฟรี ${b.free} วัน)` : ''}` : ''}</span>${btn('undo', 'ทิ้งที่แก้', 'ghost')}${btn('save', 'บันทึก', 'main')}`;
+  $('#bar').innerHTML = `<span>${tie.on ? `<i class="dr">ร่าง</i> ${tie.stuck ? 'ร่างล่าสุดยังส่งไม่ได้ ลองแก้ใหม่อีกครั้ง' : !tie.synced() ? 'กำลังเก็บร่าง…' : `${S.doc.members.length > 1 ? 'เพื่อนในฐานเห็นแล้ว' : 'เก็บร่างไว้แล้ว'} ยังไม่โพสต์ลง Discord`}` : 'ยังไม่ได้บันทึก'}${b.items.length ? ` <b>${fmt(b.gp)} GP · ${b.dt} DT</b>${b.free ? ` (ฟรี ${b.free} วัน)` : ''}` : ''}</span>${btn('undo', 'ทิ้งที่แก้', 'ghost')}${btn('save', tie.on ? 'บันทึกจริง' : 'บันทึก', 'main')}`;
 }
 
 /* ---------- เส้นทาง ---------- */
@@ -445,10 +488,10 @@ function draw() {
 }
 async function route() {
   const [, p, id, code] = (location.hash || '#/').split('/');
-  if (p !== 'b') { ed.leave(); view.leave(); S.doc = S.d = null; S.as = ''; S.plan = []; }
+  if (p !== 'b') { tie.leave(); ed.leave(); view.leave(); S.doc = S.d = null; S.as = ''; S.plan = []; }
   drawTop(); $('#dlg').open && close();
   try {
-    if (p === 'b' && id) { if (S.doc?.id !== id) { S.tab = 'home'; S.sel = ''; S.as = ''; S.plan = []; S.doc = S.d = null; setDoc((await call('GET', '/bastions/' + id)).doc); document.title = S.doc.name + ' · Halcyon Bastion'; scrollTo(0, 0); } } else if (p === 'join') { await join(id, code); S.list = S.list || (await call('GET', '/bastions')).list; } else if (p === 'help') { document.title = 'วิธีใช้ · Halcyon Bastion'; scrollTo(0, 0); } else if (p !== 'rooms') { S.list = (await call('GET', '/bastions')).list; document.title = 'Halcyon Bastion'; }
+    if (p === 'b' && id) { if (S.doc?.id !== id) { S.tab = 'home'; S.sel = ''; S.as = ''; S.plan = []; S.doc = S.d = null; setDoc((await call('GET', '/bastions/' + id)).doc); document.title = S.doc.name + ' · Halcyon Bastion'; scrollTo(0, 0); if (S.user && (S.doc.me || S.user.dm)) tie.join(id); else tie.leave(); } } else if (p === 'join') { await join(id, code); S.list = S.list || (await call('GET', '/bastions')).list; } else if (p === 'help') { document.title = 'วิธีใช้ · Halcyon Bastion'; scrollTo(0, 0); } else if (p !== 'rooms') { S.list = (await call('GET', '/bastions')).list; document.title = 'Halcyon Bastion'; }
     draw();
   } catch (e) { $('#app').innerHTML = `<div class="empty"><h2>${esc(e.message)}</h2><p><a href="#/">กลับไปดูฐานทั้งหมด</a></p></div>`; drawBar(); }
 }
@@ -476,7 +519,7 @@ const A = {
     close(); S.tab = 'home'; S.as = ''; setDoc(doc); await publish(); location.hash = '#/b/' + doc.id; toast(S.doc.posted ? 'โพสต์แล้ว กดเปิด thread เพื่อปักหมุด' : 'โพสต์วิธีใช้แล้ว แต่ตัวอย่างยังไม่ครบ กดส่งอัปเดตไป Discord อีกครั้ง', !S.doc.posted);
   }),
   close, login: () => login(), logout, new: () => run(dlgNew), pick: dlgPick, save: askSave,
-  undo: () => { if (confirm('ทิ้งทุกอย่างที่ยังไม่ได้บันทึก?')) { setDoc(S.doc); re(); } },
+  undo: () => { if (!confirm(tie.on && S.doc.members.length > 1 ? 'ทิ้งร่างผังที่ทุกคนช่วยกันวาดไว้ตั้งแต่บันทึกจริงครั้งล่าสุด?\nห้องและกำแพงใหม่ที่เพื่อนยังไม่ได้บันทึกจะยังอยู่' : 'ทิ้งทุกอย่างที่ยังไม่ได้บันทึก?')) return; if (tie.on) { S.d = { ...cp(S.doc), ...partsOf(S.d) }; ed.reset(); tie.drop(); } else setDoc(S.doc); re(); },
   'save-go': () => save(),
   tab: v => { S.tab = v; re(); }, floor: v => { S.floor = v; re(); }, tool: v => { S.tool = v; S.ed.art = ''; re(); }, ed: v => ed.act(v), view: v => view.act(v), thread: dlgThread, publish: () => publish(true),
   grow: v => grow.act(v), hist: dlgHist, 'crew-edit': dlgCrew, 'crew-del': v => { const [room, id] = v.split('|'), L = crewOf(room); L.splice(L.findIndex(c => c.id === id), 1); close(); re(); },
@@ -489,7 +532,7 @@ const A = {
   }),
   'floor-del': () => ed.commit(() => {
     const f = ed.floor(), on = [...S.d.specials, ...S.d.basics, ...S.d.walls.map(w => ({ ...w, cells: [w.c] }))].filter(r => r.f === f.id && r.cells.length);
-    if (on.some(r => !own(r))) return toast('ยังมีห้องของเพื่อนในชั้นนี้', true);
+    if (on.some(r => !r.id && !own(r))) return toast('ยังมีกำแพงป้องกันของเพื่อนในชั้นนี้', true);
     if (!f.b && S.d.floors.filter(x => !x.b).length < 2) return toast('ต้องมีชั้นบนดินอย่างน้อย 1 ชั้น', true);
     if ((on.length || f.art?.length) && !confirm('ห้องในชั้นนี้จะถูกเก็บออกจากผัง ส่วนกำแพงและภาพวาดจะหายไป ลบชั้นนี้เลยไหม?')) return;
     for (const r of [...S.d.specials, ...S.d.basics]) if (r.f === f.id) { r.f = ''; r.cells = []; }
@@ -522,10 +565,10 @@ const A = {
     const warn = [...new Set(R.turnCost(S.d, S.plan, S.extra).lines.flatMap(l => l.warn))]; if (warn.length && !confirm('มีข้อที่ควรตรวจก่อน:\n- ' + warn.join('\n- ') + '\n\nทำ turn เลยไหม?')) return;
     S.turnId = S.turnId || nid(); // กดซ้ำตอนเน็ตหลุดจะไม่ทำ turn ซ้ำ
     const id = S.turnId, { doc } = await call('POST', `/bastions/${S.d.id}/turn`, { id, as: S.as, plan: S.plan.map(({ sid, i, v }) => ({ sid, i, v })), extra: S.extra, note: S.note, dt: S.dt, gp: S.gp });
-    S.turnId = ''; setDoc(doc); S.plan = []; S.extra = 0; S.note = ''; S.dt = ''; S.gp = ''; turnDone(id);
+    S.turnId = ''; fresh(doc); S.plan = []; S.extra = 0; S.note = ''; S.dt = ''; S.gp = ''; turnDone(id);
   }),
   'hold-pick': k => run(async () => {
-    const h = who(me()).hold; setDoc((await call('POST', `/bastions/${S.d.id}/choose`, { as: S.as, pid: h.id, use: k, n: h[k] })).doc); turnDone(h.id);
+    const h = who(me()).hold; fresh((await call('POST', `/bastions/${S.d.id}/choose`, { as: S.as, pid: h.id, use: k, n: h[k] })).doc); turnDone(h.id);
   }),
   'log-copy': v => copy(S.d.log.find(l => l.id === v).text),
   'log-del': v => { const l = S.d.log.find(x => x.id === v); if (!confirm('ลบบันทึกนี้? ห้องและ Defender ที่ได้จากรายการนี้ยังอยู่เหมือนเดิม และโพสต์ใน Discord ไม่ถูกลบ')) return; void l; rm('log', v); re(); },
@@ -533,7 +576,7 @@ const A = {
   invite: () => copy(`${location.href.split('#')[0]}#/join/${S.d.id}/${S.d.invite}`),
   'invite-new': () => run(async () => { S.doc.invite = S.d.invite = (await call('POST', `/bastions/${S.d.id}/invite`)).doc.invite; toast('เปลี่ยนลิงก์แล้ว ลิงก์เดิมใช้ไม่ได้อีก'); }),
   leave: () => { if (confirm('แยกตัวออกจากฐานนี้? ห้อง กำแพง และบันทึกของคุณจะออกไปด้วยและหายจากหน้านี้')) run(async () => { await call('POST', `/bastions/${S.d.id}/leave`); location.hash = '#/'; }); },
-  kick: v => { if (confirm(`นำ ${who(v).char} ออก? ห้องและกำแพงของเขาจะหายไปจากฐานนี้`)) run(async () => { const { doc } = await call('POST', `/bastions/${S.d.id}/leave`, { mid: v }); S.as = ''; setDoc(doc); re(); }); },
+  kick: v => { if (confirm(`นำ ${who(v).char} ออก? ห้องและกำแพงของเขาจะหายไปจากฐานนี้`)) run(async () => { const { doc } = await call('POST', `/bastions/${S.d.id}/leave`, { mid: v }); S.as = ''; fresh(doc); re(); }); },
   del: () => { if (confirm(`ลบ ${S.d.name} ถาวร? กู้คืนไม่ได้`)) run(async () => { await call('DELETE', '/bastions/' + S.d.id); location.hash = '#/'; }); },
 };
 document.addEventListener('click', e => { const b = e.target.closest('[data-act]'); if (!b || /^(SELECT|INPUT|FORM)$/.test(b.tagName) || b.disabled) return; A[b.dataset.act]?.(b.dataset.v); });
@@ -542,7 +585,7 @@ document.addEventListener('submit', e => {
   if (a === 'create') run(async () => { const { doc } = await call('POST', '/bastions', { base: { name: q.get('name'), place: q.get('place'), kind: q.get('kind') }, member, hauntedStart: !!q.get('haunted') }); close(); S.tab = 'home'; setDoc(doc); publish(); location.hash = '#/b/' + doc.id; });
   if (a === 'crew') { const [room, id] = f.dataset.v.split('|'), L = crewOf(room), v = Object.fromEntries(['name', 'role', 'note', 'img'].map(k => [k, String(q.get(k) || '').trim()])); if (!v.name) return; const c = L.find(x => x.id === id); if (c) Object.assign(c, v); else L.push({ id: nid(), ...v }); close(); re(); }
   if (a === 'place') { S.d.place = q.get('place'); close(); re(); }
-  if (a === 'choose') run(async () => { setDoc((await call('POST', `/bastions/${S.d.id}/choose`, { as: S.as, pid: f.dataset.v, room: q.get('room') || '', to: q.get('to') || '' })).doc); re(); toast('บันทึกแล้ว ดูผลในแท็บบันทึก'); publish(); });
+  if (a === 'choose') run(async () => { fresh((await call('POST', `/bastions/${S.d.id}/choose`, { as: S.as, pid: f.dataset.v, room: q.get('room') || '', to: q.get('to') || '' })).doc); re(); toast('บันทึกแล้ว ดูผลในแท็บบันทึก'); publish(); });
   if (a === 'pk-own') picker.own(q);
   if (a === 'text') { const v = String(q.get('t')).trim(); close(); if (v) textDone(v); }
   if (a === 'join') run(async () => { const [id, code] = f.dataset.v.split('|'); await call('POST', `/bastions/${id}/join`, { code, member }); close(); S.doc = null; location.hash = '#/b/' + id; });
@@ -565,7 +608,7 @@ document.addEventListener('change', e => {
   if (a === 'demo-user') { t.value ? login(t.value) : logout(); return; }
   if (a === 'cid') { const c = S.mine.find(x => x.id === t.value); t.form.elements.level.value = c?.level || ''; return; }
   if (a === 'my-cid') { const m = who(t.dataset.v), c = charsOf(m).list.find(x => x.id === t.value); if (c) Object.assign(m, { cid: c.id, char: c.name, level: c.level || m.level }); else { const o = S.doc.members.find(x => x.id === m.id); Object.assign(m, { cid: o.cid, char: o.char, level: o.level }); } return re(); }
-  if (a === 'as') { S.as = t.value; setDoc(S.doc); S.plan = []; S.sel = ''; return re(); }
+  if (a === 'as') { S.as = t.value; if (tie.on) { S.d = { ...cp(S.doc), ...cp(partsOf(S.d)) }; ed.reset(); } else setDoc(S.doc); S.plan = []; S.sel = ''; return re(); }
   if (t.dataset.ed) return ed.toggle(t.dataset.ed, t.checked);
   if (a === 'new-kind') { $('#places').innerHTML = placeList(t.value, new FormData(t.form).get('place')); return; }
   if (a === 'mason') { S.mason = t.checked; return askSave(); }
@@ -573,10 +616,10 @@ document.addEventListener('change', e => {
   edit(e, true);
 });
 addEventListener('hashchange', async e => {
-  if (S.d && changed().length && !location.hash.startsWith('#/b/' + S.d.id) && !confirm('มีการแก้ที่ยังไม่ได้บันทึก ออกจากหน้านี้เลยไหม?')) { window.history.replaceState(null, '', e.oldURL); return drawTop(); }
+  if (S.d && unsafe() && !location.hash.startsWith('#/b/' + S.d.id) && !confirm('มีการแก้ที่ยังไม่ได้บันทึก ออกจากหน้านี้เลยไหม?')) { window.history.replaceState(null, '', e.oldURL); return drawTop(); }
   route();
 });
-addEventListener('beforeunload', e => { if (S.d && changed().length) e.preventDefault(); });
+addEventListener('beforeunload', e => { if (S.d && unsafe()) e.preventDefault(); });
 
 (async () => {
   const err = takeLogin();

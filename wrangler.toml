@@ -27,3 +27,12 @@ database_id = "76c1ace6-b57d-41d3-8fd9-d6b83e5a5e7a"
 binding = "DESK"
 service = "halcyon-desk"
 entrypoint = "Roster"
+
+# ร่างร่วมกันแบบเรียลไทม์: ห้องกลาง 1 ห้องต่อ 1 ฐาน (worker/live.js) ใช้ได้ในแผนฟรี
+[[durable_objects.bindings]]
+name = "LIVE"
+class_name = "Live"
+
+[[migrations]]
+tag = "live-1"
+new_sqlite_classes = ["Live"]
