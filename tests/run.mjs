@@ -151,6 +151,23 @@ await t('Bastion turn ที่เซิร์ฟเวอร์: ทอยผ�
   assert.deepEqual([D.specials[0].haunted, D.defenders[0].n, l.dt, l.gp, l.kind], [false, 4, 7, 1000, 'turn']); assert.match(l.text, /ไม่มีอะไรเกิดขึ้น/); assert.match(l.text, /DT คงเหลือ: 13 \/ GP คงเหลือ: 500/);
   r = await turn(plan); assert.equal(r.doc.defenders.length, 1); assert.equal(r.doc.log.length, D.log.length);
 });
+await t('Meditation Chamber ที่เซิร์ฟเวอร์: เห็นผลทั้งคู่ เลือกเอง ทำ turn อื่นหรือรื้อห้องหนีไม่ได้ จดผลครั้งเดียว', async () => {
+  let D = (await api('c', 'POST', '/bastions', mk({ member: { cid: 'C', level: 13 }, hauntedStart: true }))).doc; let m = mineOf(D);
+  m.specials = [sp('library'), sp('armory'), sp('meditation-chamber')]; D = (await rigged([1, 1], () => api('c', 'PATCH', '/bastions/' + D.id, { revs: D.revs, mine: m }))).doc;
+  const [L, A1, M] = D.specials, turn = (tid, plan) => api('c', 'POST', `/bastions/${D.id}/turn`, { id: tid, plan, note: 'โน้ต ' + tid, dt: 20, gp: 500 }), pick = (use, n, x = {}, who = 'c') => api(who, 'POST', `/bastions/${D.id}/choose`, { pid: 'medit2', use, n, ...x });
+  D = (await turn('medit1', [{ sid: M.id, i: 0 }])).doc; assert.equal(D.members[0].calm, 1); const n = D.log.length;
+  // ทอยผีสิงได้ 1 แล้วตารางได้ 30 (พายุ: Trade ไม่มีผล) กับ 90 (ภาพจากอดีต)
+  const plan = [{ sid: L.id, i: 0 }, { sid: A1.id, i: 0 }]; D = (await rigged([1, 30, 90], () => turn('medit2', plan))).doc;
+  assert.deepEqual([D.members[0].hold, D.log.length, D.members[0].calm, !!D.specials[1].stock], [{ id: 'medit2', a: 30, b: 90 }, n, 1, false]);
+  assert.ok(!JSON.stringify((await api('b', 'GET', '/bastions/' + D.id)).doc).includes('โน้ต medit2'));
+  assert.equal((await turn('medit2', plan)).doc.log.length, n); assert.equal((await turn('medit3', plan)).error, 'turn_held');
+  m = mineOf(D); m.specials = m.specials.filter(s => s.id !== A1.id); assert.equal((await api('c', 'PATCH', '/bastions/' + D.id, { revs: D.revs, mine: m })).error, 'turn_held');
+  m = mineOf(D); m.member.hold = null; D = (await api('c', 'PATCH', '/bastions/' + D.id, { revs: D.revs, mine: m })).doc; assert.ok(D.members[0].hold);
+  assert.equal((await pick('b', 90, {}, 'b')).s, 403); for (const [u, k] of [['b', 30], ['z', 90]]) assert.equal((await pick(u, k)).error, 'bad_pick'); assert.equal((await pick('a', 30, { pid: 'medit9' })).error, 'bad_pick');
+  D = (await pick('b', 90)).doc; const l = D.log.at(-1); assert.deepEqual([D.members[0].hold, D.members[0].calm, D.specials[1].stock, D.log.length, l.id, l.kind, l.gp > 0], [undefined, 0, 1, n + 1, 'medit2', 'turn', true]);
+  assert.match(l.text, /Library ได้ 1/); assert.match(l.text, /ได้ 30 \(พายุสายฟ้า\) กับ 90 \(ภาพจากอดีต\) เลือกใช้ 90/); assert.match(l.text, /โน้ต medit2/); assert.match(l.text, /DT คงเหลือ: 13/);
+  assert.equal((await pick('a', 30)).doc.log.length, n + 1); // กดซ้ำไม่ทำซ้ำ
+});
 await t('ตารางผีสิง: ช่วง 1d100 ครบและทุกเหตุการณ์คิดผลได้', async () => {
   const at = n => T2.HAUNTS.find(h => n <= h[0])[1]; assert.deepEqual([1, 7, 8, 15, 16, 22, 23, 29, 30, 38, 39, 47, 48, 55, 56, 63, 64, 71, 72, 79, 80, 86, 87, 93, 94, 100].map(at), ['curse', 'curse', 'roam', 'roam', 'friend', 'friend', 'closet', 'closet', 'storm', 'storm', 'dead', 'dead', 'mist', 'mist', 'priest', 'priest', 'luck', 'luck', 'polter', 'polter', 'warp', 'warp', 'vision', 'vision', 'caravan', 'caravan']);
   const mkd = (keys, x = {}) => { const d = doc1(20, keys.map((k, i) => sp(k, { haunted: i === 0 })), x); return d; }, P = (d, ...is) => is.map(([k, i, v]) => ({ id: R.nid(), sid: d.specials[k].id, i, v: { ...R.defaults(ROOM[d.specials[k].key].orders[i]), ...v } }));
@@ -180,7 +197,14 @@ await t('ตารางผีสิง: ช่วง 1d100 ครบและ�
   // เกิดได้ turn ละ 1 ครั้ง / ถวายเลือดทอยตารางเสมอ / Meditation Chamber ทอย 2 ครั้ง
   d = mkd(['library', 'smithy']); d.specials[1].haunted = true; r = await go(d, P(d, [0, 0], [1, 0], [0, 0]), [1, 1, 90, 1, 95]); assert.equal((r.text.match(/👻 \*\*turn/g) || []).length, 2);
   d = mkd(['library', 'ancient-altar']); r = await go(d, P(d, [1, 0, { pay: 'blood', room: d.specials[0].id }]), [90]); assert.deepEqual([d.specials[0].haunted, r.t.pay], [false, 0]);
-  d = mkd(['library', 'meditation-chamber']); await go(d, P(d, [1, 0]), []); assert.equal(d.members[0].calm, 1); r = await go(d, P(d, [0, 0]), [1, 40, 25]); assert.match(r.text, /ห้องลับ/); assert.equal(d.members[0].calm, 0);
+  d = mkd(['library', 'meditation-chamber']); await go(d, P(d, [1, 0]), []); assert.equal(d.members[0].calm, 1); {
+    // ได้ 2 เหตุการณ์ที่ต่างกัน: คืนให้เลือกก่อน ฐานยังไม่เปลี่ยน / เลือกแล้วใช้เต๋าเดิม ทั้งผลดีและผลร้ายเลือกได้
+    const plan = P(d, [0, 0]), was = JSON.stringify(d), { hold: h } = await go(d, plan, [1, 40, 25]); assert.deepEqual([h.a, h.b, h.dice, JSON.stringify(d) === was], [40, 25, [[6, 1]], true]);
+    const pick = (use, dice) => { const c = cp(d); return go(c, plan, dice, { dice: h.dice, picks: [{ a: h.a, b: h.b, use }] }).then(x => ({ ...x, c })); };
+    r = await pick('b', []); assert.match(r.text, /👻 \*\*ห้องลับ\*\* \(Meditation Chamber ให้ทอย 2 ครั้ง ได้ 40 \(คนตายเดินได้\) กับ 25 \(ห้องลับ\) เลือกใช้ 25\)/); assert.equal(r.c.members[0].calm, 0);
+    r = await pick('a', [2]); assert.match(r.text, /คนตายเดินได้\*\*.*เลือกใช้ 40/); assert.equal(r.c.specials[1].shut, 1);
+    r = await go(d, plan, [1, 24, 29]); assert.match(r.text, /24 กับ 29 เป็นเหตุการณ์เดียวกัน/); assert.equal(d.members[0].calm, 0); // เหตุการณ์เดียวกัน ไม่ต้องถาม
+  }
   // สุ่มจริงจำนวนมาก ไม่มีข้อความเพี้ยน
   for (let i = 0; i < 4000; i++) { d = mkd(['library', 'armory', 'garden', 'reliquary', 'cabinet-of-curiosities', 'infirmary'], { defenders: def(6), basics: i % 2 ? [{ id: 'bbbb', o: 'mmmm', type: 'bedroom', size: 'cramped', cells: [] }] : [] }); d.specials.forEach(s => { s.haunted = true; }); r = T2.runTurn(d, 'mmmm', P(d, [0, 0], [1, 0], [2, 0], [3, 0], [5, 0])); assert.ok(!/undefined|NaN|null|\[object/.test(r.text), r.text); assert.ok(r.text.length < 4000); }
 });

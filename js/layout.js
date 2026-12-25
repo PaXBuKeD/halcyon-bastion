@@ -153,6 +153,7 @@ export function attention(doc, mid) {
   const own = r => r.o === mid, me = doc.members.find(m => m.id === mid), L = R.problems(doc, mid).map(p => ({ t: p.t, bad: !!p.bad, id: p.id, tab: p.id && /วาดเกิน/.test(p.t) ? 'plan' : 'rooms' }));
   const add = (t, tab, id = '', bad = false) => L.push({ t, tab, id, bad }), names = a => a.slice(0, 4).map(nameOf).join(', ') + (a.length > 4 ? ` และอีก ${a.length - 4} ห้อง` : '');
   const p = PLACE[doc.place]; if (doc.founder === mid && (!p || (doc.kind === 'mobile' && !p.port))) add('ยังไม่ได้เลือกที่ตั้ง', 'set', '', true);
+  if (me.hold) add('Bastion turn รอให้เลือกผลเหตุการณ์ผีสิง', 'turn', '', true);
   if ((me.pend || []).length) add('มีเหตุการณ์ผีสิงรอให้เลือก', 'turn', '', true);
   for (const s of doc.specials.filter(own)) if (s.curse) add(`${nameOf(s)}: Hireling ต้องคำสาป`, 'rooms', s.id);
   const slot = R.slots(me.level) - doc.specials.filter(own).length; if (slot > 0) add(`เลือก Special Facility ได้อีก ${slot} ห้อง`, 'rooms');

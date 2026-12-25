@@ -4,7 +4,13 @@ import { turnCost, turnText, applyLine, isHaunted, roomName, sizeOf, defaults, n
 
 /** ทอยเต๋า 1dN แบบไม่เอียง / rig ใช้ในการทดสอบเท่านั้น */
 export const rig = [];
+let tape = null; // เต๋าของ turn ที่กำลังคิด: old = ผลเดิมที่ทอยไว้ก่อนรอเลือก, out = ผลทั้งหมด [จำนวนหน้า, ผล]
 export function die(n) {
+  if (!tape) return roll(n);
+  const o = tape.old.shift(), v = o && o[0] === n ? o[1] : roll(n); if (o && o[0] !== n) tape.old = []; // ฐานเปลี่ยนจนลำดับเต๋าไม่ตรง ทอยใหม่
+  tape.out.push([n, v]); return v;
+}
+function roll(n) {
   if (rig.length) return rig.shift();
   const a = new Uint32Array(1), top = Math.floor(2 ** 32 / n) * n;
   do crypto.getRandomValues(a); while (a[0] >= top);
@@ -15,20 +21,24 @@ const mineOf = (doc, mid) => doc.specials.filter(s => s.o === mid);
 const has = (L, ...keys) => L.filter(s => keys.includes(s.key));
 
 /* ---------- ตารางเหตุการณ์ผีสิง (RHW) ---------- */
-// [ผลสูงสุดของช่วง, รหัส, ชื่อ] เรียงตาม 1d100
+// [ผลสูงสุดของช่วง, รหัส, ชื่อ, สรุปผลไว้ให้อ่านก่อนเลือก] เรียงตาม 1d100
 export const HAUNTS = [
-  [7, 'curse', 'Hireling ต้องคำสาป'], [15, 'roam', 'วิญญาณเร่ร่อน'], [22, 'friend', 'ผีใจดี'], [29, 'closet', 'ห้องลับ'], [38, 'storm', 'พายุสายฟ้า'], [47, 'dead', 'คนตายเดินได้'], [55, 'mist', 'คนหลงหมอก'],
-  [63, 'priest', 'นักบวชลึกลับ'], [71, 'luck', 'เคราะห์ร้าย'], [79, 'polter', 'ผีป่วน'], [86, 'warp', 'ห้องบิดเบี้ยว'], [93, 'vision', 'ภาพจากอดีต'], [100, 'caravan', 'คาราวานพเนจร'],
+  [7, 'curse', 'Hireling ต้องคำสาป', 'Hireling 1 ห้องต้องคำสาป งานของห้องนั้นใช้เวลา 2 เท่าจนกว่าจะแก้คำสาป'], [15, 'roam', 'วิญญาณเร่ร่อน', 'ห้องที่ยังไม่ผีสิง 1 ห้องกลายเป็นห้องผีสิง'],
+  [22, 'friend', 'ผีใจดี', 'ห้อง 1 ห้องที่ผลิตของหรือ GP ได้ผล 2 เท่า นาน 2 turn'], [29, 'closet', 'ห้องลับ', 'เจอช่องลับ 5 ฟุตในฐาน'],
+  [38, 'storm', 'พายุสายฟ้า', 'Order Trade ของ turn นี้ไม่มีผล ยกเว้นมี Lightning Generator'], [47, 'dead', 'คนตายเดินได้', 'อันเดธบุกฐาน อาจเสีย Bastion Defender ถ้าไม่มี Defender ห้อง 1 ห้องเสียหาย'],
+  [55, 'mist', 'คนหลงหมอก', 'คนแปลกหน้า 1d4 คนมาขอที่พัก'], [63, 'priest', 'นักบวชลึกลับ', 'ทอย 1d6: เลขคี่เป็นนักไล่ผี เลขคู่เป็นนักล่าแม่มดที่อาจทำลายห้อง 1 ห้อง'],
+  [71, 'luck', 'เคราะห์ร้าย', 'Order Harvest ของ turn นี้ไม่มีผล'], [79, 'polter', 'ผีป่วน', 'Order Empower และ Research ของ turn นี้ไม่มีผล'],
+  [86, 'warp', 'ห้องบิดเบี้ยว', 'ทอย 1d4: 1–3 ห้อง 1 ห้องใหญ่ขึ้นฟรี 4 ต้องเปลี่ยนห้อง 1 ห้องเป็นห้องอื่น'], [93, 'vision', 'ภาพจากอดีต', 'ได้รู้เรื่องในอดีต เหมือนผลของ Legend Lore'], [100, 'caravan', 'คาราวานพเนจร', 'ได้คำทำนาย เหมือนผลของ Augury 1 ครั้ง'],
 ];
 const VOID = { storm: ['Trade'], luck: ['Harvest'], polter: ['Empower', 'Research'] };
-/** ลำดับจากดีไปร้าย ใช้ตอน Meditation Chamber ให้ทอย 2 ครั้ง */
-const NICE = ['friend', 'warp', 'caravan', 'vision', 'closet', 'mist', 'priest', 'roam', 'luck', 'storm', 'polter', 'curse', 'dead'];
-const find = n => HAUNTS.find(h => n <= h[0]);
-function rollTable(doc, mid, me) {
-  const once = () => { for (;;) { const n = die(100), h = find(n); if (h[1] !== 'roam' || mineOf(doc, mid).some(s => !isHaunted(s))) return { n, h }; } };
-  const a = once(); if (!me.calm) return { ...a, say: `1d100 = ${a.n}` };
-  me.calm = 0; const b = once(), w = NICE.indexOf(b.h[1]) < NICE.indexOf(a.h[1]) ? b : a;
-  return { ...w, say: `Meditation Chamber ให้ทอย 2 ครั้ง ได้ ${a.n} กับ ${b.n} ใช้ ${w.n}` };
+export const hauntAt = n => HAUNTS.find(h => n <= h[0]);
+/** ทอยตาราง 1d100 / Meditation Chamber ทอย 2 ครั้งแล้วให้ผู้เล่นเลือก ยังไม่ได้เลือกจะคืน { wait: { a, b } } */
+function rollTable(doc, mid, me, picks) {
+  const once = () => { for (;;) { const n = die(100); if (hauntAt(n)[1] !== 'roam' || mineOf(doc, mid).some(s => !isHaunted(s))) return n; } }, nm = n => `${n} (${hauntAt(n)[2]})`;
+  if (!me.calm) { const n = once(); return { h: hauntAt(n), say: `1d100 = ${n}` }; }
+  me.calm = 0; const p = picks.shift(); if (p) return { h: hauntAt(p[p.use]), say: `Meditation Chamber ให้ทอย 2 ครั้ง ได้ ${nm(p.a)} กับ ${nm(p.b)} เลือกใช้ ${p[p.use]}` };
+  const at = tape.out.length, a = once(), b = once(); if (hauntAt(a) === hauntAt(b)) return { h: hauntAt(a), say: `Meditation Chamber ให้ทอย 2 ครั้ง ได้ ${a} กับ ${b} เป็นเหตุการณ์เดียวกัน` };
+  tape.out.length = at; return { wait: { a, b } };
 }
 /** กำแพงป้องกันล้อมห้องบนชั้นพื้นดินครบทุกด้านไหม */
 export function enclosed(doc) {
@@ -109,8 +119,16 @@ export function cleanPlan(doc, mid, raw) {
     return { id: nid(), sid: s.id, i: p.i, v };
   }).filter(Boolean);
 }
-/** แก้ doc ตามผลของ turn แล้วคืน { t, text } */
-export function runTurn(doc, mid, plan, { extra = 0, ...say } = {}) {
+/**
+ * แก้ doc ตามผลของ turn แล้วคืน { t, refs, text }
+ * ถ้า Meditation Chamber ทอยได้ 2 เหตุการณ์ที่ต่างกัน จะไม่แก้ doc และคืน { hold: { a, b, dice, picks } } ให้ผู้เล่นเลือกก่อน เพราะบางเหตุการณ์ทำให้ Order ของ turn เดียวกันไม่มีผล
+ * เลือกแล้วเรียกซ้ำด้วย dice เดิม และ picks ที่ต่อท้ายด้วย { a, b, use: 'a' | 'b' } เต๋าที่ทอยไปแล้วจึงไม่เปลี่ยน
+ */
+export function runTurn(doc, mid, plan, { dice = [], picks = [], ...o } = {}) {
+  const d = JSON.parse(JSON.stringify(doc)); tape = { old: [...dice], out: [] };
+  try { const r = playTurn(d, mid, plan, [...picks], o); if (r.wait) return { hold: { ...r.wait, dice: tape.out, picks } }; Object.assign(doc, d); return r; } finally { tape = null; }
+}
+function playTurn(doc, mid, plan, picks, { extra = 0, ...say }) {
   const me = doc.members.find(m => m.id === mid), t = turnCost(doc, plan, extra), E = [];
   for (const s of mineOf(doc, mid)) s.shut = 0;
   for (let T = 1; T <= t.turns; T++) {
@@ -118,7 +136,8 @@ export function runTurn(doc, mid, plan, { extra = 0, ...say } = {}) {
     let on = false;
     for (const l of here) { if (isHaunted(l.s)) { const n = die(6); R.push(`${roomName(l.s)} ได้ ${n}`); if (n === 1) on = true; } if (l.o.fx === 'cleanse' && l.p.v.pay === 'blood') { on = true; R.push('ถวายเลือดที่ Ancient Altar'); } if (l.s.ghost > 0 && ['Craft', 'Harvest', 'Trade'].includes(l.o.o)) l.twice = 1; }
     if (R.length) E.push(`-# ${tag}ทอยเช็คผีสิง 1d6: ${R.join(', ')}${on ? '' : ' → ไม่มีอะไรเกิดขึ้น'}`);
-    const ev = on ? rollTable(doc, mid, me) : null, kind = ev && ev.h[1], safe = kind === 'storm' && has(mineOf(doc, mid), 'lightning-generator').length;
+    const ev = on ? rollTable(doc, mid, me, picks) : null; if (ev && ev.wait) return ev;
+    const kind = ev && ev.h[1], safe = kind === 'storm' && has(mineOf(doc, mid), 'lightning-generator').length;
     const hit = kind && VOID[kind] && !safe ? here.filter(l => VOID[kind].includes(l.o.o)) : [];
     for (const l of hit) l.void = 1;
     for (const l of here) if (!l.void) applyLine(doc, l, me);

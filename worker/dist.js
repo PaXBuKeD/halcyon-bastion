@@ -16,7 +16,7 @@ var magic = (table, min, helpers = 1) => ({
   o: "Craft",
   n: `Magic Item (${table})`,
   min,
-  d: helpers > 1 ? "Hireling 2 คนช่วยกันสร้าง Magic Item ระดับ Common หรือ Uncommon ที่เลือกจาก DMG'24 ใช้เวลาครึ่งเดียว" : `Hireling สร้าง Magic Item ระดับ Common หรือ Uncommon ที่เลือกจากตาราง ${table} ใน DMG'24 เวลาและเงินตามกฎสร้าง Magic Item`,
+  d: helpers > 1 ? "Hireling 2 คนช่วยกันสร้าง Magic Item ระดับ Common หรือ Uncommon ที่เลือกจาก DMG'24 ใช้เวลาครึ่งเดียว ถ้า Item ร่าย Spell ได้ Hireling เตรียม Spell นั้นให้เอง" : `Hireling สร้าง Magic Item ระดับ Common หรือ Uncommon ที่เลือกจากตาราง ${table} ใน DMG'24 เวลาและเงินตามกฎสร้าง Magic Item`,
   in: [
     pick("magic:" + ({ Arcana: "A", Armaments: "M", Implements: "I", Relics: "R" }[table] || "*"), "Magic Item", "เช่น Cloak of Protection"),
     sel("r", "Rarity", [["common", "Common"], ["uncommon", "Uncommon"]]),
@@ -26,7 +26,7 @@ var magic = (table, min, helpers = 1) => ({
   ],
   days: (v) => (scrollOf(v)?.[0] ?? CRAFT[v.r].days / (v.use ? 2 : 1)) / helpers,
   gp: (v) => (scrollOf(v)?.[1] ?? CRAFT[v.r].gp / (v.use ? 2 : 1)) + N(v.base),
-  warn: (v) => v.spell ? "Item ที่ร่าย Spell ได้ Character ต้องสร้างเอง เตรียม Spell นั้นไว้ทุกวัน และจ่าย DT ของวันสร้างตามปกติ (R06) ยอดนี้ยังไม่รวม DT ส่วนนั้น" : ""
+  warn: (v) => v.spell && helpers === 1 ? "Item ที่ร่าย Spell ได้ Character ต้องสร้างเอง เตรียม Spell นั้นไว้ทุกวัน และจ่าย DT ของวันสร้างตามปกติ (R06) ยอดนี้ยังไม่รวม DT ส่วนนั้น" : ""
 });
 var craft = (n, d, tool) => ({
   o: "Craft",
@@ -336,7 +336,7 @@ var R = [
     hire: "1 คน",
     d: "ห้องผ่อนคลายที่ช่วยให้กาย ใจ และวิญญาณสมดุล",
     auto: [["เสริมกายใจ", "ทำสมาธิในห้องนี้ 7 วันโดยไม่ออกจาก Bastion จบแล้วได้ Advantage กับ Saving Throw 2 ชนิด อยู่ 1 turn สุ่มด้วย 1d6 (1 Strength, 2 Dexterity, 3 Constitution, 4 Intelligence, 5 Wisdom, 6 Charisma) ถ้าได้ซ้ำทอยใหม่"]],
-    orders: [{ o: "Empower", n: "ความสงบภายใน", d: "ครั้งถัดไปที่ต้องทอยเหตุการณ์ของ Bastion (ตารางเหตุการณ์ผีสิง) ทอยได้ 2 ครั้งแล้วใช้ผลที่ดีกว่า", fx: "calm" }]
+    orders: [{ o: "Empower", n: "ความสงบภายใน", d: "ครั้งถัดไปที่ต้องทอยเหตุการณ์ของ Bastion (ตารางเหตุการณ์ผีสิง) ทอยได้ 2 ครั้ง เห็นผลทั้งคู่แล้วเลือกเองว่าจะใช้ผลไหน", fx: "calm" }]
   }],
   ["menagerie", "Menagerie", "สวนสัตว์", 13, "vast", "DMG'24", "429924cae7f881c69ef7db9d7b6114cb", {
     hire: "2 คน",
@@ -764,7 +764,15 @@ function applyLine(doc, { s, o: o2, p: { v } }, me) {
 
 // js/turn.js
 var rig = [];
+var tape = null;
 function die(n) {
+  if (!tape) return roll(n);
+  const o2 = tape.old.shift(), v = o2 && o2[0] === n ? o2[1] : roll(n);
+  if (o2 && o2[0] !== n) tape.old = [];
+  tape.out.push([n, v]);
+  return v;
+}
+function roll(n) {
   if (rig.length) return rig.shift();
   const a = new Uint32Array(1), top = Math.floor(2 ** 32 / n) * n;
   do
@@ -776,35 +784,40 @@ var pick2 = (L) => L[die(L.length) - 1];
 var mineOf = (doc, mid) => doc.specials.filter((s) => s.o === mid);
 var has = (L, ...keys) => L.filter((s) => keys.includes(s.key));
 var HAUNTS = [
-  [7, "curse", "Hireling ต้องคำสาป"],
-  [15, "roam", "วิญญาณเร่ร่อน"],
-  [22, "friend", "ผีใจดี"],
-  [29, "closet", "ห้องลับ"],
-  [38, "storm", "พายุสายฟ้า"],
-  [47, "dead", "คนตายเดินได้"],
-  [55, "mist", "คนหลงหมอก"],
-  [63, "priest", "นักบวชลึกลับ"],
-  [71, "luck", "เคราะห์ร้าย"],
-  [79, "polter", "ผีป่วน"],
-  [86, "warp", "ห้องบิดเบี้ยว"],
-  [93, "vision", "ภาพจากอดีต"],
-  [100, "caravan", "คาราวานพเนจร"]
+  [7, "curse", "Hireling ต้องคำสาป", "Hireling 1 ห้องต้องคำสาป งานของห้องนั้นใช้เวลา 2 เท่าจนกว่าจะแก้คำสาป"],
+  [15, "roam", "วิญญาณเร่ร่อน", "ห้องที่ยังไม่ผีสิง 1 ห้องกลายเป็นห้องผีสิง"],
+  [22, "friend", "ผีใจดี", "ห้อง 1 ห้องที่ผลิตของหรือ GP ได้ผล 2 เท่า นาน 2 turn"],
+  [29, "closet", "ห้องลับ", "เจอช่องลับ 5 ฟุตในฐาน"],
+  [38, "storm", "พายุสายฟ้า", "Order Trade ของ turn นี้ไม่มีผล ยกเว้นมี Lightning Generator"],
+  [47, "dead", "คนตายเดินได้", "อันเดธบุกฐาน อาจเสีย Bastion Defender ถ้าไม่มี Defender ห้อง 1 ห้องเสียหาย"],
+  [55, "mist", "คนหลงหมอก", "คนแปลกหน้า 1d4 คนมาขอที่พัก"],
+  [63, "priest", "นักบวชลึกลับ", "ทอย 1d6: เลขคี่เป็นนักไล่ผี เลขคู่เป็นนักล่าแม่มดที่อาจทำลายห้อง 1 ห้อง"],
+  [71, "luck", "เคราะห์ร้าย", "Order Harvest ของ turn นี้ไม่มีผล"],
+  [79, "polter", "ผีป่วน", "Order Empower และ Research ของ turn นี้ไม่มีผล"],
+  [86, "warp", "ห้องบิดเบี้ยว", "ทอย 1d4: 1–3 ห้อง 1 ห้องใหญ่ขึ้นฟรี 4 ต้องเปลี่ยนห้อง 1 ห้องเป็นห้องอื่น"],
+  [93, "vision", "ภาพจากอดีต", "ได้รู้เรื่องในอดีต เหมือนผลของ Legend Lore"],
+  [100, "caravan", "คาราวานพเนจร", "ได้คำทำนาย เหมือนผลของ Augury 1 ครั้ง"]
 ];
 var VOID = { storm: ["Trade"], luck: ["Harvest"], polter: ["Empower", "Research"] };
-var NICE = ["friend", "warp", "caravan", "vision", "closet", "mist", "priest", "roam", "luck", "storm", "polter", "curse", "dead"];
-var find = (n) => HAUNTS.find((h) => n <= h[0]);
-function rollTable(doc, mid, me) {
+var hauntAt = (n) => HAUNTS.find((h) => n <= h[0]);
+function rollTable(doc, mid, me, picks) {
   const once = () => {
     for (; ; ) {
-      const n = die(100), h = find(n);
-      if (h[1] !== "roam" || mineOf(doc, mid).some((s) => !isHaunted(s))) return { n, h };
+      const n = die(100);
+      if (hauntAt(n)[1] !== "roam" || mineOf(doc, mid).some((s) => !isHaunted(s))) return n;
     }
-  };
-  const a = once();
-  if (!me.calm) return { ...a, say: `1d100 = ${a.n}` };
+  }, nm = (n) => `${n} (${hauntAt(n)[2]})`;
+  if (!me.calm) {
+    const n = once();
+    return { h: hauntAt(n), say: `1d100 = ${n}` };
+  }
   me.calm = 0;
-  const b = once(), w = NICE.indexOf(b.h[1]) < NICE.indexOf(a.h[1]) ? b : a;
-  return { ...w, say: `Meditation Chamber ให้ทอย 2 ครั้ง ได้ ${a.n} กับ ${b.n} ใช้ ${w.n}` };
+  const p = picks.shift();
+  if (p) return { h: hauntAt(p[p.use]), say: `Meditation Chamber ให้ทอย 2 ครั้ง ได้ ${nm(p.a)} กับ ${nm(p.b)} เลือกใช้ ${p[p.use]}` };
+  const at = tape.out.length, a = once(), b = once();
+  if (hauntAt(a) === hauntAt(b)) return { h: hauntAt(a), say: `Meditation Chamber ให้ทอย 2 ครั้ง ได้ ${a} กับ ${b} เป็นเหตุการณ์เดียวกัน` };
+  tape.out.length = at;
+  return { wait: { a, b } };
 }
 function enclosed(doc) {
   const f = doc.floors.find((x) => !x.b), w = new Set(doc.walls.filter((x) => x.f === f.id).map((x) => x.c)), cells2 = new Set([...doc.basics, ...doc.specials].filter((r) => r.f === f.id).flatMap((r) => r.cells));
@@ -938,7 +951,19 @@ function cleanPlan(doc, mid, raw) {
     return { id: nid(), sid: s.id, i: p.i, v };
   }).filter(Boolean);
 }
-function runTurn(doc, mid, plan, { extra = 0, ...say2 } = {}) {
+function runTurn(doc, mid, plan, { dice = [], picks = [], ...o2 } = {}) {
+  const d = JSON.parse(JSON.stringify(doc));
+  tape = { old: [...dice], out: [] };
+  try {
+    const r = playTurn(d, mid, plan, [...picks], o2);
+    if (r.wait) return { hold: { ...r.wait, dice: tape.out, picks } };
+    Object.assign(doc, d);
+    return r;
+  } finally {
+    tape = null;
+  }
+}
+function playTurn(doc, mid, plan, picks, { extra = 0, ...say2 }) {
   const me = doc.members.find((m) => m.id === mid), t = turnCost(doc, plan, extra), E = [];
   for (const s of mineOf(doc, mid)) s.shut = 0;
   for (let T2 = 1; T2 <= t.turns; T2++) {
@@ -957,7 +982,9 @@ function runTurn(doc, mid, plan, { extra = 0, ...say2 } = {}) {
       if (l.s.ghost > 0 && ["Craft", "Harvest", "Trade"].includes(l.o.o)) l.twice = 1;
     }
     if (R2.length) E.push(`-# ${tag}ทอยเช็คผีสิง 1d6: ${R2.join(", ")}${on ? "" : " → ไม่มีอะไรเกิดขึ้น"}`);
-    const ev = on ? rollTable(doc, mid, me) : null, kind = ev && ev.h[1], safe = kind === "storm" && has(mineOf(doc, mid), "lightning-generator").length;
+    const ev = on ? rollTable(doc, mid, me, picks) : null;
+    if (ev && ev.wait) return ev;
+    const kind = ev && ev.h[1], safe = kind === "storm" && has(mineOf(doc, mid), "lightning-generator").length;
     const hit = kind && VOID[kind] && !safe ? here.filter((l) => VOID[kind].includes(l.o.o)) : [];
     for (const l of hit) l.void = 1;
     for (const l of here) if (!l.void) applyLine(doc, l, me);
@@ -1391,6 +1418,7 @@ var GUIDE = [
 **ฐานผีสิง**
 - เว็บทอยเต๋าให้ทั้งหมด ทั้งตอนได้ห้องใหม่ ตอนสั่ง Order ห้องผีสิง และตารางเหตุการณ์ แล้ว Tally โพสต์ผลให้
 - บางเหตุการณ์ให้คุณเลือกห้องเอง กล่องเลือกจะขึ้นในแท็บ Bastion turn
+- ถ้าใช้ Meditation Chamber ไว้ เว็บทอยเหตุการณ์ 2 ครั้งแล้วให้คุณเลือกผล turn นั้นจะเสร็จเมื่อเลือกแล้ว
 - ไล่ผีได้ด้วยห้อง Ancient Altar
 
 **ดูย้อนหลัง** แท็บ **บันทึก** มีทุกการก่อสร้างและทุก turn พร้อมภาพการเติบโตของฐาน ส่วนประวัติของแต่ละห้องกดดูได้จากการ์ดห้อง` },
@@ -1745,7 +1773,7 @@ function pub(doc, user) {
   rest.log = rest.log.map(({ sent, ...l }) => l);
   rest.posted = !!(post2 && post2.thread) && post2.v === (pv || 0) && doc.log.every((l) => l.sent);
   const me = user && members.find((m) => m.uid === user.uid);
-  const o2 = { ...rest, members: members.map(({ uid, avatar, ...m }) => me || user && user.dm ? { ...m, avatar } : m), me: me ? me.id : "" };
+  const o2 = { ...rest, members: members.map(({ uid, avatar, hold, ...m }) => ({ ...m, ...hold ? { hold: { id: hold.id, a: hold.a, b: hold.b } } : {}, ...me || user && user.dm ? { avatar } : {} })), me: me ? me.id : "" };
   if (me && doc.founder === me.id) o2.invite = invite;
   return o2;
 }
@@ -1803,6 +1831,7 @@ function applyPatch(doc, user, p) {
       const now = specials.find((r) => r.id === old.id);
       if (!now || !now.haunted || now.key !== old.key) bad("haunted_locked", 409);
     }
+    if (!user.dm && who.hold && Object.values(olds).some((old) => !specials.some((r) => r.id === old.id && r.key === old.key))) bad("turn_held", 409);
     const fresh = specials.filter((s) => !olds[s.id] || olds[s.id].key !== s.key), says = [];
     doc.specials = [...doc.specials.filter((r) => r.o !== mid), ...specials.filter((s) => !fresh.includes(s))];
     for (const s of fresh) {
@@ -1840,6 +1869,16 @@ function bump(doc, before) {
   const part = (d, id) => JSON.stringify([d.members.find((m) => m.id === id), d.specials.filter((r) => r.o === id)]);
   for (const m of doc.members) if (part(doc, m.id) !== part(before, m.id)) doc.revs["m:" + m.id] = (doc.revs["m:" + m.id] || 0) + 1;
   if (JSON.stringify(doc.defenders) !== JSON.stringify(before.defenders)) doc.revs.defenders = (doc.revs.defenders || 0) + 1;
+}
+function playTurn2(doc, before, m, tid, plan, say2, past) {
+  const last = plan.map(({ sid, i, v }) => ({ sid, i, v })), r = runTurn(doc, m.id, plan, { ...say2, ...past }), me = doc.members.find((x) => x.id === m.id);
+  if (r.hold) me.hold = { id: tid, plan: last, say: say2, ...r.hold };
+  else {
+    delete me.hold;
+    me.last = last;
+    addLog(doc, me.id, { id: tid, kind: "turn", dt: r.t.dt, gp: Math.max(0, Math.round(r.t.pay - r.t.gain)), text: r.text, rooms: r.refs }, before.specials);
+  }
+  bump(doc, before);
 }
 async function api(store, user, method, path2, body = {}) {
   const parts = path2.split("/").filter(Boolean);
@@ -1920,12 +1959,18 @@ async function api(store, user, method, path2, body = {}) {
     } else if (method === "POST" && sub === "turn") {
       const m = memberOf(doc, user, body.as), tid = isId(body.id) ? body.id : bad("bad_id");
       if (doc.log.some((l) => l.id === tid)) return { doc: pub(doc, user) };
+      if (m.hold) {
+        if (m.hold.id === tid) return { doc: pub(doc, user) };
+        bad("turn_held", 409);
+      }
       const plan = cleanPlan(doc, m.id, body.plan);
       if (!plan.length) bad("no_plan");
-      m.last = plan.map(({ sid, i: i2, v }) => ({ sid, i: i2, v }));
-      const r = runTurn(doc, m.id, plan, { extra: int(body.extra, 0, 60), note: str(body.note, 600), ...purse(body) });
-      addLog(doc, m.id, { id: tid, kind: "turn", dt: r.t.dt, gp: Math.max(0, Math.round(r.t.pay - r.t.gain)), text: r.text, rooms: r.refs }, before.specials);
-      bump(doc, before);
+      playTurn2(doc, before, m, tid, plan, { extra: int(body.extra, 0, 60), note: str(body.note, 600), ...purse(body) }, {});
+    } else if (method === "POST" && sub === "choose" && body.use) {
+      const m = memberOf(doc, user, body.as), h = m.hold;
+      if (doc.log.some((l) => l.id === body.pid)) return { doc: pub(doc, user) };
+      if (!h || h.id !== body.pid || !["a", "b"].includes(body.use) || h[body.use] !== body.n) bad("bad_pick", 409);
+      playTurn2(doc, before, m, h.id, cleanPlan(doc, m.id, h.plan), h.say, { dice: h.dice, picks: [...h.picks, { a: h.a, b: h.b, use: body.use }] });
     } else if (method === "POST" && sub === "choose") {
       const m = memberOf(doc, user, body.as), text = choose(doc, m.id, body.pid, { room: body.room, to: has2(ROOM, body.to) ? body.to : "" }) || bad("bad_choice");
       addLog(doc, m.id, { kind: "haunt", text }, before.specials);

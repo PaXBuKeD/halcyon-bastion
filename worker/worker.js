@@ -131,7 +131,7 @@ function pub(doc, user) {
   rest.log = rest.log.map(({ sent, ...l }) => l);
   rest.posted = !!(post && post.thread) && post.v === (pv || 0) && doc.log.every(l => l.sent);
   const me = user && members.find(m => m.uid === user.uid);
-  const o = { ...rest, members: members.map(({ uid, avatar, ...m }) => (me || (user && user.dm) ? { ...m, avatar } : m)), me: me ? me.id : '' };
+  const o = { ...rest, members: members.map(({ uid, avatar, hold, ...m }) => ({ ...m, ...(hold ? { hold: { id: hold.id, a: hold.a, b: hold.b } } : {}), ...(me || (user && user.dm) ? { avatar } : {}) })), me: me ? me.id : '' };
   if (me && doc.founder === me.id) o.invite = invite;
   return o;
 }
@@ -177,6 +177,7 @@ function applyPatch(doc, user, p) {
       const now = specials.find(r => r.id === old.id);
       if (!now || !now.haunted || now.key !== old.key) bad('haunted_locked', 409);
     }
+    if (!user.dm && who.hold && Object.values(olds).some(old => !specials.some(r => r.id === old.id && r.key === old.key))) bad('turn_held', 409); // turn ที่รอเลือกผลอ้างถึงห้องเหล่านี้อยู่
     // ห้องใหม่: เซิร์ฟเวอร์ตัดสินว่าผีสิงหรือไม่
     const fresh = specials.filter(s => !olds[s.id] || olds[s.id].key !== s.key), says = [];
     doc.specials = [...doc.specials.filter(r => r.o !== mid), ...specials.filter(s => !fresh.includes(s))];
@@ -205,6 +206,17 @@ function bump(doc, before) {
   const part = (d, id) => JSON.stringify([d.members.find(m => m.id === id), d.specials.filter(r => r.o === id)]);
   for (const m of doc.members) if (part(doc, m.id) !== part(before, m.id)) doc.revs['m:' + m.id] = (doc.revs['m:' + m.id] || 0) + 1;
   if (JSON.stringify(doc.defenders) !== JSON.stringify(before.defenders)) doc.revs.defenders = (doc.revs.defenders || 0) + 1;
+}
+
+/** ทำ turn แล้วจด ถ้าต้องให้ผู้เล่นเลือกผลก่อน เก็บ turn ไว้ที่ member.hold โดยยังไม่แก้อย่างอื่น */
+function playTurn(doc, before, m, tid, plan, say, past) {
+  const last = plan.map(({ sid, i, v }) => ({ sid, i, v })), r = runTurn(doc, m.id, plan, { ...say, ...past }), me = doc.members.find(x => x.id === m.id);
+  if (r.hold) me.hold = { id: tid, plan: last, say, ...r.hold };
+  else {
+    delete me.hold; me.last = last; // last ไว้ให้กดสั่งซ้ำ
+    addLog(doc, me.id, { id: tid, kind: 'turn', dt: r.t.dt, gp: Math.max(0, Math.round(r.t.pay - r.t.gain)), text: r.text, rooms: r.refs }, before.specials);
+  }
+  bump(doc, before);
 }
 
 /**
@@ -265,10 +277,14 @@ async function api(store, user, method, path, body = {}) {
     else if (method === 'POST' && sub === 'turn') {
       const m = memberOf(doc, user, body.as), tid = isId(body.id) ? body.id : bad('bad_id');
       if (doc.log.some(l => l.id === tid)) return { doc: pub(doc, user) }; // กดซ้ำ
+      if (m.hold) { if (m.hold.id === tid) return { doc: pub(doc, user) }; bad('turn_held', 409); }
       const plan = cleanPlan(doc, m.id, body.plan); if (!plan.length) bad('no_plan');
-      m.last = plan.map(({ sid, i, v }) => ({ sid, i, v })); // ไว้ให้กดสั่งซ้ำ
-      const r = runTurn(doc, m.id, plan, { extra: int(body.extra, 0, 60), note: str(body.note, 600), ...purse(body) });
-      addLog(doc, m.id, { id: tid, kind: 'turn', dt: r.t.dt, gp: Math.max(0, Math.round(r.t.pay - r.t.gain)), text: r.text, rooms: r.refs }, before.specials); bump(doc, before);
+      playTurn(doc, before, m, tid, plan, { extra: int(body.extra, 0, 60), note: str(body.note, 600), ...purse(body) }, {});
+    } else if (method === 'POST' && sub === 'choose' && body.use) { // Meditation Chamber: เลือกผลแล้วทำ turn ที่ค้างไว้ต่อ
+      const m = memberOf(doc, user, body.as), h = m.hold; if (doc.log.some(l => l.id === body.pid)) return { doc: pub(doc, user) }; // กดซ้ำ
+      // ต้องส่งเลขที่ทอยได้มาด้วย กันหน้าเก่าเลือกแทนผลชุดใหม่
+      if (!h || h.id !== body.pid || !['a', 'b'].includes(body.use) || h[body.use] !== body.n) bad('bad_pick', 409);
+      playTurn(doc, before, m, h.id, cleanPlan(doc, m.id, h.plan), h.say, { dice: h.dice, picks: [...h.picks, { a: h.a, b: h.b, use: body.use }] });
     } else if (method === 'POST' && sub === 'choose') {
       const m = memberOf(doc, user, body.as), text = choose(doc, m.id, body.pid, { room: body.room, to: has(ROOM, body.to) ? body.to : '' }) || bad('bad_choice');
       addLog(doc, m.id, { kind: 'haunt', text }, before.specials); bump(doc, before);

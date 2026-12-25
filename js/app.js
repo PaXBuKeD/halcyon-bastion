@@ -12,6 +12,7 @@ import { makeEditor } from './editor.js';
 import { call, login, logout, takeLogin, DEMO, DEMO_USERS, store } from './api.js';
 import { COMPENDIUM } from './config.js';
 import { GUIDE } from './guide.js';
+import { hauntAt } from './turn.js';
 import { makePicker, known, about, parseCart } from './picker.js';
 
 const $ = s => document.querySelector(s);
@@ -364,11 +365,11 @@ function tabTurn() {
   const d = S.d, m = me() && who(me());
   if (!m) return '<p class="empty">เฉพาะสมาชิกของฐานนี้สั่ง Bastion turn ได้ ดูผลที่ผ่านมาในแท็บบันทึก</p>';
   const sp = d.specials.filter(own); S.plan = S.plan.filter(p => sp.some(s => s.id === p.sid));
-  const pend = (m.pend || []).map(pendBox).join('');
+  const pend = (m.hold ? holdBox(m.hold) : '') + (m.pend || []).map(pendBox).join('');
   if (!sp.length) return `${pend}<p class="empty">ยังไม่มี Special Facility ของตัวเอง เลือกห้องในแท็บห้องก่อน</p>`;
   const t = R.turnCost(d, S.plan, S.extra);
   const again = lastPlan(m);
-  return `${pend}${again.length && !S.plan.length ? `<div class="row again">${btn('again', 'สั่งเหมือน turn ที่แล้ว', 'main')}<span class="mut">${esc(again.map(p => `${R.roomName(findRoom(p.sid))}: ${ROOM[findRoom(p.sid).key].orders[p.i].n}`).join(' / '))}</span></div>` : ''}<div class="cols"><div>${sp.map(s => { const r = ROOM[s.key], L = t.lines.filter(l => l.s === s); return `<article class="rm" style="--k:${hue(s)}"><header><div><h3>${esc(R.roomName(s))}${R.isHaunted(s) ? ' 👻' : ''}</h3><p>${s.name ? esc(r.name) : esc(r.th)}</p></div><div class="meta"><span>${t.per[s.id] || 0} จาก ${t.turns} turn</span></div></header>${state(s, true)}
+  return `${pend}${again.length && !S.plan.length && !m.hold ? `<div class="row again">${btn('again', 'สั่งเหมือน turn ที่แล้ว', 'main')}<span class="mut">${esc(again.map(p => `${R.roomName(findRoom(p.sid))}: ${ROOM[findRoom(p.sid).key].orders[p.i].n}`).join(' / '))}</span></div>` : ''}<div class="cols"><div>${sp.map(s => { const r = ROOM[s.key], L = t.lines.filter(l => l.s === s); return `<article class="rm" style="--k:${hue(s)}"><header><div><h3>${esc(R.roomName(s))}${R.isHaunted(s) ? ' 👻' : ''}</h3><p>${s.name ? esc(r.name) : esc(r.th)}</p></div><div class="meta"><span>${t.per[s.id] || 0} จาก ${t.turns} turn</span></div></header>${state(s, true)}
       ${L.map(l => `<div class="or"><div class="ot"><b>${tag(l.o.o)} ${esc(l.o.n)}</b><span>${l.turns} turn${l.gp ? ` · ${l.gp > 0 ? 'จ่าย' : 'ได้'} ${fmt(Math.abs(l.gp))} GP` : ''}</span>${btn('or-del', '×', 'ghost sm', `data-v="${l.p.id}" aria-label="ลบ Order"`)}</div><p>${esc(l.o.d)}</p>
         ${(l.o.in || []).length ? `<div class="ins">${l.o.in.map(f => orderField(l, f)).join('')}</div>` : ''}${l.show ? `<p class="show">${esc(l.show)}</p>` : ''}${l.o.dice ? '<p class="mut">🎲 ทอยใน thread ของ Bastion ด้วย Avrae</p>' : ''}${l.warn.map(w => `<p class="warn">${esc(w)}</p>`).join('')}</div>`).join('')}
       <div class="add">${again.some(p => p.sid === s.id) && !L.length ? btn('again', '↻ ซ้ำของเดิม', 'sm', `data-v="${s.id}"`) : ''}${r.orders.map((o, i) => btn('or-add', `${o.o ? o.o + ': ' : ''}${esc(o.n)}`, 'sm', `data-v="${s.id}|${i}"`)).join('')}</div></article>`; }).join('')}</div>
@@ -377,8 +378,19 @@ function tabTurn() {
       ${field('โน้ตเพิ่มเติม', `<textarea rows="2" data-s="note" data-re>${esc(S.note)}</textarea>`)}
       <pre id="out">${esc(S.plan.length ? R.turnText(d, m.id, t, S) : 'เลือก Order ของแต่ละห้องก่อน')}</pre>
       ${changed().length ? '<p class="warn">มีการแก้ฐานที่ยังไม่ได้บันทึก บันทึกก่อนแล้วค่อยทำ turn</p>' : ''}
-      <div class="row">${btn('turn-go', 'ทำ Bastion turn', 'main', S.plan.length && !changed().length ? '' : 'disabled')}</div>
+      ${m.hold ? '<p class="warn">เลือกผลเหตุการณ์ของ turn ที่แล้วก่อน จึงทำ turn ใหม่ได้</p>' : ''}<div class="row">${btn('turn-go', 'ทำ Bastion turn', 'main', S.plan.length && !changed().length && !m.hold ? '' : 'disabled')}</div>
       <p class="mut">กดแล้วเว็บจดให้ และ Tally โพสต์ลง thread ทันที ถ้ามีห้องผีสิง เว็บทอยเช็คและคิดผลให้ด้วย Order ที่มี 🎲 ยังทอยเองด้วย Avrae เว็บไม่แตะ Sheet แต่จะเพิ่ม Defender จาก Barrack, Menagerie และ Construct Forge เปลี่ยนชนิดสวน และไล่ผีให้</p></section></aside></div>`;
+}
+/** หลังทำ turn: แสดงผล หรือพาไปที่กล่องเลือกถ้ายังรอเลือกผล */
+function turnDone(id) {
+  draw(); const l = S.d.log.find(x => x.id === id);
+  if (!l) return $('.pend')?.scrollIntoView({ block: 'center' });
+  publish(); dlg(`<h2>ผลของ Bastion turn</h2><div class="md">${md(l.text)}</div><p class="mut">${DEMO ? 'เว็บจริง Tally จะโพสต์ข้อความนี้ลง thread' : 'Tally โพสต์ลง thread ของฐานให้'} อย่าลืมแก้ Sheet ให้ตรงกัน</p><div class="row end">${btn('log-copy', 'คัดลอก', 'ghost', `data-v="${l.id}"`)}${btn('close', 'เสร็จ', 'main')}</div>`);
+}
+/** Meditation Chamber: เห็นผลทั้ง 2 ครั้งแล้วเลือก turn ยังไม่จบจนกว่าจะเลือก */
+function holdBox(h) {
+  const one = k => { const n = h[k], [, , name, info] = hauntAt(n); return `<div class="hpick"><b><i>${n}</i> ${esc(name)}</b><p>${esc(info)}</p>${btn('hold-pick', 'ใช้ผลนี้', 'main', `data-v="${k}" aria-label="ใช้ผล ${n} ${esc(name)}"`)}</div>`; };
+  return `<section class="box pend"><h2>👻 Meditation Chamber: เลือก 1 จาก 2 ผล</h2><p class="mut">เกิดเหตุการณ์ผีสิงใน Bastion turn นี้ ทอย 1d100 สองครั้งได้ตามนี้ turn จะเสร็จและโพสต์ลง thread หลังเลือก เลือกแล้วเปลี่ยนไม่ได้</p><div class="hpicks">${one('a')}${one('b')}</div></section>`;
 }
 /** ตัวเลือกที่ค้างจากเหตุการณ์ผีสิง */
 function pendBox(p) {
@@ -510,8 +522,10 @@ const A = {
     const warn = [...new Set(R.turnCost(S.d, S.plan, S.extra).lines.flatMap(l => l.warn))]; if (warn.length && !confirm('มีข้อที่ควรตรวจก่อน:\n- ' + warn.join('\n- ') + '\n\nทำ turn เลยไหม?')) return;
     S.turnId = S.turnId || nid(); // กดซ้ำตอนเน็ตหลุดจะไม่ทำ turn ซ้ำ
     const id = S.turnId, { doc } = await call('POST', `/bastions/${S.d.id}/turn`, { id, as: S.as, plan: S.plan.map(({ sid, i, v }) => ({ sid, i, v })), extra: S.extra, note: S.note, dt: S.dt, gp: S.gp });
-    S.turnId = ''; setDoc(doc); S.plan = []; S.extra = 0; S.note = ''; S.dt = ''; S.gp = ''; draw(); publish();
-    const l = doc.log.find(x => x.id === id); if (l) dlg(`<h2>ผลของ Bastion turn</h2><div class="md">${md(l.text)}</div><p class="mut">${DEMO ? 'เว็บจริง Tally จะโพสต์ข้อความนี้ลง thread' : 'Tally โพสต์ลง thread ของฐานให้'} อย่าลืมแก้ Sheet ให้ตรงกัน</p><div class="row end">${btn('log-copy', 'คัดลอก', 'ghost', `data-v="${l.id}"`)}${btn('close', 'เสร็จ', 'main')}</div>`);
+    S.turnId = ''; setDoc(doc); S.plan = []; S.extra = 0; S.note = ''; S.dt = ''; S.gp = ''; turnDone(id);
+  }),
+  'hold-pick': k => run(async () => {
+    const h = who(me()).hold; setDoc((await call('POST', `/bastions/${S.d.id}/choose`, { as: S.as, pid: h.id, use: k, n: h[k] })).doc); turnDone(h.id);
   }),
   'log-copy': v => copy(S.d.log.find(l => l.id === v).text),
   'log-del': v => { const l = S.d.log.find(x => x.id === v); if (!confirm('ลบบันทึกนี้? ห้องและ Defender ที่ได้จากรายการนี้ยังอยู่เหมือนเดิม และโพสต์ใน Discord ไม่ถูกลบ')) return; void l; rm('log', v); re(); },

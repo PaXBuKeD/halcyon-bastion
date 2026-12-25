@@ -18,13 +18,13 @@ export const CRAFT = { common: { l: 'Common', days: 5, gp: 50 }, uncommon: { l: 
 const scrollOf = v => { const m = /^Spell Scroll \((?:Cantrip|Level (\d))\)/.exec(v.item || ''); return m && SCROLL[+(m[1] || 0)]; }; // Spell Scroll ใช้เวลาและเงินตามกฎเขียน Spell Scroll ของ R05
 const magic = (table, min, helpers = 1) => ({
   o: 'Craft', n: `Magic Item (${table})`, min,
-  d: helpers > 1 ? 'Hireling 2 คนช่วยกันสร้าง Magic Item ระดับ Common หรือ Uncommon ที่เลือกจาก DMG\'24 ใช้เวลาครึ่งเดียว'
+  d: helpers > 1 ? 'Hireling 2 คนช่วยกันสร้าง Magic Item ระดับ Common หรือ Uncommon ที่เลือกจาก DMG\'24 ใช้เวลาครึ่งเดียว ถ้า Item ร่าย Spell ได้ Hireling เตรียม Spell นั้นให้เอง'
     : `Hireling สร้าง Magic Item ระดับ Common หรือ Uncommon ที่เลือกจากตาราง ${table} ใน DMG'24 เวลาและเงินตามกฎสร้าง Magic Item`,
   in: [pick('magic:' + ({ Arcana: 'A', Armaments: 'M', Implements: 'I', Relics: 'R' }[table] || '*'), 'Magic Item', 'เช่น Cloak of Protection'), sel('r', 'Rarity', [['common', 'Common'], ['uncommon', 'Uncommon']]), chk('use', 'เป็น Consumable (ครึ่งเดียว)'),
     num('base', 'ราคาของพื้นฐาน (GP)', 0, 0, 1e6, 1), ...(helpers > 1 ? [] : [chk('spell', 'Item นี้ร่าย Spell ได้')])],
   days: v => (scrollOf(v)?.[0] ?? CRAFT[v.r].days / (v.use ? 2 : 1)) / helpers,
   gp: v => (scrollOf(v)?.[1] ?? CRAFT[v.r].gp / (v.use ? 2 : 1)) + N(v.base),
-  warn: v => (v.spell ? 'Item ที่ร่าย Spell ได้ Character ต้องสร้างเอง เตรียม Spell นั้นไว้ทุกวัน และจ่าย DT ของวันสร้างตามปกติ (R06) ยอดนี้ยังไม่รวม DT ส่วนนั้น' : ''),
+  warn: v => (v.spell && helpers === 1 ? 'Item ที่ร่าย Spell ได้ Character ต้องสร้างเอง เตรียม Spell นั้นไว้ทุกวัน และจ่าย DT ของวันสร้างตามปกติ (R06) ยอดนี้ยังไม่รวม DT ส่วนนั้น' : ''),
 });
 const craft = (n, d, tool) => ({
   o: 'Craft', n, d: d + ' ค่าวัตถุดิบครึ่งราคา เวลา = ราคา ÷ 10 วัน (R05)',
@@ -159,7 +159,7 @@ const R = [
     orders: [{ o: 'Empower', n: 'Manifest Charm', d: 'Hireling ทำพิธี 7 วัน ได้ Charm ตามมิติที่เชื่อม อยู่จนกว่าจะใช้ Character ไม่ต้องอยู่ใน Bastion', show: (v, c) => c.opt[0] || '' }] }],
   ['meditation-chamber', 'Meditation Chamber', 'ห้องสมาธิ', 13, 'cramped', "DMG'24", '429924cae7f88137b247eb3a2b1fd2c1', { hire: '1 คน', d: 'ห้องผ่อนคลายที่ช่วยให้กาย ใจ และวิญญาณสมดุล',
     auto: [['เสริมกายใจ', 'ทำสมาธิในห้องนี้ 7 วันโดยไม่ออกจาก Bastion จบแล้วได้ Advantage กับ Saving Throw 2 ชนิด อยู่ 1 turn สุ่มด้วย 1d6 (1 Strength, 2 Dexterity, 3 Constitution, 4 Intelligence, 5 Wisdom, 6 Charisma) ถ้าได้ซ้ำทอยใหม่']],
-    orders: [{ o: 'Empower', n: 'ความสงบภายใน', d: 'ครั้งถัดไปที่ต้องทอยเหตุการณ์ของ Bastion (ตารางเหตุการณ์ผีสิง) ทอยได้ 2 ครั้งแล้วใช้ผลที่ดีกว่า', fx: 'calm' }] }],
+    orders: [{ o: 'Empower', n: 'ความสงบภายใน', d: 'ครั้งถัดไปที่ต้องทอยเหตุการณ์ของ Bastion (ตารางเหตุการณ์ผีสิง) ทอยได้ 2 ครั้ง เห็นผลทั้งคู่แล้วเลือกเองว่าจะใช้ผลไหน', fx: 'calm' }] }],
   ['menagerie', 'Menagerie', 'สวนสัตว์', 13, 'vast', "DMG'24", '429924cae7f881c69ef7db9d7b6114cb', { hire: '2 คน', d: 'มีคอกพอสำหรับสัตว์ขนาด Large 4 ตัว (Small หรือ Medium 4 ตัวกินที่เท่า Large 1 ตัว)',
     info: [['สัตว์เป็น Defender', 'สัตว์ในห้องนับเป็น Bastion Defender ถ้าเลือกไม่นับ จะเรียกมาป้องกันฐานไม่ได้'], ['สัตว์อื่นที่ DM อนุญาต', 'CR 0–1/8 = 50 GP, 1/4 = 250 GP, 1/2 = 500 GP, 1 = 1,000 GP, 2 = 2,000 GP, 3 = 3,500 GP']],
     orders: [{ o: 'Recruit', n: 'หาสัตว์', d: 'Hireling หาสัตว์ 1 ตัวมาเลี้ยง จ่ายตามราคาในตาราง', in: [sel('b', 'สัตว์', [...BEASTS.map(b => [b[0], `${b[0]} (${b[1]}) ${gp(b[2])}`]), ['*', 'สัตว์อื่นที่ DM อนุญาต']]), txt('name', 'ชื่อสัตว์ (ถ้ามี)', ''), num('price', 'ราคา ถ้าเป็นสัตว์อื่น (GP)', 0)],
