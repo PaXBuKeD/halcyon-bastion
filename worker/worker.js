@@ -53,16 +53,17 @@ const cleanBase = b => ({
   images: arr(b.images, 8).map(i => ({ url: url(i && i.url), cap: str(i && i.cap, 120) })).filter(i => i.url),
 });
 /** ภาพวาดฟรีบนผัง ดูรูปแบบใน js/art.js */
+const dec = (v, a, b) => Math.max(a, Math.min(b, Math.round((Number(v) || 0) * 10) / 10));
 const word = v => (/^[a-z]{1,16}$/.test(v) ? v : '');
 const cleanArt = v => arr(v, 800).filter(withId()).filter(a => ['l', 'g', 's', 't', 'c'].includes(a.k)).map(a => {
   if (a.k === 'c') { // พื้นที่ลงช่อง: [x, y, ยาว] ต่อแถว
     const q = arr(a.p, 9000), p = []; for (let i = 0; i + 2 < q.length; i += 3) { const x = int(q[i], -REACH, REACH), y = int(q[i + 1], -REACH, REACH); p.push(x, y, int(q[i + 2], 1, REACH - x + 1, 1)); }
     return { id: a.id, k: 'c', m: word(a.m), p, o: a.o ? 1 : 0 };
   }
-  const p = arr(a.p, a.k === 's' || a.k === 't' ? 2 : 600).map(n => int(n, -REACH * 10, REACH * 10, 0)); if (p.length % 2) p.pop();
+  const loose = a.k === 's' || a.k === 't', p = arr(a.p, loose ? 2 : 600).map(n => (loose ? dec(n, -REACH * 10, REACH * 10) : int(n, -REACH * 10, REACH * 10, 0))); /* ของตกแต่งวางละเอียดได้ถึง 1/100 ช่อง */ if (p.length % 2) p.pop();
   const o = { id: a.id, k: a.k, p };
   if (a.k !== 't') o.m = word(a.m);
-  if (a.k !== 'l') o.w = int(a.w, 2, 400, 10);
+  if (a.k !== 'l') o.w = loose ? dec(a.w, 2, 400) || 10 : int(a.w, 2, 400, 10);
   if (a.k === 's') o.r = int(a.r, 0, 359);
   if (a.k === 't') o.t = str(a.t, 60);
   if (a.k === 'l' && word(a.f)) o.f = a.f;

@@ -1,5 +1,6 @@
 // แท็บผัง: กระดานที่เลื่อนและซูมได้ เครื่องมือห้อง และเครื่องมือวาดฟรี
 import { merge } from './merge.js';
+import { DECOR, isFlat } from './stamps.js';
 import { TILES, layTile, setTx, trimTiles } from './tiles.js';
 import { ROOM } from './rooms.js';
 import * as R from './rules.js';
@@ -26,7 +27,6 @@ const MODES = [
   ['erase', 'ลบ', '<path d="M8 20h12M5 15l9-10 6 5-9 10H8z"/>', [['erase', '', 'แตะเพื่อลบทีละชิ้น หรือลากกรอบเพื่อลบทุกอย่างในกรอบ']]],
 ];
 const modeOf = t => MODES.find(m => m[3].some(x => x[0] === t)) || MODES[0];
-const DECOR = [['ใต้ดิน', 'stalag mushroom ore torch beam cart ladder bars coffin'], ['ธรรมชาติ', 'tree pine bush flower rock crystal'], ['ตัวบ้าน', 'hearth chimney lamp well fire statue'], ['ในห้อง', 'bed table round chair shelf chest crate barrel rug anvil'], ['เรือและเครื่องกล', 'mast helm prop cannon anchor boat gear']];
 const DIRS = [['n', '↑ บน'], ['s', '↓ ล่าง'], ['w', '← ซ้าย'], ['e', '→ ขวา'], ['c', 'บันไดเวียน']];
 const LENS = [['5', 'ครึ่งช่อง'], ['10', '1 ช่อง'], ['20', '2 ช่อง'], ['30', '3 ช่อง'], ['40', '4 ช่อง']];
 const SIZES = [['0.6', 'เล็ก'], ['1', 'กลาง'], ['1.6', 'ใหญ่'], ['2.6', 'ใหญ่มาก']];
@@ -34,9 +34,9 @@ const SIZES = [['0.6', 'เล็ก'], ['1', 'กลาง'], ['1.6', 'ให�
 /** ctx = { S, me, own, who, toast, refresh, askText, peers, onPoint } peers() = คนอื่นที่อยู่ในผัง, onPoint = เมาส์ของเรา
     own(r) = แก้บนผังได้ไหม: ห้องของทุกคนในฐานแก้ได้ กำแพงป้องกัน (เสียเงิน) เฉพาะของตัวเอง */
 export function makeEditor({ S, me, own, who, toast, refresh, askText, peers = () => ({ at: [], rooms: [] }), onPoint = () => {} }) {
-  const E = S.ed = { view: null, vfor: '', art: '', full: false, dir: 'n', line: 'wall', fill: '', shape: 'rect', ground: 'grass', brush: '2', stamp: 'tree', size: '1', open: 'door', lens: {}, hinge: 0, snap: true, ghost: { up: true, base: false, below: true }, only: {}, last: {}, st: '', link: '', space: false, undo: [], redo: [], style: '', high: '0', fur: true, wild: null, land: '', feats: null, trees: '2', room: '10', keep: null, whose: 'all', tile: '' };
+  const E = S.ed = { view: null, vfor: '', art: '', full: false, dir: 'n', line: 'wall', fill: '', shape: 'rect', ground: 'grass', brush: '2', stamp: 'tree', size: '1', open: 'door', lens: {}, hinge: 0, snap: true, ghost: { up: true, base: false, below: true }, only: {}, last: {}, st: '', link: '', space: false, undo: [], redo: [], style: '', high: '0', fur: true, wild: null, land: '', feats: null, trees: '2', room: '10', keep: null, whose: 'all', tile: '', cat: '', srot: 0, ssnap: false };
   const shared = () => S.d.members.length > 1, isMine = r => r.o === me(), pool = r => own(r) && (E.whose === 'all' || !shared() || isMine(r)); // pool = ห้องที่จัดทั้งหลังแตะ
-  let holding = false;
+  let holding = false, last0 = null;
   const floor = () => S.d.floors.find(f => f.id === S.floor) || groundOf(S.d);
   const find = id => S.d.specials.find(r => r.id === id) || S.d.basics.find(r => r.id === id);
   const capOf = r => R.SIZE[r.key ? R.sizeOf(r) : r.size].cells;
@@ -50,11 +50,12 @@ export function makeEditor({ S, me, own, who, toast, refresh, askText, peers = (
   const refOf = f => S.d.floors[S.d.floors.indexOf(f) + (f.b ? 1 : -1)];
   const gkey = f => (f.b ? 'below' : f === groundOf(S.d) ? 'base' : 'up');
   const mats = () => (earth() ? UNDER : SURFACE).map(k => [k, GROUND[k][0]]);
-  const decor = () => (earth() ? [DECOR[0], ['หินและผลึก', 'rock crystal'], ...DECOR.slice(2, 4), ['เครื่องกล', 'gear anchor boat']] : [...DECOR.slice(1), DECOR[0]]);
+  const decor = () => (earth() ? [DECOR.at(-1), ...DECOR.slice(0, -1)] : DECOR);
+  const catNow = () => (decor().some(d => d[0] === E.cat) ? E.cat : decor()[0][0]);
   /* ติ๊ก "เฉพาะชั้นนี้": จำแยกตามหมวด ค่าเริ่มต้น พื้นที่กับธรรมชาติตามไปทุกชั้น ของในบ้านอยู่เฉพาะชั้น */
   const kindNow = () => (S.tool === 'ground' ? 'g' : S.tool === 'text' ? 't' : DECOR.find(g => g[1].split(' ').includes(E.stamp))[0]);
   const onlyKey = () => (earth() ? 'u|' : 's|') + kindNow();
-  const only = () => E.only[onlyKey()] ?? (earth() || !['g', 'ธรรมชาติ'].includes(kindNow()));
+  const only = () => E.only[onlyKey()] ?? (earth() || !['g', 'ธรรมชาติ', 'สวนและลาน'].includes(kindNow()));
   const onlyBox = (k, v) => `<label class="chk only"><input type="checkbox" data-ed="${k}" ${v ? 'checked' : ''}> เฉพาะชั้นนี้<small>${v ? 'ไม่ตามไปชั้นอื่น' : earth() ? 'ตามไปทุกชั้นใต้ดิน' : S.d.kind === 'mobile' ? 'ตามไปทุกชั้น' : 'ตามไปทุกชั้นบนดิน'}</small></label>`;
   /** ของที่ตามไปทุกชั้นต้องเก็บไว้ที่ชั้นหลักเสมอ */
   function settle() { for (const f of S.d.floors) { const h = baseOf(S.d, f); if (h === f || !f.art?.some(isShared)) continue; h.art = [...(h.art || []), ...f.art.filter(isShared)]; f.art = f.art.filter(a => !isShared(a)); } }
@@ -113,7 +114,7 @@ export function makeEditor({ S, me, own, who, toast, refresh, askText, peers = (
     let o = '';
     if (t === 'move' && a && isOpen(a)) return `<h3>${esc(artName(a))}</h3><p class="hint">ลากหรือกดลูกศรเพื่อเลื่อนไปตามผนัง ลากไปผนังอื่นได้</p>${chips('ขนาด', 'olen2', LENS, a.w)}<div class="grp chips">${b('ed', 'สลับด้านที่เปิด', '', 'data-v="oturn|side"')}${b('ed', 'สลับบานพับ', '', 'data-v="oturn|hinge"')}${b('ed', 'ลบ', 'danger', 'data-v="sel|del"')}</div>${openPick('open2', a.m)}`;
     if (t === 'move' && a) {
-      return `<h3>${esc(artName(a))}</h3><p class="hint">ลากหรือกดลูกศรเพื่อย้าย ลากมุมสีฟ้าเพื่อปรับขนาด</p>${does([...(a.k === 't' ? [['retext', 'แก้ข้อความ']] : [['rot', 'หมุน'], ['flip', 'กลับด้าน']]), ['big', 'ใหญ่ขึ้น'], ['small', 'เล็กลง'], ['dup', 'ทำสำเนา'], ['front', 'ไว้บนสุด'], ['back', 'ไว้ล่างสุด']])}${a.k === 'l' ? '' : `<div class="grp">${onlyBox('aonly', !isShared(a))}</div>`}
+      return `<h3>${esc(artName(a))}</h3><p class="hint">ลากหรือกดลูกศรเพื่อย้าย ลากมุมสีฟ้าเพื่อปรับขนาด${a.k === 's' ? ' ลากวงกลมสีทองหรือกด R เพื่อหมุน' : ''}</p>${a.k === 's' || a.k === 't' ? `<div class="grp">${tick('ssnap', E.ssnap, 'ดูดเข้าตาราง (ครึ่งช่อง)')}</div>` : ''}${does([...(a.k === 't' ? [['retext', 'แก้ข้อความ']] : [...(a.k === 's' ? [['l15', '↺ 15°'], ['r15', '↻ 15°']] : []), ['rot', a.k === 's' ? '↻ 90°' : 'หมุน'], ['flip', 'กลับซ้ายขวา']]), ['big', 'ใหญ่ขึ้น'], ['small', 'เล็กลง'], ['dup', 'ทำสำเนา'], ['front', 'ไว้บนสุด'], ['back', 'ไว้ล่างสุด']])}${a.k === 'l' ? '' : `<div class="grp">${onlyBox('aonly', !isShared(a))}</div>`}
         ${a.k === 'l' ? chips('วัสดุ', 'aline', names(LINES), a.m) + (a.z ? chips('พื้นข้างใน', 'afill', names(FILLS), a.f || '') : '') : a.k === 'g' ? chips('ชนิดพื้นที่', 'aground', mats(), a.m) : ''}<div class="grp">${b('ed', 'ลบชิ้นนี้', 'sm danger', 'data-v="sel|del"')}</div>`;
     }
     if (t === 'move' && sel) return `<h3>${esc(nameOf(sel))}</h3><p class="hint">${sel.cells.length}/${capOf(sel)} ช่อง ${L.rectOf(sel) ? 'ลากมุมหรือขอบสีฟ้าเพื่อปรับขนาด ลากหรือกดลูกศรเพื่อย้าย ประตูและของในห้องตามไปด้วย' : 'ลากหรือกดลูกศรเพื่อย้าย'}</p><div class="stack">${b('ed', 'จัดของในห้อง', 'main sm', `data-v="deco|${sel.id}"`)}</div><div class="grp chips">${b('ed', 'แก้รูปห้อง', '', 'data-v="mode|room"')}${b('ed', 'เอาของที่เว็บจัดออก', '', `data-v="undeco|${sel.id}"`)}${b('ed', 'เก็บออกจากผัง', '', `data-v="unplace|${sel.id}"`)}</div>${S.d.floors.length > 1 ? `<div class="grp"><h4>ย้ายไปชั้น</h4><div class="chips">${S.d.floors.filter(x => x !== f).map(x => b('ed', esc(x.name), '', `data-v="tofloor|${x.id}"`)).join('')}</div></div>` : ''}${roomTiles(sel)}`;
@@ -138,7 +139,11 @@ export function makeEditor({ S, me, own, who, toast, refresh, askText, peers = (
     if (m[0] === 'build') o += chips('วัสดุของเส้น', 'line', names(LINES), E.line) + (t === 'shape' ? chips('พื้นข้างใน', 'fill', names(FILLS), E.fill) : '') + (t === 'pen' ? '' : sn);
     if (t === 'ground') o = onlyBox('only', only()) + (E.ground === 'rail' ? '<p class="mut">ลากไปตามทาง รางจะอยู่กลางช่องเสมอ</p>' : chips('วิธีระบาย', 'brush', GMODE, E.brush)) + swatch() + (seen().some(a => a.k === 'g' && a.m !== 'rail') ? `<div class="stack">${b('ed', 'จัดพื้นที่แบบเดิมให้ลงช่อง', 'sm', 'data-v="snapland|"')}</div>` : '');
     if (t === 'door') o = chips('ขนาด (1 ช่อง = 5 ฟุต)', 'olen', LENS, olen()) + openPick('open', E.open) + '<p class="mut">บานเปิดไปด้านที่เมาส์อยู่ แตะซ้ำที่เดิมเพื่อสลับบานพับ วางทับของเดิมได้เลย</p>';
-    if (t === 'stamp') o = onlyBox('only', only()) + size() + decor().map(([n, l]) => `<div class="grp"><h4>${n}</h4><div class="stamps">${l.split(' ').map(k => `<button type="button" data-act="ed" data-v="stamp|${k}" aria-pressed="${E.stamp === k}"><svg viewBox="-55 -55 110 110" aria-hidden="true">${STAMPS[k][2]}</svg><span>${STAMPS[k][0]}</span></button>`).join('')}</div></div>`).join('');
+    if (t === 'stamp') {
+      const q = (S.dq || '').trim().toLowerCase(), all = [...new Set(DECOR.flatMap(d => d[1].split(' ')))], list = q ? all.filter(k => STAMPS[k][0].toLowerCase().includes(q) || k.includes(q)) : decor().find(d => d[0] === catNow())[1].split(' ');
+      o = `<input type="search" class="dq" placeholder="ค้นหาของ เช่น เตาผิง" aria-label="ค้นหาของตกแต่ง" data-s="dq" data-live value="${esc(S.dq || '')}">${q ? '' : chips('', 'cat', decor().map(d => [d[0], d[0]]), catNow())}<div class="stamps">${list.map(k => `<button type="button" data-act="ed" data-v="stamp|${k}" aria-pressed="${E.stamp === k}"><svg viewBox="-55 -55 110 110" aria-hidden="true">${STAMPS[k][2]}</svg><span>${STAMPS[k][0]}</span></button>`).join('') || '<p class="mut">ไม่พบของชื่อนี้</p>'}</div>
+        ${size()}<div class="grp"><h4>หมุนก่อนวาง ${E.srot}°</h4><div class="chips">${b('ed', '↺ 15°', '', 'data-v="spin|345"')}${b('ed', '↻ 15°', '', 'data-v="spin|15"')}${b('ed', '↻ 90°', '', 'data-v="spin|90"')}${E.srot ? b('ed', 'ตรง', '', 'data-v="spin|0"') : ''}</div><p class="mut">กด R หรือ Shift+R ขณะวางก็ได้</p></div><div class="grp">${tick('ssnap', E.ssnap, 'ดูดเข้าตาราง (ครึ่งช่อง)')}${onlyBox('only', only())}</div>`;
+    }
     if (t === 'text') o = onlyBox('only', only()) + size();
     return `<h3>${m[1]}${['build', 'ground', 'decor'].includes(m[0]) ? ' <small>ฟรี</small>' : ''}</h3>${subs.length > 1 ? `<div class="seg">${subs.map(x => `<button data-act="tool" data-v="${x[0]}" aria-pressed="${x[0] === t}">${x[1]}</button>`).join('')}</div>` : ''}<p class="hint">${tool[2]}</p>${o}`;
   }
@@ -187,7 +192,7 @@ export function makeEditor({ S, me, own, who, toast, refresh, askText, peers = (
     if (!a) return '';
     if (isOpen(a)) return `<rect x="${-a.w * U / 2 - 4}" y="-10" width="${a.w * U + 8}" height="20" rx="4" transform="translate(${a.p[0] * U} ${a.p[1] * U}) rotate(${a.r || 0})" fill="#7ad3e6" fill-opacity=".35" stroke="#0c5a6d" stroke-width="${2 * k}"/>`;
     const [x0, y0, x1, y1] = boxOf(a).map(n => n * U), h = Math.max(6, 11 * (C / E.view.z));
-    return `<rect x="${x0 - 4}" y="${y0 - 4}" width="${x1 - x0 + 8}" height="${y1 - y0 + 8}" fill="none" stroke="#0c5a6d" stroke-width="${2 * (C / E.view.z)}" stroke-dasharray="${6 * (C / E.view.z)}"/><rect id="grip" x="${x1 + 4 - h}" y="${y1 + 4 - h}" width="${2 * h}" height="${2 * h}" fill="#7ad3e6" stroke="#0c5a6d" stroke-width="${2 * (C / E.view.z)}"/>`;
+    return `<rect x="${x0 - 4}" y="${y0 - 4}" width="${x1 - x0 + 8}" height="${y1 - y0 + 8}" fill="none" stroke="#0c5a6d" stroke-width="${2 * (C / E.view.z)}" stroke-dasharray="${6 * (C / E.view.z)}"/><rect id="grip" x="${x1 + 4 - h}" y="${y1 + 4 - h}" width="${2 * h}" height="${2 * h}" fill="#7ad3e6" stroke="#0c5a6d" stroke-width="${2 * (C / E.view.z)}"/>${a.k === 's' ? `<line x1="${(x0 + x1) / 2}" y1="${y0 - 4}" x2="${(x0 + x1) / 2}" y2="${y0 - 4 - 2.4 * h}" stroke="#0c5a6d" stroke-width="${2 * k}"/><circle id="spin" cx="${(x0 + x1) / 2}" cy="${y0 - 4 - 2.4 * h}" r="${h}" fill="#e0a94a" stroke="#22180a" stroke-width="${2 * k}" style="cursor:grab"><title>ลากเพื่อหมุน</title></circle>` : ''}`;
   }
   /** ขอบแผ่นผัง ลากได้ทั้ง 4 ด้านและ 4 มุม (โหมดเลือก) */
   function edges() {
@@ -210,13 +215,15 @@ export function makeEditor({ S, me, own, who, toast, refresh, askText, peers = (
   const near = n => Math.round(E.snap ? Math.round(n / 5) * 5 : n);
   const inReach = p => p.every(n => Math.abs(n) < R.REACH * 10);
   const add = a => { if (!inReach(a.p)) return toast('ไกลเกินขอบกระดาน (250 ช่องจากจุดกลาง)', true); const n = { id: R.nid(), ...a }; if (isOpen(n)) n.o = 1; else if (a.k !== 'l') n.o = only() ? 1 : 0; const h = isShared(n) ? baseOf(S.d, floor()) : floor(); h.art = h.art || []; if (h.art.length >= 800) return toast('ชั้นนี้มีภาพวาดครบ 800 ชิ้นแล้ว', true); h.art.push(n); return n.id; };
+  /** ของตกแต่งและข้อความวางตรงไหนก็ได้ ถ้าติ๊กดูดเข้าตารางจะลงทุกครึ่งช่อง */
+  const spot1 = n => (E.ssnap ? Math.round(n / 5) * 5 : Math.round(n * 10) / 10);
   /** ระบายพื้นที่ลงช่อง: ของที่ตามไปทุกชั้นเก็บที่ชั้นหลัก / ลบ = ลบทั้งสองแบบ */
   function lay(cells, m) {
     if (!cells.length) return; const f = floor(), h = baseOf(S.d, f), o = only() ? 1 : 0;
     if (!m) { f.art = paintLand(f.art || [], cells, '', null, R.nid); if (h !== f) h.art = paintLand(h.art || [], cells, '', 0, R.nid); return; }
     if (o) f.art = paintLand(f.art || [], cells, m, 1, R.nid); else { f.art = paintLand(f.art || [], cells, '', 1, R.nid); h.art = paintLand(h.art || [], cells, m, 0, R.nid); }
   }
-  const topArt = (x, y) => { const L = seen(), t = 30 / E.view.z * 1.4, pick = ks => [...L].reverse().find(a => ks.includes(a.k) && hits(a, x, y, Math.max(2, t))); return { hi: pick('stl'), lo: pick('g') || [...L].reverse().find(a => a.k === 'l' && a.f && hits({ ...a, k: 'g', z: 1 }, x, y)) }; };
+  const topArt = (x, y) => { const L = seen(), t = 30 / E.view.z * 1.4, pick = ks => [...L.filter(a => a.k === 's' && isFlat(a.m)), ...L.filter(a => !(a.k === 's' && isFlat(a.m)))].reverse().find(a => ks.includes(a.k) && hits(a, x, y, Math.max(2, t))); return { hi: pick('stl'), lo: pick('g') || [...L].reverse().find(a => a.k === 'l' && a.f && hits({ ...a, k: 'g', z: 1 }, x, y)) }; };
   function wire() {
     box = document.querySelector('#plan'); if (!box) return;
     W = box.clientWidth; H = box.clientHeight;
@@ -224,7 +231,7 @@ export function makeEditor({ S, me, own, who, toast, refresh, askText, peers = (
     E.vw = W; E.vh = H; void key; paint();
     const at = e => { const r = box.getBoundingClientRect(), px = e.clientX - r.left, py = e.clientY - r.top, x = E.view.x + px / E.view.z, y = E.view.y + py / E.view.z; return { px, py, x, y, c: [Math.floor(x), Math.floor(y)], u: [x * 10, y * 10] }; };
     const ghost = s => { svg.querySelector('#gh').innerHTML = s; };
-    const ptr = new Map(); let op = null, pinch = null, last = null; box.onpointerleave = () => { last = null; onPoint(null); if (S.tool === 'door' && !op) ghost(''); };
+    const ptr = new Map(); let op = null, pinch = null, last = null; box.onpointerleave = () => { last = null; onPoint(null); if (['door', 'stamp'].includes(S.tool) && !op) ghost(''); };
     const pan = p => { const v = { ...E.view }; return { move: q => { E.view.x = v.x - (q.px - p.px) / v.z; E.view.y = v.y - (q.py - p.py) / v.z; look(); }, up() {} }; };
     const rectOp = (p, color, fn) => { let q = p; const show = () => { const x = Math.min(p.c[0], q.c[0]), y = Math.min(p.c[1], q.c[1]), w = Math.abs(p.c[0] - q.c[0]) + 1, h = Math.abs(p.c[1] - q.c[1]) + 1; ghost(`<rect x="${x * C}" y="${y * C}" width="${w * C}" height="${h * C}" fill="${color}" fill-opacity=".3" stroke="${color}" stroke-width="2"/><text x="${(x + w / 2) * C}" y="${y * C - 6}" font-size="15" font-weight="700" text-anchor="middle" fill="${color}">${w}×${h}</text>`); }; show(); return { move: n => { q = n; show(); }, up: () => { const cs = Math.abs(p.c[0] - q.c[0]) * Math.abs(p.c[1] - q.c[1]) > 2500 ? null : cellsIn(p.c, q.c); if (!cs) { ghost(''); return toast('ลากกรอบใหญ่เกินไป แบ่งวาดทีละส่วน', true); } if (cs.some(c => c.split(',').some(v => Math.abs(v) >= R.REACH))) { ghost(''); return toast('ไกลเกินขอบกระดาน', true); } fn(cs, p, q); } }; };
     const show = a => ghost(under([a]) + over([a]).join(''));
@@ -232,12 +239,15 @@ export function makeEditor({ S, me, own, who, toast, refresh, askText, peers = (
     /** ภาพตัวอย่างประตูหน้าต่างที่ดูดเข้าผนังแล้ว ไม่มีผนังใกล้ ๆ ก็ลอยจาง ๆ ตามเมาส์ */
     const reach = () => Math.max(0.9, Math.min(3, 26 / E.view.z));
     const seeOpen = (p, n, m, w) => { const k = Math.max(1, C / E.view.z); ghost(n ? `<rect x="${-n.w * U / 2 - 3}" y="-9" width="${n.w * U + 6}" height="18" rx="4" transform="translate(${n.p[0] * U} ${n.p[1] * U}) rotate(${n.r})" fill="#7ad3e6" fill-opacity=".55"/>${openSvg(n)}<text x="${n.p[0] * U}" y="${n.p[1] * U + 26 * k}" font-size="${12 * k}" font-weight="700" text-anchor="middle" fill="${INKY}" stroke="${PAPER}" stroke-width="${3.5 * k}" paint-order="stroke">${n.w / 10} ช่อง${n.w < w ? ' (ผนังยาวเท่านี้)' : ''}</text>` : `<g opacity=".4">${openSvg({ m, p: p.u, w })}</g>`); };
-    const hover = p => { if (S.tool === 'door' && me() && !E.space) seeOpen(p, snapOpen(S.d, floor(), [p.x, p.y], E.open, olen(), { h: E.hinge, reach: reach() }), E.open, olen()); };
+    const hover = p => { if (S.tool === 'stamp' && me() && !E.space && !op) return ghost(`<g opacity=".6">${over([{ k: 's', m: E.stamp, p: p.u.map(spot1), w: STAMPS[E.stamp][1] * +E.size, r: E.srot }])[0]}</g>`); if (S.tool === 'door' && me() && !E.space) seeOpen(p, snapOpen(S.d, floor(), [p.x, p.y], E.open, olen(), { h: E.hinge, reach: reach() }), E.open, olen()); };
     function start(p, e) {
       const f = floor(), t = S.tool, occ = R.occupied(S.d, f.id), hit = occ.get(p.c.join(','));
       if (t === 'pan' || t === 'arr' || t === 'scene' || e.button === 1 || E.space) return pan(p);
       if (t === 'move') {
         const a = picked();
+        if (a && e.target.id === 'spin') { // หมุนอิสระ เข้าใกล้มุม 45 องศาแล้วดูดให้ตรง
+          let r = a.r || 0; const h0 = Math.atan2(p.u[1] - a.p[1], p.u[0] - a.p[0]) * 57.29578, r0 = r; return { move: q => { r = Math.round(r0 + Math.atan2(q.u[1] - a.p[1], q.u[0] - a.p[0]) * 57.29578 - h0); const n = Math.round(r / 45) * 45; if (Math.abs(r - n) < 5) r = n; r = ((r % 360) + 360) % 360; show({ ...a, r }); }, up: () => (r === r0 ? refresh() : commit(() => { a.r = r; delete a.a; })) };
+        }
         if (a && e.target.id === 'grip') { // ปรับขนาด
           const b = boxOf(a), src = JSON.parse(JSON.stringify(a)); let n = src;
           return { move: q => { n = resize(src, b, Math.max(0.1, (q.u[0] - b[0]) / Math.max(1, b[2] - b[0])), Math.max(0.1, (q.u[1] - b[1]) / Math.max(1, b[3] - b[1]))); show(n); }, up: () => commit(() => { Object.assign(a, n); delete a.a; }) };
@@ -261,7 +271,7 @@ export function makeEditor({ S, me, own, who, toast, refresh, askText, peers = (
         const { hi, lo } = topArt(...p.u), room = !hi && hit && hit.kind !== 'walls' && own(hit.r) ? hit.r : null, sr = !hi && !room ? L.stairAt(S.d, f, p.c.join(',')) : null, g = hi || (room || sr ? null : lo); E.st = '';
         if (sr) { E.st = p.c.join(','); E.art = ''; S.sel = ''; let dx = 0, dy = 0; return { move: q => { dx = q.c[0] - p.c[0]; dy = q.c[1] - p.c[1]; ghost(sr.cells.map(c => { const [x, y] = c.split(',').map(Number); return `<rect x="${(x + dx) * C}" y="${(y + dy) * C}" width="${C}" height="${C}" fill="#a5620c" fill-opacity=".45"/>`; }).join('')); }, up: () => (dx || dy ? commit(() => nudgeStair(sr, dx, dy)) : refresh()) }; }
         if (g && isOpen(g)) { E.art = g.id; S.sel = ''; let n = null, went = false; return { move: q => { if (!went && Math.hypot(q.px - p.px, q.py - p.py) < 4) return; went = true; n = snapOpen(S.d, f, [q.x, q.y], g.m, g.w, { h: g.h, reach: reach() }); seeOpen(q, n, g.m, g.w); }, up: () => (went && n ? commit(() => fitOpen(g, n)) : refresh()) }; }
-        if (g) { E.art = g.id; S.sel = ''; let d = [0, 0], went = false; return { move: q => { d = [near(q.u[0] - p.u[0]), near(q.u[1] - p.u[1])]; went = true; show({ ...g, p: g.p.map((v, i) => v + d[i % 2]) }); }, up: () => (went && (d[0] || d[1]) ? commit(() => { const n = g.p.map((v, i) => v + d[i % 2]); if (inReach(n)) { if (g.k === 'l') for (const w of onLine(homeOf(g), g)) w.p = w.p.map((v, i) => v + d[i % 2]); g.p = n; delete g.a; } }) : refresh()) }; }
+        if (g) { E.art = g.id; S.sel = ''; let d = [0, 0], went = false; return { move: q => { d = g.k === 's' || g.k === 't' ? [0, 1].map(i => Math.round((spot1(g.p[i] + q.u[i] - p.u[i]) - g.p[i]) * 10) / 10) : [near(q.u[0] - p.u[0]), near(q.u[1] - p.u[1])]; went = true; show({ ...g, p: g.p.map((v, i) => v + d[i % 2]) }); }, up: () => (went && (d[0] || d[1]) ? commit(() => { const n = g.p.map((v, i) => Math.round((v + d[i % 2]) * 10) / 10); if (inReach(n)) { if (g.k === 'l') for (const w of onLine(homeOf(g), g)) w.p = w.p.map((v, i) => v + d[i % 2]); g.p = n; delete g.a; } }) : refresh()) }; }
         if (room) { E.art = ''; S.sel = room.id; let dx = 0, dy = 0; return { move: q => { dx = q.c[0] - p.c[0]; dy = q.c[1] - p.c[1]; const to = room.cells.map(c => { const [x, y] = c.split(',').map(Number); return `${x + dx},${y + dy}`; }), bad = !!L.blocker(S.d, f, to, room); ghost(room.cells.map(c => { const [x, y] = c.split(',').map(Number); return `<rect x="${(x + dx) * C}" y="${(y + dy) * C}" width="${C}" height="${C}" fill="${bad ? '#cf3f3f' : '#0c5a6d'}" fill-opacity=".35"/>`; }).join('')); }, up: () => (dx || dy ? commit(() => shift(room, dx, dy)) : refresh()) }; }
         const o = pan(p), had = E.art || S.sel; E.art = ''; S.sel = ''; return { move: o.move, up: () => had && refresh() };
       }
@@ -341,11 +351,11 @@ export function makeEditor({ S, me, own, who, toast, refresh, askText, peers = (
       }
       if (t === 'stamp') {
         const s = STAMPS[E.stamp], base = s[1] * +E.size, plant = PLANTS.includes(E.stamp), out = [];
-        const put = (x, y) => { const v = plant && out.length ? 0.75 + Math.random() * 0.5 : 1, j = plant && out.length ? base * 0.25 : 0; out.push({ k: 's', m: E.stamp, p: [Math.round(x + (Math.random() - 0.5) * j), Math.round(y + (Math.random() - 0.5) * j)], w: Math.max(3, Math.round(base * v)), r: !plant ? 0 : ['mushroom', 'stalag', 'crystal'].includes(E.stamp) ? (Math.floor(Math.random() * 24) + 348) % 360 : Math.floor(Math.random() * 360) }); ghost(over(out)[0]); };
+        const put = (x, y) => { const v = plant && out.length ? 0.75 + Math.random() * 0.5 : 1, j = plant && out.length ? base * 0.25 : 0; out.push({ k: 's', m: E.stamp, p: [spot1(x + (Math.random() - 0.5) * j), spot1(y + (Math.random() - 0.5) * j)], w: Math.max(3, Math.round(base * v)), r: !plant || out.length === 0 && E.srot ? E.srot : ['mushroom', 'stalag', 'crystal'].includes(E.stamp) ? (Math.floor(Math.random() * 24) + 348) % 360 : Math.floor(Math.random() * 360) }); ghost(over(out)[0]); };
         put(...p.u); let l = p.u;
         return { move: q => { if (!plant) { out.length = 0; put(...q.u); return; } if (out.length < 150 && Math.hypot(q.u[0] - l[0], q.u[1] - l[1]) >= base * 0.8) { l = q.u; put(...q.u); } }, up: () => commit(() => { let id; for (const x of out) id = add(x); if (!plant && id) E.art = id; }) };
       }
-      if (t === 'text') { const w = Math.round(9 * +E.size); askText('', v => commit(() => add({ k: 't', p: p.u.map(Math.round), w, t: v }))); return null; }
+      if (t === 'text') { const w = Math.round(9 * +E.size); askText('', v => commit(() => add({ k: 't', p: p.u.map(spot1), w, t: v }))); return null; }
       return null;
     }
     box.oncontextmenu = e => { e.preventDefault(); if (me()) openMenu(e, at(e)); };
@@ -356,7 +366,7 @@ export function makeEditor({ S, me, own, who, toast, refresh, askText, peers = (
       if (ptr.size === 1) op = start(at(e), e);
     };
     box.onpointermove = e => {
-      onPoint(at(e));
+      onPoint(at(e)); last0 = e;
       // กด Space ค้างแล้วขยับเมาส์ เลื่อนได้เลยโดยไม่ต้องคลิก
       if (!ptr.has(e.pointerId)) { hover(at(e)); if (E.space && last) { E.view.x -= (e.clientX - last[0]) / E.view.z; E.view.y -= (e.clientY - last[1]) / E.view.z; look(); } last = [e.clientX, e.clientY]; return; }
       last = [e.clientX, e.clientY]; ptr.set(e.pointerId, at(e));
@@ -414,8 +424,9 @@ export function makeEditor({ S, me, own, who, toast, refresh, askText, peers = (
   const reOpen = (a, { w = a.w, m = a.m, side = 1, along = 0, h = a.h } = {}) => { const n = snapOpen(S.d, floor(), besideOf(a, side, along), m, w, { h, reach: 0.4 }); if (n) fitOpen(a, n); else Object.assign(a, { m, w, h: h ? 1 : 0, r: side < 0 ? ((a.r || 0) + 180) % 360 : a.r || 0 }); };
   const turn = (a, fn) => { const b = boxOf(a), cx = (b[0] + b[2]) / 2, cy = (b[1] + b[3]) / 2; a.p = pairs(a.p).flatMap(([x, y]) => fn(x - cx, y - cy).map((v, i) => Math.round(v + (i ? cy : cx)))); };
   const SEL = {
-    rot: a => { if (a.k === 's') a.r = ((a.r || 0) + 45) % 360; else if (a.k !== 't') turn(a, (x, y) => [-y, x]); },
-    flip: a => { if (a.k === 's') a.r = ((a.r || 0) + 180) % 360; else if (a.k !== 't') turn(a, (x, y) => [-x, y]); },
+    r15: a => { a.r = ((a.r || 0) + 15) % 360; }, l15: a => { a.r = ((a.r || 0) + 345) % 360; },
+    rot: a => { if (a.k === 's') a.r = ((a.r || 0) + 90) % 360; else if (a.k !== 't') turn(a, (x, y) => [-y, x]); },
+    flip: a => { if (a.k === 's') { if (a.h) delete a.h; else a.h = 1; } else if (a.k !== 't') turn(a, (x, y) => [-x, y]); },
     big: a => Object.assign(a, resize(a, boxOf(a), 1.2, 1.2)), small: a => Object.assign(a, resize(a, boxOf(a), 1 / 1.2, 1 / 1.2)),
     dup: a => { const n = JSON.parse(JSON.stringify(a)); n.id = R.nid(); n.p = n.p.map(v => v + 10); homeOf(a).art.push(n); E.art = n.id; },
     front: a => { const h = homeOf(a); h.art = [...h.art.filter(x => x !== a), a]; }, back: a => { const h = homeOf(a); h.art = [a, ...h.art.filter(x => x !== a)]; },
@@ -444,7 +455,7 @@ export function makeEditor({ S, me, own, who, toast, refresh, askText, peers = (
       if (wild()) { const g = groundOf(S.d), q = landOf(S.d, g); scenery(S.d, g, { ...q, type: st === 'air' ? 'sky' : q.type, trees: +E.trees, room: 10, seed: seedNow() }); E.made = landKey(g); }
     }); if (why) return toast(why, true); fit(); paint(); if (aground(S.d)) toast('เรือยังอยู่บนพื้นที่เดิม ติ๊ก "สุ่มพื้นที่รอบฐานใหม่ด้วย" แล้วจัดอีกครั้ง เรือจะลงน้ำ', true); else toast(`จัดเป็น${STYLES[st][0]}แล้ว กดอีกครั้งเพื่อดูแบบอื่น`); },
     scene: () => { const q = sceneNow(), f = floor(), h = earth() ? f : groundOf(S.d); const k0 = keep(); let why = ''; commit(() => { why = scenery(S.d, f, { ...q, trees: +E.trees, room: +E.room, keep: k0, seed: seedNow() }); if (!why && !k0) E.made = landKey(h); }); if (why) return toast(why, true); fit(); paint(); if (k0 && !earth() && aground(S.d)) toast('เรือยังอยู่บนพื้นที่เดิมที่เก็บไว้ เอาติ๊ก "เก็บพื้นที่และต้นไม้ที่วาดไว้แล้ว" ออกแล้วสุ่มอีกครั้ง เรือจะลงน้ำ', true); },
-    land: v => { E.land = v; refresh(); },
+    land: v => { E.land = v; refresh(); }, spin: v => { E.srot = +v ? (E.srot + +v) % 360 : 0; refresh(); },
     doors: () => commit(() => { const x = L.doorless(S.d, own); x.forEach(r => L.addDoor(S.d, r)); toast(`ใส่ประตูให้ ${x.length} ห้องแล้ว`); }),
     strot: () => commit(() => { const st = stairNow(), o = ['n', 'e', 's', 'w', 'c'], d = o[(o.indexOf(st.d) + 1) % 5]; for (const f of st.floors) { L.dropStair(f, st.cells); L.putStair(S.d, f, st.cells, d); } }),
     stdel: () => commit(() => { const st = stairNow(); for (const f of st.floors) L.dropStair(f, st.cells); E.st = ''; }),
@@ -460,7 +471,7 @@ export function makeEditor({ S, me, own, who, toast, refresh, askText, peers = (
   function nudge([dx, dy], big) {
     const a = picked(), r = find(S.sel), st = stairNow();
     if (a && isOpen(a)) commit(() => { const t = ((a.r || 0) * Math.PI) / 180; reOpen(a, { along: Math.sign(Math.round((dx * Math.cos(t) + dy * Math.sin(t)) * 10)) * 0.5 }); });
-    else if (a) commit(() => { const k = big ? 10 : 2, n = a.p.map((v, i) => v + (i % 2 ? dy : dx) * k); if (inReach(n)) { a.p = n; delete a.a; } });
+    else if (a) commit(() => { const k = big ? 10 : a.k === 's' || a.k === 't' ? 1 : 2, n = a.p.map((v, i) => Math.round((v + (i % 2 ? dy : dx) * k) * 10) / 10); if (inReach(n)) { a.p = n; delete a.a; } });
     else if (r && r.f === floor().id && r.cells.length && own(r)) { const q = big && L.rectOf(r); if (big && !q) return false; commit(() => (big ? deny(L.resizeRoom(S.d, floor(), r, [q[0], q[1], q[2] + dx, q[3] + dy], capOf(r))) : shift(r, dx, dy))); } else if (st) commit(() => nudgeStair(st, dx, dy)); else return false;
     return true;
   }
@@ -471,7 +482,7 @@ export function makeEditor({ S, me, own, who, toast, refresh, askText, peers = (
     if (e.key === 'Escape' && E.full) return DO.full();
     if (!me()) return;
     if (e.code === 'Space' && document.querySelector('#plan:hover')) { e.preventDefault(); E.space = true; box?.classList.add('grab'); }
-    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') { e.preventDefault(); e.shiftKey ? DO.redo() : DO.undo(); } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'y') { e.preventDefault(); DO.redo(); } else if (S.tool === 'move' && e.target.tagName !== 'SELECT' && ARROW[e.key] && nudge(ARROW[e.key], e.shiftKey)) e.preventDefault(); else if ((e.key === 'Delete' || e.key === 'Backspace') && S.tool === 'move' && picked()) { e.preventDefault(); act('sel|del'); }
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') { e.preventDefault(); e.shiftKey ? DO.redo() : DO.undo(); } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'y') { e.preventDefault(); DO.redo(); } else if (S.tool === 'move' && e.target.tagName !== 'SELECT' && ARROW[e.key] && nudge(ARROW[e.key], e.shiftKey)) e.preventDefault(); else if ((e.key === 'Delete' || e.key === 'Backspace') && S.tool === 'move' && picked()) { e.preventDefault(); act('sel|del'); } else if (e.code === 'KeyR' && !e.ctrlKey && !e.metaKey && (S.tool === 'stamp' || (S.tool === 'move' && picked()?.k === 's' && !isOpen(picked())))) { e.preventDefault(); const d = e.shiftKey ? 345 : 15; if (S.tool === 'stamp') { E.srot = (E.srot + d) % 360; if (last0) box?.onpointermove?.(last0); refresh(); } else commit(() => { const a = picked(); a.r = ((a.r || 0) + d) % 360; delete a.a; }); }
   });
   addEventListener('keyup', e => { if (e.code === 'Space' && E.space) { e.preventDefault(); E.space = false; box?.classList.remove('grab'); } });
   addEventListener('blur', () => { E.space = false; box?.classList.remove('grab'); });
@@ -481,7 +492,7 @@ export function makeEditor({ S, me, own, who, toast, refresh, askText, peers = (
     E.undo = E.undo.slice(-20).map(fix); E.redo = E.redo.slice(-20).map(fix);
   }
   return { html, wire, act, tidy, floor, rebase, drawPeers, busy: () => holding || !!ctx, reset: () => { E.undo = []; E.redo = []; E.art = ''; E.st = ''; shutMenu(); }, leave: () => { holding = false; shutMenu(); E.full = false; document.body.classList.remove('nofull'); }, toggle: (k, v) => {
-    if (k.startsWith('ft-')) { const q = sceneNow().feats, n = k.slice(3); E.feats = v ? [...new Set([...q, n])] : q.filter(x => x !== n); return refresh(); } if (['fur', 'wild', 'keep'].includes(k)) { E[k] = v; return refresh(); }
+    if (k.startsWith('ft-')) { const q = sceneNow().feats, n = k.slice(3); E.feats = v ? [...new Set([...q, n])] : q.filter(x => x !== n); return refresh(); } if (['fur', 'wild', 'keep', 'ssnap'].includes(k)) { E[k] = v; return refresh(); }
     if (k === 'only') { E.only[onlyKey()] = v; refresh(); } else if (k === 'aonly') commit(() => { const a = picked(), h = homeOf(a), to = v ? floor() : baseOf(S.d, floor()); a.o = v ? 1 : 0; if (h !== to) { h.art = h.art.filter(x => x !== a); to.art = [...(to.art || []), a]; } }); else { E[k] = v; refresh(); }
   }, settle, commit };
 }

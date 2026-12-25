@@ -5,6 +5,8 @@
 //   k 's' ของตกแต่ง { m, p จุดกลาง, w ขนาด, r องศา } ประตูหน้าต่างดู open.js                k 't' ข้อความ { p, w ขนาด, t }
 import { cellsOf, landBox, landMap, outline } from './land.js';
 import { TILE_DEFS } from './tiles.js';
+import { STAMPS, PLANTS, isFlat, halfOf } from './stamps.js';
+export { STAMPS, PLANTS };
 export const C = 28, U = C / 10;
 const INK = '#1b3038';
 const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
@@ -69,47 +71,6 @@ const star = (n, r1, r2) => Array.from({ length: n * 2 }, (_, i) => { const a = 
 const circ = (r, f, x = 0, y = 0) => `<circle cx="${x}" cy="${y}" r="${r}" fill="${f}" ${o}/>`;
 const box = (x, y, w, h, f, r = 2) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${r}" fill="${f}" ${o}/>`;
 const ln = (d, c = INK, w = 3) => `<path d="${d}" fill="none" stroke="${c}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"/>`;
-export const STAMPS = {
-  tree: ['ต้นไม้', 18, `<path d="M0-46c14-4 24 6 25 14 14 2 22 14 18 26 6 12-2 26-15 28-4 13-19 20-30 14-14 6-28-2-30-14-13-4-19-17-13-29-5-13 4-26 17-27C-24-38-12-48 0-46z" fill="#6f9c5f" ${o}/><g fill="#8db97b"><circle cx="-12" cy="-16" r="11"/><circle cx="14" cy="-8" r="8"/><circle cx="-4" cy="14" r="8"/></g>`, 1],
-  pine: ['ต้นสน', 16, `<polygon points="${star(9, 48, 30)}" fill="#4d7c5b" ${o}/><polygon points="${star(9, 27, 16)}" fill="#6c9d76"/>${circ(4, '#8a5a2e')}`, 1],
-  bush: ['พุ่มไม้', 9, `<path d="M-40 6c-6-18 10-30 22-24 6-16 32-14 34 2 18-2 30 16 22 30-6 16-24 16-32 8-10 12-28 10-34-2-6 4-10-4-12-14z" fill="#8fb572" ${o}/>`, 1],
-  flower: ['ดอกไม้', 7, `<g fill="#e08aa0" ${o}><circle cy="-22" r="16"/><circle cx="21" cy="-6" r="16"/><circle cx="13" cy="19" r="16"/><circle cx="-13" cy="19" r="16"/><circle cx="-21" cy="-6" r="16"/></g>${circ(11, '#f2cf5b')}`, 1],
-  rock: ['ก้อนหิน', 11, `<path d="M-42 14l8-34 28-20 32 8 16 26-10 32-40 12z" fill="#aab1b0" ${o}/>${ln('M-34-20l24 12 36-8M-10-8l-6 40', '#7d8786')}`, 1],
-  crystal: ['ผลึกมานา', 11, `<polygon points="0,-48 16,-18 10,40 -10,40 -16,-18" fill="#7ad3e6" ${o}/><polygon points="22,-8 34,8 26,40 14,40" fill="#a5e4f0" ${o}/><polygon points="-24,0 -14,40 -30,40 -36,14" fill="#58b9d0" ${o}/>`, 1],
-  bed: ['เตียง', 18, box(-34, -48, 68, 96, '#cfa77a', 5) + box(-27, -42, 54, 22, '#fff', 6) + box(-30, -14, 60, 58, '#b9605a', 4)],
-  table: ['โต๊ะ', 16, box(-46, -28, 92, 56, '#c08f5a', 5) + ln('M-46-9H46M-46 9H46', '#9c6d3c', 2)],
-  round: ['โต๊ะกลม', 15, [0, 90, 180, 270].map(a => `<g transform="rotate(${a})">${box(-9, -48, 18, 14, '#a8773f', 4)}</g>`).join('') + circ(30, '#c08f5a')],
-  chair: ['เก้าอี้', 7, box(-32, -30, 64, 64, '#c08f5a', 8) + box(-36, -44, 72, 16, '#8a5a2e', 6)],
-  shelf: ['ชั้นหนังสือ', 16, box(-48, -16, 96, 32, '#8a5a2e') + [-40, -28, -17, -4, 8, 21, 32].map((x, i) => `<rect x="${x}" y="-10" width="9" height="20" fill="${['#b9605a', '#4f8ea8', '#d6b13c', '#6f9c5f'][i % 4]}"/>`).join('')],
-  chest: ['หีบ', 9, box(-44, -28, 88, 56, '#9c6532', 6) + ln('M-44-6H44M-22-28V28M22-28V28', '#e0a94a', 5) + box(-7, -12, 14, 14, '#e0a94a')],
-  crate: ['ลัง', 9, box(-42, -42, 84, 84, '#c79b62') + ln('M-42-42L42 42M42-42L-42 42', '#8a5a2e', 5)],
-  barrel: ['ถัง', 8, circ(42, '#a8733c') + circ(31, '#c08f5a') + ln('M-28-10H28M-28 10H28', '#8a5a2e')],
-  hearth: ['เตาไฟ', 12, box(-46, -34, 92, 68, '#8d9796', 4) + `<path d="M-20 18c-12-20 8-24 4-44 20 8 34 28 22 44z" fill="#ee9340" ${o}/>`],
-  anvil: ['ทั่ง', 10, `<path d="M-46-20H30l16 8-20 12H12v12l14 14h-50l14-14V0h-20z" fill="#64798a" ${o}/>`],
-  gear: ['เฟือง', 12, `<polygon points="${star(12, 48, 37)}" fill="#cf9a3f" ${o}/>${circ(15, '#e4ebe6')}`],
-  rug: ['พรม', 24, box(-48, -30, 96, 60, '#a34d57', 3) + `<rect x="-40" y="-22" width="80" height="44" fill="none" stroke="#e0a94a" stroke-width="3"/>`],
-  well: ['บ่อน้ำ', 14, circ(46, '#aab1b0') + circ(30, '#4d8aa8')],
-  fire: ['กองไฟ', 10, `<g fill="#8d9796" ${o}>${[0, 60, 120, 180, 240, 300].map(a => `<circle cx="${(38 * Math.cos(a / 57.3)).toFixed(0)}" cy="${(38 * Math.sin(a / 57.3)).toFixed(0)}" r="10"/>`).join('')}</g><path d="M-16 18c-10-18 8-22 4-42 20 8 32 28 20 42z" fill="#ee9340" ${o}/>`],
-  lamp: ['โคมไฟ', 8, `<circle r="48" fill="#f7dc83" fill-opacity=".45"/>${circ(19, '#f2cf5b')}`],
-  statue: ['รูปปั้น', 12, box(-40, -40, 80, 80, '#b5bdbb') + `<polygon points="${star(5, 32, 14)}" fill="#dfe5e3" ${o}/>`],
-  mast: ['เสากระโดง', 24, ln('M0-48V48', '#8a5a2e', 7) + circ(13, '#c08f5a')],
-  helm: ['พังงา', 12, ln('M0-48V48M-48 0H48M-34-34L34 34M34-34L-34 34', '#8a5a2e', 7) + `<circle r="30" fill="none" stroke="#a8733c" stroke-width="10"/>` + circ(9, '#e0a94a')],
-  prop: ['ใบพัด', 18, `<g fill="#b98328" ${o}><ellipse cy="-26" rx="10" ry="22"/><ellipse cy="26" rx="10" ry="22"/><ellipse cx="-26" rx="22" ry="10"/><ellipse cx="26" rx="22" ry="10"/></g>${circ(10, '#64798a')}`],
-  cannon: ['ปืนใหญ่', 14, box(-26, -22, 44, 44, '#8a5a2e', 4) + `<path d="M-34-12L46-8V8L-34 12a12 12 0 0 1 0-24z" fill="#4a5d63" ${o}/>`],
-  anchor: ['สมอ', 12, `<circle cy="-36" r="9" fill="none" stroke="${INK}" stroke-width="7"/>${ln('M0-27V42M-20-14H20M-36 12c2 20 18 30 36 30s34-10 36-30', INK, 8)}`],
-  boat: ['เรือเล็ก', 30, `<path d="M-48 0C-34-20 10-20 48 0 10 20-34 20-48 0z" fill="#c08f5a" ${o}/>${ln('M-20-13V13M6-13V13', '#8a5a2e', 6)}`],
-  stalag: ['หินงอก', 12, `<polygon points="-22,40 -10,-44 6,40" fill="#a3988a" ${o}/><polygon points="2,40 18,-14 34,40" fill="#bdb2a3" ${o}/><polygon points="-42,40 -32,2 -20,40" fill="#bdb2a3" ${o}/>`, 1],
-  mushroom: ['เห็ดเรืองแสง', 9, `<rect x="-9" y="0" width="18" height="40" rx="7" fill="#efe6d2" ${o}/><path d="M-42 6C-40-52 40-52 42 6z" fill="#7a8fe0" ${o}/><g fill="#d5e2ff"><circle cx="-16" cy="-14" r="6"/><circle cx="12" cy="-20" r="7"/><circle cx="24" cy="-4" r="4"/></g>`, 1],
-  ore: ['สายแร่', 13, `<path d="M-44 12l10-34 30-18 34 10 14 26-14 32-40 12z" fill="#7d7468" ${o}/><g fill="#e0a94a" ${o}><polygon points="-18,-16 -6,-22 -2,-8 -14,-4"/><polygon points="10,-8 24,-12 24,4 12,6"/><polygon points="-10,14 4,10 6,24 -8,26"/></g>`, 1],
-  torch: ['คบเพลิง', 8, `<circle r="48" fill="#f6b04e" fill-opacity=".35"/>${ln('M0 8V42', '#6d4726', 12)}<path d="M-13 12c-10-18 8-22 4-40 18 8 26 26 14 40z" fill="#ee9340" ${o}/>`],
-  beam: ['คานค้ำยัน', 20, box(-48, -12, 96, 24, '#9c6d3c') + box(-46, -20, 16, 40, '#8a5a2e') + box(30, -20, 16, 40, '#8a5a2e')],
-  cart: ['รถรางเหมือง', 14, box(-44, -28, 88, 56, '#64798a', 5) + box(-34, -18, 68, 36, '#4a4238', 3) + `<g fill="#e0a94a" ${o}><circle cx="-14" cy="-2" r="9"/><circle cx="6" cy="6" r="9"/><circle cx="18" cy="-6" r="8"/></g>`],
-  ladder: ['บันไดลิง/ช่องลง', 10, box(-40, -44, 80, 88, '#27201a', 4) + ln('M-20-40V40M20-40V40', '#c08f5a', 7) + ln('M-20-26H20M-20-8H20M-20 10H20M-20 28H20', '#c08f5a', 6)],
-  bars: ['ลูกกรง', 14, box(-48, -8, 96, 16, '#4a5d63') + [-36, -18, 0, 18, 36].map(x => circ(6, '#9fb0b8', x)).join('')],
-  coffin: ['โลงศพ', 18, `<polygon points="-16,-48 16,-48 28,-22 14,48 -14,48 -28,-22" fill="#8a5a2e" ${o}/>${ln('M0-32V14M-12-18H12', '#e0a94a', 5)}`],
-  chimney: ['ปล่องไฟ', 10, circ(40, '#64798a') + circ(25, '#27383f')],
-};
-export const PLANTS = Object.keys(STAMPS).filter(k => STAMPS[k][3]);
 
 /* ---------- รูปทรงสำเร็จ (จุดในกรอบ 0..1) ---------- */
 const ell = n => Array.from({ length: n }, (_, i) => [0.5 + 0.5 * Math.cos((i * 2 * Math.PI) / n), 0.5 + 0.5 * Math.sin((i * 2 * Math.PI) / n)]);
@@ -163,7 +124,7 @@ export const pairs = p => { const r = []; for (let i = 0; i + 1 < p.length; i +=
 export function boxOf(a) {
   if (a.k === 'c') return landBox(a);
   if (a.k === 's' && OPEN[a.m]) { const t = ((a.r || 0) * Math.PI) / 180, c = Math.abs(Math.cos(t)), s = Math.abs(Math.sin(t)), x = (c * a.w) / 2 + s * 2, y = (s * a.w) / 2 + c * 2; return [a.p[0] - x, a.p[1] - y, a.p[0] + x, a.p[1] + y]; }
-  if (a.k === 's') { const h = a.w / 2; return [a.p[0] - h, a.p[1] - h, a.p[0] + h, a.p[1] + h]; }
+  if (a.k === 's') { const [w, h] = halfOf(a), t = ((a.r || 0) * Math.PI) / 180, c = Math.abs(Math.cos(t)), s = Math.abs(Math.sin(t)), x = w * c + h * s, y = w * s + h * c; return [a.p[0] - x, a.p[1] - y, a.p[0] + x, a.p[1] + y]; }
   if (a.k === 't') { const h = a.w * 0.6, w = Math.max(h, a.t.length * a.w * 0.29); return [a.p[0] - w, a.p[1] - h, a.p[0] + w, a.p[1] + h]; }
   const P = pairs(a.p), e = a.k === 'g' && !a.z ? a.w / 2 : 0;
   return [Math.min(...P.map(q => q[0])) - e, Math.min(...P.map(q => q[1])) - e, Math.max(...P.map(q => q[0])) + e, Math.max(...P.map(q => q[1])) + e];
@@ -173,7 +134,8 @@ const inside = (x, y, P) => { let c = false; for (let i = 0, j = P.length - 1; i
 export function hits(a, x, y, tol = 3) {
   if (a.k === 'c') return cellsOf(a).includes(`${Math.floor(x / 10)},${Math.floor(y / 10)}`);
   if (a.k === 's' && OPEN[a.m]) { const t = ((a.r || 0) * Math.PI) / 180, dx = x - a.p[0], dy = y - a.p[1]; return Math.abs(dx * Math.cos(t) + dy * Math.sin(t)) <= a.w / 2 && Math.abs(dy * Math.cos(t) - dx * Math.sin(t)) <= Math.max(3, Math.min(6, tol)); }
-  if (a.k === 's' || a.k === 't') { const b = boxOf(a); return x >= b[0] && x <= b[2] && y >= b[1] && y <= b[3]; }
+  if (a.k === 's') { const [w, h] = halfOf(a), t = ((a.r || 0) * Math.PI) / 180, dx = x - a.p[0], dy = y - a.p[1]; return Math.abs(dx * Math.cos(t) + dy * Math.sin(t)) <= Math.max(w, 2.5) && Math.abs(dy * Math.cos(t) - dx * Math.sin(t)) <= Math.max(h, 2.5); }
+  if (a.k === 't') { const b = boxOf(a); return x >= b[0] && x <= b[2] && y >= b[1] && y <= b[3]; }
   const P = pairs(a.p), Q = a.z ? [...P, P[0]] : P, r = a.k === 'g' && !a.z ? a.w / 2 : tol;
   if (P.length === 1) return Math.hypot(x - P[0][0], y - P[0][1]) <= r;
   for (let i = 1; i < Q.length; i++) if (seg(x, y, Q[i - 1], Q[i]) <= r) return true;
@@ -243,7 +205,7 @@ export function under(art, solid) {
 }
 /** เส้น ของตกแต่ง และข้อความ (อยู่บนห้อง) */
 export function over(art) {
-  const L = [], O = [], T = []; // ประตูหน้าต่างอยู่เหนือเส้นและของเสมอ จะได้เจาะผนังให้เห็น
+  const F = [], L = [], O = [], T = [], once = new Set(); // ประตูหน้าต่างอยู่เหนือเส้นและของเสมอ จะได้เจาะผนังให้เห็น
   for (const a of art) {
     if (a.k === 'l') {
       const [, c, w] = LINES[a.m] || LINES.wall, d = path(a), W = w * C, j = 'fill="none" stroke-linejoin="round"';
@@ -251,8 +213,10 @@ export function over(art) {
       else if (a.m === 'rope' || a.m === 'dash') L.push(`<path d="${d}" ${j} stroke="${c}" stroke-width="${W}" stroke-dasharray="${a.m === 'rope' ? '5 3' : '9 8'}"/>`);
       else L.push(`<path d="${d}" ${j} stroke="${INK}" stroke-width="${W + 2.4}" stroke-linecap="square"/><path d="${d}" ${j} stroke="${c}" stroke-width="${W}" stroke-linecap="square"/>`);
     } else if (a.k === 's' && OPEN[a.m]) O.push(openSvg(a));
-    else if (a.k === 's' && STAMPS[a.m]) L.push(`<g transform="translate(${(a.p[0] * U).toFixed(1)} ${(a.p[1] * U).toFixed(1)}) rotate(${a.r || 0}) scale(${((a.w * U) / 100).toFixed(4)})">${STAMPS[a.m][2]}</g>`);
+    else if (a.k === 's' && STAMPS[a.m]) { // ชิ้นแรกของแต่ละแบบวาดจริง ชิ้นต่อไปอ้างถึงชิ้นแรก ไฟล์ภาพจะได้ไม่บวม / พรมอยู่ใต้ของอื่นเสมอ
+      const k = ((a.w * U) / 100).toFixed(4), at = `transform="translate(${(a.p[0] * U).toFixed(1)} ${(a.p[1] * U).toFixed(1)}) rotate(${a.r || 0}) scale(${a.h ? -k : k} ${k})"`; (isFlat(a.m) ? F : L).push(once.has(a.m) ? `<use href="#s-${a.m}" ${at}/>` : `<g ${at}><g id="s-${a.m}">${STAMPS[a.m][2]}</g></g>`); once.add(a.m);
+    }
     else if (a.k === 't') T.push(`<text x="${a.p[0] * U}" y="${(a.p[1] + a.w * 0.33) * U}" font-size="${a.w * U}" text-anchor="middle" font-weight="700" fill="${INK}" stroke="#e4ebe6" stroke-width="${a.w * U * 0.16}" paint-order="stroke" stroke-linejoin="round" font-family="'IBM Plex Sans Thai','Noto Sans Thai',sans-serif">${esc(a.t)}</text>`);
   }
-  return [L.join('') + O.join(''), T.join('')];
+  return [F.join('') + L.join('') + O.join(''), T.join('')];
 }
