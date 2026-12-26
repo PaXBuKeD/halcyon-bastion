@@ -81,7 +81,7 @@ const cleanFloors = v => {
   const out = arr(v, MAX_FLOORS).filter(f => f && isId(f.id) && !seen.has(f.id) && seen.add(f.id)).map(f => ({
     id: f.id, name: str(f.name, 40).trim() || 'ชั้น', halls: cells(f.halls, 3000), stairs: cleanStairs(f.stairs),
     doors: [...new Set(arr(f.doors, 400).filter(d => /^-?\d{1,3},-?\d{1,3},[nw]$/.test(d)))], art: cleanArt(f.art), ...(f.b ? { b: 1 } : sheet(f.fr)),
-    ...(Array.isArray(f.ht) && f.ht.length ? { ht: cleanTiles(f.ht) } : {}), ...(['all', 'none'].includes(f.look) ? { look: f.look } : {}),
+    ...(Array.isArray(f.ht) && f.ht.length ? { ht: cleanTiles(f.ht) } : {}), ...(['all', 'none'].includes(f.look) ? { look: f.look } : {}), ...(ups => (ups.length ? { up: ups } : {}))([...new Set(arr(f.up, 80).filter(isId))]),
   })).map(f => trimTiles(f)).sort((a, b) => (b.b || 0) - (a.b || 0)); // ชั้นใต้ดินอยู่ก่อนชั้นบนดินเสมอ
   if (out.length && out.every(f => f.b)) bad('no_floor');
   if (JSON.stringify(out).length > 4e5) bad('too_big', 413);

@@ -37,6 +37,7 @@ function floor(b, m, t) {
   const o = fields({ ...b, art: 0 }, { ...m, art: 0 }, { ...t, art: 0 }), of = (f, c) => (f.art || []).filter(a => (a.k === 'c') === c);
   for (const k of ['halls', 'doors']) o[k] = set(b[k] || [], m[k] || [], t[k] || []); o.stairs = stairs(b.stairs || [], m.stairs || [], t.stairs || []);
   o.ht = stairs(b.ht || [], m.ht || [], t.ht || []); trimTiles(o);
+  { const up = set(b.up || [], m.up || [], t.up || []); if (up.length) o.up = up; else delete o.up; }
   o.art = same(b.art, m.art) ? t.art || [] : same(b.art, t.art) ? m.art || [] : [...land(of(b, true), of(m, true), of(t, true)), ...list(of(b, false), of(m, false), of(t, false))]; return o;
 }
 function floors(B, M, T) {

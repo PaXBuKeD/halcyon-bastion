@@ -521,7 +521,7 @@ const A = {
   close, login: () => login(), logout, new: () => run(dlgNew), pick: dlgPick, save: askSave,
   undo: () => { if (!confirm(tie.on && S.doc.members.length > 1 ? 'ทิ้งร่างผังที่ทุกคนช่วยกันวาดไว้ตั้งแต่บันทึกจริงครั้งล่าสุด?\nห้องและกำแพงใหม่ที่เพื่อนยังไม่ได้บันทึกจะยังอยู่' : 'ทิ้งทุกอย่างที่ยังไม่ได้บันทึก?')) return; if (tie.on) { S.d = { ...cp(S.doc), ...partsOf(S.d) }; ed.reset(); tie.drop(); } else setDoc(S.doc); re(); },
   'save-go': () => save(),
-  tab: v => { S.tab = v; re(); }, floor: v => { S.floor = v; re(); }, tool: v => { S.tool = v; S.ed.art = ''; re(); }, ed: v => ed.act(v), view: v => view.act(v), thread: dlgThread, publish: () => publish(true),
+  tab: v => { S.tab = v; re(); }, floor: v => { S.floor = v; if (S.tool === 'move' && S.sel && findRoom(S.sel)?.f !== v) S.sel = ''; re(); }, tool: v => { S.tool = v; S.ed.art = ''; re(); }, ed: v => ed.act(v), view: v => view.act(v), thread: dlgThread, publish: () => publish(true),
   grow: v => grow.act(v), hist: dlgHist, 'crew-edit': dlgCrew, 'crew-del': v => { const [room, id] = v.split('|'), L = crewOf(room); L.splice(L.findIndex(c => c.id === id), 1); close(); re(); },
   uncurse: v => { delete findRoom(v).curse; re(); }, place: () => dlg(`<form data-act="place"><h2>เลือกที่ตั้ง</h2>${placeList(S.d.kind, S.d.place)}<div class="row end">${btn('close', 'ยกเลิก', 'ghost')}<button class="main">เลือก</button></div></form>`),
   sel: v => { S.sel = v; S.tool = 'draw'; const r = findRoom(v); if (r.cells.length && r.f) S.floor = r.f; re(); },

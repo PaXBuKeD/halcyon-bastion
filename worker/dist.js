@@ -1317,6 +1317,51 @@ Object.assign(STAMPS, {
   roofgarden: ["แปลงดาดฟ้า", 20, `<rect x="-48" y="-24" width="96" height="48" rx="4" fill="#8a5a2e" stroke="#2a2524" stroke-width="3"/><rect x="-42" y="-18" width="84" height="36" fill="#5b4630"/>${[-32, -14, 5, 23, 36].map((x, i) => `<circle cx="${x}" cy="${i % 2 ? -5 : 5}" r="11" fill="${i % 2 ? "#6fa65b" : "#558b49"}" stroke="#35602f" stroke-width="1.8"/><circle cx="${x + 2}" cy="${i % 2 ? -7 : 3}" r="4" fill="${["#e8c35a", "#d9747f", "#efe6f2"][i % 3]}"/>`).join("")}`, { box: [96, 48] }],
   watertank: ["ถังน้ำบนหลังคา", 14, '<circle r="44" fill="#8a5a2e" stroke="#2a2524" stroke-width="3"/><circle r="36" fill="#5fa9c9" stroke="#5f3d1d" stroke-width="4"/><path d="M-20 -8q10 -8 20 0t20 0M-16 12q8 -7 16 0t16 0" stroke="#d5eef5" stroke-width="3" fill="none"/><circle r="40" fill="none" stroke="#64798a" stroke-width="2.6"/>']
 });
+var STEP = { wood: ["#c08a52", "#6b4526", "#3d2716"], dark: ["#8a5a36", "#472a18", "#24150c"], stone: ["#c6ccc8", "#7b8584", "#4a5353"], marble: ["#f6f3ea", "#bdb9ad", "#7d7a72"], iron: ["#93a3ac", "#4d5c65", "#28343a"], brick: ["#c97a5c", "#7d4231", "#4c261b"] };
+var EDGE = "#2a2524";
+var mix = (a, b2, t) => "#" + [1, 3, 5].map((i) => Math.round(parseInt(a.slice(i, i + 2), 16) * (1 - t) + parseInt(b2.slice(i, i + 2), 16) * t).toString(16).padStart(2, "0")).join("");
+var n2 = (v) => +v.toFixed(1);
+var tone = (m, i, n) => mix(STEP[m][0], STEP[m][1], n > 1 ? i / (n - 1) * 0.8 : 0);
+var nose = (d) => `<path d="${d}" stroke="#fff" stroke-opacity=".38" stroke-width="1.6" fill="none"/>`;
+var flight = (m, x, y, w, h, n) => Array.from({ length: n }, (_, i) => {
+  const t = h / n, Y = n2(y + i * t);
+  return `<rect x="${x}" y="${Y}" width="${w}" height="${n2(t)}" fill="${tone(m, i, n)}" stroke="${STEP[m][2]}" stroke-width="1.8"/>${nose(`M${x + 2} ${n2(Y + t - 2.4)}H${x + w - 2}`)}`;
+}).join("");
+var fan = (m, cx, cy, r0, r1, a0, a1, n) => {
+  const P2 = (r, a) => `${n2(cx + r * Math.cos(a * Math.PI / 180))} ${n2(cy + r * Math.sin(a * Math.PI / 180))}`, f = a1 > a0 ? 1 : 0, s2 = (a1 - a0) / n;
+  return Array.from({ length: n }, (_, i) => {
+    const a = a0 + i * s2, b2 = a + s2;
+    return `<path d="M${P2(r0, a)}L${P2(r1, a)}A${r1} ${r1} 0 0 ${f} ${P2(r1, b2)}L${P2(r0, b2)}${r0 ? `A${r0} ${r0} 0 0 ${1 - f} ${P2(r0, a)}` : ""}Z" fill="${tone(m, i, n)}" stroke="${STEP[m][2]}" stroke-width="1.8" stroke-linejoin="round"/>`;
+  }).join("");
+};
+var handrail = (d, c = "#8a5a2e", posts = []) => `<path d="${d}" fill="none" stroke="${EDGE}" stroke-width="8.500" stroke-linecap="round" stroke-linejoin="round"/><path d="${d}" fill="none" stroke="${c}" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>${posts.map(([x, y]) => `<circle cx="${x}" cy="${y}" r="6.500" fill="${mix(c, "#ffffff", 0.25)}" stroke="${EDGE}" stroke-width="2.200"/>`).join("")}`;
+var sides = (x, y0, y1, c) => handrail(`M${-x} ${y0}V${y1}`, c, [[-x, y0], [-x, y1]]) + handrail(`M${x} ${y0}V${y1}`, c, [[x, y0], [x, y1]]);
+var pad = (m, x, y, w, h) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${STEP[m][0]}" stroke="${STEP[m][2]}" stroke-width="2"/>`;
+var spiral = (m, c) => `<circle r="47" fill="${STEP[m][2]}"/>${fan(m, 0, 0, 0, 45, -80, 235, 14)}<path d="M0 0L${n2(45 * Math.cos(235 * Math.PI / 180))} ${n2(45 * Math.sin(235 * Math.PI / 180))}A45 45 0 0 1 ${n2(45 * Math.cos(280 * Math.PI / 180))} ${n2(45 * Math.sin(280 * Math.PI / 180))}Z" fill="#1d1815"/>${handrail(`M${n2(45 * Math.cos(-80 * Math.PI / 180))} ${n2(45 * Math.sin(-80 * Math.PI / 180))}A45 45 0 1 1 ${n2(45 * Math.cos(235 * Math.PI / 180))} ${n2(45 * Math.sin(235 * Math.PI / 180))}`, c)}<circle r="8" fill="${c}" stroke="${EDGE}" stroke-width="2.600"/>`;
+Object.assign(STAMPS, {
+  stairwood: ["บันไดไม้", 20, flight("wood", -30, -46, 60, 92, 9) + sides(32, -45, 45, "#9a6a3c"), { box: [80, 104], flat: 1 }],
+  stairstone: ["บันไดหิน", 20, flight("stone", -38, -46, 76, 92, 8) + [-44, 34].map((x) => `<rect x="${x}" y="-48" width="10" height="96" rx="2" fill="#99a3a1" stroke="#3f4848" stroke-width="2.200"/>`).join(""), { box: [92, 100], flat: 1 }],
+  stairiron: ["บันไดเหล็ก", 20, flight("iron", -26, -46, 52, 92, 11) + '<path d="M-20 -46V46M-10 -46V46M0 -46V46M10 -46V46M20 -46V46" stroke="#28343a" stroke-width="1.200" opacity=".55"/>' + sides(28, -45, 45, "#6f828c"), { box: [72, 104], flat: 1 }],
+  staircarpet: ["บันไดปูพรมแดง", 20, flight("marble", -42, -46, 84, 92, 9) + `<rect x="-20" y="-46" width="40" height="92" fill="#a3303a" fill-opacity=".9"/><path d="M-16 -46V46M16 -46V46" stroke="#e0b45a" stroke-width="2.600"/>${Array.from({ length: 8 }, (_, i) => `<path d="M-20 ${n2(-46 + (i + 1) * 92 / 9)}H20" stroke="#5f161d" stroke-width="2"/>`).join("")}` + sides(43, -45, 45, "#d9a441"), { box: [100, 104], flat: 1 }],
+  stairgrand: ["บันไดโถงบานออก", 40, Array.from({ length: 8 }, (_, i) => {
+    const y = -40 + i * 10, a = n2(24 + i * i * 0.42), c = n2(24 + (i + 1) * (i + 1) * 0.42);
+    return `<path d="M${-a} ${y}H${a}L${c} ${y + 10}H${-c}Z" fill="${tone("marble", i, 8)}" stroke="${STEP.marble[2]}" stroke-width="1.600"/><path d="M-11 ${y}H11V${y + 10}H-11Z" fill="#a3303a" stroke="#5f161d" stroke-width="1.200"/>`;
+  }).join("") + ["-", ""].map((s2) => handrail(`M${s2}24 -40C${s2}26 -8 ${s2}34 18 ${s2}50 40`, "#d9a441", [[s2 ? -24 : 24, -40], [s2 ? -50 : 50, 40]])).join(""), { box: [114, 96], flat: 1 }],
+  stairdouble: ["บันไดคู่โค้ง", 50, pad("marble", -18, -40, 36, 20) + fan("marble", -14, 8, 20, 44, -90, -225, 11) + fan("marble", 14, 8, 20, 44, -90, 45, 11) + '<path d="M-11 -40H11V-20H-11Z" fill="#a3303a" stroke="#5f161d" stroke-width="1.400"/>' + handrail("M-14 -36A44 44 0 0 0 -45.100 39.100", "#d9a441") + handrail("M14 -36A44 44 0 0 1 45.100 39.100", "#d9a441") + handrail("M-28.100 22.100A20 20 0 0 1 -14 -12H14A20 20 0 0 1 28.100 22.100", "#d9a441"), { box: [124, 92], flat: 1 }],
+  stairl: ["บันไดหักมุม", 20, flight("wood", -46, -12, 34, 58, 6) + pad("wood", -46, -46, 34, 34) + `<g transform="rotate(90)">${flight("wood", -46, -46, 34, 58, 6)}</g>` + handrail("M-46 46V-46H46", "#9a6a3c", [[-46, 46], [-46, -46], [46, -46]]) + handrail("M-12 46V-12H46", "#9a6a3c", [[-12, 46], [-12, -12], [46, -12]]), { box: [106, 106], flat: 1 }],
+  stairu: ["บันไดหักกลับ", 20, pad("wood", -42, -46, 84, 28) + flight("wood", -42, -18, 38, 64, 7) + `<g transform="rotate(180)">${flight("wood", -42, -46, 38, 64, 7)}</g>` + handrail("M0 46V-16", "#9a6a3c", [[0, 46], [0, -16]]) + handrail("M-42 46V-46H42V46", "#9a6a3c", [[-42, 46], [42, 46]]), { box: [98, 106], flat: 1 }],
+  staircurve: ["บันไดโค้ง", 20, fan("dark", -44, 44, 40, 86, -90, 0, 10) + handrail("M-44 -42A86 86 0 0 1 42 44", "#a87343", [[-44, -42], [42, 44]]) + handrail("M-44 4A40 40 0 0 1 -4 44", "#a87343", [[-44, 4], [-4, 44]]), { box: [102, 102], flat: 1 }],
+  spiralwood: ["บันไดเวียนไม้", 20, spiral("wood", "#9a6a3c"), { flat: 1 }],
+  spiraliron: ["บันไดเวียนเหล็ก", 20, spiral("iron", "#6f828c"), { flat: 1 }],
+  spiralstone: ["บันไดเวียนหิน", 20, spiral("stone", "#99a3a1"), { flat: 1 }],
+  stairdown: ["ช่องบันไดลงใต้ดิน", 20, '<rect x="-40" y="-48" width="80" height="96" rx="2" fill="#8d9795" stroke="#3f4848" stroke-width="3"/><rect x="-31" y="-39" width="62" height="87" fill="#0f0d0c"/>' + Array.from({ length: 7 }, (_, i) => `<rect x="-31" y="${n2(36 - i * 11.4)}" width="62" height="11.400" fill="${mix("#aab3b0", "#0f0d0c", i / 7)}" stroke="#1a1716" stroke-width="1.600"/>`).join(""), { box: [84, 100], flat: 1 }],
+  porchsteps: ["บันไดหน้าบ้าน", 20, [46, 34, 22].map((r, i) => `<path d="M${-r} -22A${r} ${r} 0 0 0 ${r} -22Z" fill="${tone("stone", 2 - i, 3)}" stroke="${STEP.stone[2]}" stroke-width="2.200"/>`).join(""), { box: [96, 52], flat: 1 }],
+  bricksteps: ["บันไดอิฐเตี้ย", 20, flight("brick", -46, -22, 92, 44, 3) + Array.from({ length: 3 }, (_, i) => `<path d="${Array.from({ length: 6 }, (_2, j) => `M${-34 + j * 15 - i % 2 * 6} ${n2(-22 + i * 14.67)}v12`).join("")}" stroke="#4c261b" stroke-width="1.400" opacity=".7"/>`).join(""), { box: [96, 48], flat: 1 }],
+  gardensteps: ["บันไดหินในสวน", 20, [[-4, -40, 26], [5, -21, 30], [-5, 0, 33], [6, 21, 35], [-2, 41, 38]].map(([x, y, w], i) => `<path d="M${x - w} ${y - 5}q${w * 0.4} -6 ${w} -4t${w - 2} 3q5 7 -2 13q-${w} 5 ${-2 * w + 6} 1q-7 -5 -2 -13z" fill="${tone("stone", i, 5)}" stroke="#4a5353" stroke-width="2.200"/><path d="M${x - w * 0.5} ${y + 1}q9 -4 18 0" stroke="#fff" stroke-opacity=".45" stroke-width="2" fill="none"/>`).join("") + [[-38, -26], [38, -4], [-42, 18], [42, 34]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="6" fill="#6fa65b" stroke="#35602f" stroke-width="1.600"/><circle cx="${x + 5}" cy="${y + 4}" r="4" fill="#8cc074" stroke="#35602f" stroke-width="1.200"/>`).join(""), { box: [98, 104], flat: 1 }],
+  ramp: ["ทางลาดไม้", 20, `<rect x="-28" y="-46" width="56" height="92" fill="#b07c48" stroke="${EDGE}" stroke-width="3"/><path d="M-14 -46V46M0 -46V46M14 -46V46" stroke="#6b4526" stroke-width="1.600"/><path d="${[-34, -17, 0, 17, 34].map((y) => `M-26 ${y}H26`).join("")}" stroke="#6b4526" stroke-width="5"/><path d="${[-35, -18, -1, 16, 33].map((y) => `M-26 ${y}H26`).join("")}" stroke="#d6a56c" stroke-width="2"/><rect x="-28" y="8" width="56" height="38" fill="#1b1410" opacity=".14"/>`, { box: [60, 96], flat: 1 }],
+  leanladder: ["บันไดพาด", 20, [-34, -20, -6, 8, 22, 36].map((y) => `<path d="M-15 ${y}H15" stroke="${EDGE}" stroke-width="8"/><path d="M-15 ${y}H15" stroke="#c9975c" stroke-width="5"/>`).join("") + ["-", ""].map((s2) => `<path d="M${s2}13 -46L${s2}18 46" stroke="${EDGE}" stroke-width="9.500" stroke-linecap="round"/><path d="M${s2}13 -46L${s2}18 46" stroke="#9a6a3c" stroke-width="6" stroke-linecap="round"/>`).join(""), { box: [48, 102] }],
+  ropeladder: ["บันไดเชือก", 20, ["-", ""].map((s2) => `<path d="M${s2}16 -46q${s2 === "-" ? 4 : -4} 12 0 23t0 23t0 23t0 23" stroke="${EDGE}" stroke-width="6.500" fill="none"/><path d="M${s2}16 -46q${s2 === "-" ? 4 : -4} 12 0 23t0 23t0 23t0 23" stroke="#d9bd86" stroke-width="3.600" fill="none"/>`).join("") + [-38, -22, -6, 10, 26, 41].map((y, i) => `<path d="M-22 ${y + i % 2}H22" stroke="${EDGE}" stroke-width="9" stroke-linecap="round"/><path d="M-22 ${y + i % 2}H22" stroke="#b07c48" stroke-width="5.600" stroke-linecap="round"/>`).join(""), { box: [54, 100] }]
+});
 var DECOR = [
   ["เตาและไฟ", "fireplace hearth stove oven brazier fire torch lamp candle candelabra chandelier lamppost sconce"],
   ["ที่นอนที่นั่ง", "bed single canopy cradle hammock sofa armchair chair stool bench pew throne cushion bunk chaise ottoman sofacorner nightstand footlocker"],
@@ -1326,6 +1371,7 @@ var DECOR = [
   ["แต่งห้อง", "rug rugblue runner rugcircle pelt plant fern vase painting mirror clock piano harp globe books trophy banner screen statue curtain aquarium birdcage cat dog petbed coatrack easel lute drum gramophone dartboard board"],
   ["ช่างและเวท", "workbench anvil forge grindstone loom alchemy orb circle altar lectern telescope crystal dummy target potions scrolls rune portal mannequin spinwheel press typewriter telegraph blackboard toolbox safe"],
   ["เครื่องกลและเรือ", "gear gears boiler pipes coil console helm mast prop cannon cannonballs anchor boat ropecoil net hatch chimney valve lever crane lifering bell ballista telegraph"],
+  ["บันได", "stairwood stairstone stairiron staircarpet stairgrand stairdouble stairl stairu staircurve spiralwood spiraliron spiralstone stairdown porchsteps bricksteps gardensteps steps ramp ladder leanladder ropeladder"],
   ["หลังคา", "roofglass glassdome skylight awning dormer stack flue spire cupola vane roofhatch flagpole roofgarden watertank"],
   ["ธรรมชาติ", "tree pine autumn blossom palm deadtree bush hedge flower bluebell mushroom rock stump log lily reeds crystal fruittree sunflower cactus pumpkin bamboo leaves"],
   ["สวนและลาน", "flowerbed veggie well fountain pond birdbath parasol statue tent hay trough coop wagon sign scarecrow grave beehive arbor swing picnic steps wheelbarrow wateringcan clothesline horse doghouse lumber dog cat"],
@@ -1441,34 +1487,34 @@ var SHAPES = {
 var LEAF = "#b87414";
 var PLY = "#e4ebe6";
 var GLASS = "#bfe5ef";
-var n2 = (v) => +v.toFixed(1);
-var bar = (x, y, w, h, f, x2 = "") => `<rect x="${n2(x)}" y="${n2(y)}" width="${n2(w)}" height="${n2(h)}" fill="${f}" ${x2}/>`;
+var n22 = (v) => +v.toFixed(1);
+var bar = (x, y, w, h, f, x2 = "") => `<rect x="${n22(x)}" y="${n22(y)}" width="${n22(w)}" height="${n22(h)}" fill="${f}" ${x2}/>`;
 var T = C2 * 0.42;
 var edge = `stroke="${INK2}" stroke-width="1.2"`;
 var gap = (L3, f = PLY) => bar(-L3 / 2, -T / 2, L3, T, f);
-var jamb = (L3) => `<path d="M${n2(-L3 / 2)} ${n2(-T / 2)}v${n2(T)}M${n2(L3 / 2)} ${n2(-T / 2)}v${n2(T)}" stroke="${INK2}" stroke-width="2" stroke-linecap="square"/>`;
+var jamb = (L3) => `<path d="M${n22(-L3 / 2)} ${n22(-T / 2)}v${n22(T)}M${n22(L3 / 2)} ${n22(-T / 2)}v${n22(T)}" stroke="${INK2}" stroke-width="2" stroke-linecap="square"/>`;
 var each = (L3, step, fn) => {
   const n = Math.max(1, Math.round(L3 / step));
   return Array.from({ length: n }, (_, i) => fn(-L3 / 2 + (i + 0.5) * L3 / n, L3 / n, i)).join("");
 };
-var swing = (x, l, s2) => `<path d="M${n2(x)} 0V${n2(-l)}" stroke="${LEAF}" stroke-width="2.6" stroke-linecap="round"/><path d="M${n2(x)} ${n2(-l)}A${n2(l)} ${n2(l)} 0 0 ${s2 > 0 ? 1 : 0} ${n2(x + s2 * l)} 0" fill="none" stroke="${LEAF}" stroke-width="1" stroke-dasharray="3 2.5"/>`;
+var swing = (x, l, s2) => `<path d="M${n22(x)} 0V${n22(-l)}" stroke="${LEAF}" stroke-width="2.6" stroke-linecap="round"/><path d="M${n22(x)} ${n22(-l)}A${n22(l)} ${n22(l)} 0 0 ${s2 > 0 ? 1 : 0} ${n22(x + s2 * l)} 0" fill="none" stroke="${LEAF}" stroke-width="1" stroke-dasharray="3 2.5"/>`;
 var OPEN = {
   door: ["ประตูเดี่ยว", "d", 10, (L3) => gap(L3) + jamb(L3) + swing(-L3 / 2 + 1, L3 - 2, 1)],
   ddoor: ["ประตูคู่", "d", 20, (L3) => gap(L3) + jamb(L3) + swing(-L3 / 2 + 1, L3 / 2 - 1.5, 1) + swing(L3 / 2 - 1, L3 / 2 - 1.5, -1)],
   slide: ["บานเลื่อน", "d", 20, (L3) => gap(L3) + jamb(L3) + bar(-L3 / 2 + 1, -3.6, L3 * 0.56, 3.2, LEAF, edge) + bar(L3 / 2 - 1 - L3 * 0.56, 0.4, L3 * 0.56, 3.2, LEAF, edge)],
-  arch: ["ช่องเปิด", "d", 10, (L3) => gap(L3) + jamb(L3) + `<path d="M${n2(-L3 / 2)} ${n2(-T / 2)}h${n2(L3)}M${n2(-L3 / 2)} ${n2(T / 2)}h${n2(L3)}" stroke="${INK2}" stroke-width="1" stroke-dasharray="3 3"/>`],
-  gate: ["ประตูใหญ่", "d", 20, (L3) => gap(L3) + bar(-L3 / 2, -4, L3, 8, "#a8733c", edge) + each(L3, 7, (x, w, i) => i ? `<path d="M${n2(x - w / 2)} -4v8" stroke="#6b4522" stroke-width="1"/>` : "") + `<path d="M0 -4v8" stroke="${INK2}" stroke-width="2"/>` + [-1, 1].map((s2) => bar(s2 * L3 / 2 - 4.5, -7.5, 9, 15, "#8d9796", edge)).join("")],
-  grate: ["ลูกกรงเหล็ก", "d", 10, (L3) => gap(L3) + jamb(L3) + `<path d="M${n2(-L3 / 2)} 0h${n2(L3)}" stroke="#64798a" stroke-width="2"/>` + each(L3, 5.6, (x) => `<circle cx="${n2(x)}" r="2" fill="#64798a" stroke="${INK2}" stroke-width=".9"/>`)],
-  secret: ["ประตูลับ", "d", 10, (L3) => gap(L3, "#52666d") + `<path d="M${n2(-L3 / 2)} ${n2(-T / 2)}h${n2(L3)}M${n2(-L3 / 2)} ${n2(T / 2)}h${n2(L3)}" stroke="${INK2}" stroke-width="1.4" stroke-dasharray="4 2.5"/><circle r="6.2" fill="${PLY}" ${edge}/><text y="3.4" font-size="9.5" font-weight="700" text-anchor="middle" fill="${INK2}" font-family="sans-serif">S</text>`],
-  window: ["หน้าต่าง", "w", 10, (L3) => gap(L3) + bar(-L3 / 2, -3.6, L3, 7.2, GLASS, edge) + `<path d="M${n2(-L3 / 2)} 0h${n2(L3)}" stroke="${INK2}" stroke-width="1"/>` + jamb(L3)],
-  shutter: ["บานเปิด", "w", 10, (L3) => gap(L3) + bar(-L3 / 2, -3.6, L3, 7.2, GLASS, edge) + jamb(L3) + `<path d="M${n2(-L3 / 2 + 1)} -3l${n2(-L3 * 0.12)} ${n2(-L3 * 0.36)}M${n2(L3 / 2 - 1)} -3l${n2(L3 * 0.12)} ${n2(-L3 * 0.36)}" stroke="${LEAF}" stroke-width="2.6" stroke-linecap="round"/>`],
+  arch: ["ช่องเปิด", "d", 10, (L3) => gap(L3) + jamb(L3) + `<path d="M${n22(-L3 / 2)} ${n22(-T / 2)}h${n22(L3)}M${n22(-L3 / 2)} ${n22(T / 2)}h${n22(L3)}" stroke="${INK2}" stroke-width="1" stroke-dasharray="3 3"/>`],
+  gate: ["ประตูใหญ่", "d", 20, (L3) => gap(L3) + bar(-L3 / 2, -4, L3, 8, "#a8733c", edge) + each(L3, 7, (x, w, i) => i ? `<path d="M${n22(x - w / 2)} -4v8" stroke="#6b4522" stroke-width="1"/>` : "") + `<path d="M0 -4v8" stroke="${INK2}" stroke-width="2"/>` + [-1, 1].map((s2) => bar(s2 * L3 / 2 - 4.5, -7.5, 9, 15, "#8d9796", edge)).join("")],
+  grate: ["ลูกกรงเหล็ก", "d", 10, (L3) => gap(L3) + jamb(L3) + `<path d="M${n22(-L3 / 2)} 0h${n22(L3)}" stroke="#64798a" stroke-width="2"/>` + each(L3, 5.6, (x) => `<circle cx="${n22(x)}" r="2" fill="#64798a" stroke="${INK2}" stroke-width=".9"/>`)],
+  secret: ["ประตูลับ", "d", 10, (L3) => gap(L3, "#52666d") + `<path d="M${n22(-L3 / 2)} ${n22(-T / 2)}h${n22(L3)}M${n22(-L3 / 2)} ${n22(T / 2)}h${n22(L3)}" stroke="${INK2}" stroke-width="1.4" stroke-dasharray="4 2.5"/><circle r="6.2" fill="${PLY}" ${edge}/><text y="3.4" font-size="9.5" font-weight="700" text-anchor="middle" fill="${INK2}" font-family="sans-serif">S</text>`],
+  window: ["หน้าต่าง", "w", 10, (L3) => gap(L3) + bar(-L3 / 2, -3.6, L3, 7.2, GLASS, edge) + `<path d="M${n22(-L3 / 2)} 0h${n22(L3)}" stroke="${INK2}" stroke-width="1"/>` + jamb(L3)],
+  shutter: ["บานเปิด", "w", 10, (L3) => gap(L3) + bar(-L3 / 2, -3.6, L3, 7.2, GLASS, edge) + jamb(L3) + `<path d="M${n22(-L3 / 2 + 1)} -3l${n22(-L3 * 0.12)} ${n22(-L3 * 0.36)}M${n22(L3 / 2 - 1)} -3l${n22(L3 * 0.12)} ${n22(-L3 * 0.36)}" stroke="${LEAF}" stroke-width="2.6" stroke-linecap="round"/>`],
   bay: ["มุขยื่น", "w", 20, (L3) => {
-    const d = Math.min(12, L3 * 0.34), P2 = `M${n2(-L3 / 2)} 0L${n2(-L3 / 2 + d * 0.8)} ${n2(-d)}H${n2(L3 / 2 - d * 0.8)}L${n2(L3 / 2)} 0`;
-    return gap(L3) + `<path d="${P2}V${n2(T / 2)}H${n2(-L3 / 2)}Z" fill="${PLY}"/><path d="${P2}" fill="none" stroke="${INK2}" stroke-width="5.4" stroke-linejoin="round"/><path d="${P2}" fill="none" stroke="${GLASS}" stroke-width="3" stroke-linejoin="round"/>` + jamb(L3);
+    const d = Math.min(12, L3 * 0.34), P2 = `M${n22(-L3 / 2)} 0L${n22(-L3 / 2 + d * 0.8)} ${n22(-d)}H${n22(L3 / 2 - d * 0.8)}L${n22(L3 / 2)} 0`;
+    return gap(L3) + `<path d="${P2}V${n22(T / 2)}H${n22(-L3 / 2)}Z" fill="${PLY}"/><path d="${P2}" fill="none" stroke="${INK2}" stroke-width="5.4" stroke-linejoin="round"/><path d="${P2}" fill="none" stroke="${GLASS}" stroke-width="3" stroke-linejoin="round"/>` + jamb(L3);
   }],
   stained: ["กระจกสี", "w", 10, (L3) => gap(L3) + each(L3, 5.6, (x, w, i) => bar(x - w / 2, -3.8, w, 7.6, ["#d9747f", "#e8c35a", "#5fa9c9", "#7cb98a"][i % 4], `stroke="${INK2}" stroke-width=".9"`)) + jamb(L3)],
-  port: ["ช่องกลม", "w", 10, (L3) => each(L3, C2, (x) => `<circle cx="${n2(x)}" r="7" fill="#b98328" ${edge}/><circle cx="${n2(x)}" r="4.4" fill="${GLASS}" ${edge}/>`)],
-  slit: ["ช่องยิงธนู", "w", 10, (L3) => each(L3, C2, (x) => `<path d="M${n2(x - 1.6)} ${n2(-T / 2)}h3.2L${n2(x + 6)} ${n2(T / 2)}h-12z" fill="${PLY}" ${edge}/>`)]
+  port: ["ช่องกลม", "w", 10, (L3) => each(L3, C2, (x) => `<circle cx="${n22(x)}" r="7" fill="#b98328" ${edge}/><circle cx="${n22(x)}" r="4.4" fill="${GLASS}" ${edge}/>`)],
+  slit: ["ช่องยิงธนู", "w", 10, (L3) => each(L3, C2, (x) => `<path d="M${n22(x - 1.6)} ${n22(-T / 2)}h3.2L${n22(x + 6)} ${n22(T / 2)}h-12z" fill="${PLY}" ${edge}/>`)]
 };
 var pairs = (p) => {
   const r = [];
@@ -1495,14 +1541,14 @@ function boxOf(a) {
 var groundOf = (d) => d.floors.find((f) => !f.b) || d.floors[0];
 
 // js/plan.js
-function used(doc, floors2 = doc.floors, pad = 0, land2 = true) {
+function used(doc, floors2 = doc.floors, pad2 = 0, land2 = true) {
   let b2 = null;
   const add = (x0, y0, x1, y1) => {
     b2 = b2 ? [Math.min(b2[0], x0), Math.min(b2[1], y0), Math.max(b2[2], x1), Math.max(b2[3], y1)] : [x0, y0, x1, y1];
   }, ids3 = new Set(floors2.map((f) => f.id));
   const cell3 = (c) => {
     const [x, y] = c.split(",", 2).map(Number);
-    add(x - pad, y - pad, x + 1 + pad, y + 1 + pad);
+    add(x - pad2, y - pad2, x + 1 + pad2, y + 1 + pad2);
   };
   for (const r of [...doc.basics, ...doc.specials]) if (ids3.has(r.f)) r.cells.forEach(cell3);
   for (const w of doc.walls) if (ids3.has(w.f)) cell3(w.c);
@@ -1936,6 +1982,11 @@ function floor(b2, m, t) {
   o2.stairs = stairs(b2.stairs || [], m.stairs || [], t.stairs || []);
   o2.ht = stairs(b2.ht || [], m.ht || [], t.ht || []);
   trimTiles(o2);
+  {
+    const up = set(b2.up || [], m.up || [], t.up || []);
+    if (up.length) o2.up = up;
+    else delete o2.up;
+  }
   o2.art = same(b2.art, m.art) ? t.art || [] : same(b2.art, t.art) ? m.art || [] : [...land(of(b2, true), of(m, true), of(t, true)), ...list(of(b2, false), of(m, false), of(t, false))];
   return o2;
 }
@@ -2120,6 +2171,7 @@ function whatChanged(a, b2) {
         const z = y || x;
         kinds.add(z.k === "r" ? "หลังคา" : z.k === "c" || z.k === "g" ? "ภูมิประเทศ" : isOpen(z) ? "ประตูหรือหน้าต่าง" : z.k === "s" ? "ของตกแต่ง" : z.k === "t" ? "ข้อความ" : "ผนัง");
       }
+      if (!same(o2.up || [], f.up || [])) kinds.add("ห้องที่เห็นจากชั้นบน");
       if (!same(o2.fr, f.fr)) kinds.add("ขนาดแผ่นผัง");
       if (kinds.size > n) at = at || f.id;
     }
@@ -2348,10 +2400,10 @@ var GUIDE = [
 - **พื้น** ปูไม้ หิน พรม และอีกหลายลายได้ทุกที่ ไม่มีผนังติดมา พื้นนอกบ้านมองเห็นจากชั้นบนด้วย แตะ Basic Facility เพื่อเปลี่ยนลายพื้นห้อง
 - **ผนัง** ลากเอง หรือกด **ล้อมผนังรอบบ้านชั้นนี้**
 - **ประตู/หน้าต่าง** เลือกแบบและขนาดก่อน แล้วเลื่อนไปใกล้ผนัง จะดูดเข้าขอบเอง
-- **บันได** วางครั้งเดียวเชื่อมสองชั้น
+- **บันได** วางครั้งเดียวเชื่อมสองชั้น บันไดตกแต่งอยู่ในของตกแต่ง หมวดบันได
 - **หลังคา** ลากคลุมเอง หรือกดให้เว็บคลุมทั้งชั้น มีหลังคากระจกด้วย ดูแบบโปร่ง ทึบ หรือซ่อนได้
-- **ของตกแต่ง** กว่า 230 ชิ้น ฟรีทั้งหมด ค้นชื่อได้ วางตรงไหนก็ได้ กด R เพื่อหมุน
-- เพิ่มชั้นบนหรือชั้นใต้ดินได้จากปุ่มข้างชื่อชั้น
+- **ของตกแต่ง** กว่า 250 ชิ้น ฟรีทั้งหมด ค้นชื่อได้ วางตรงไหนก็ได้ กด R เพื่อหมุน
+- เพิ่มชั้นบนหรือชั้นใต้ดินได้จากปุ่มข้างชื่อชั้น / **ชั้นลอย** แตะห้องชั้นล่าง แล้วติ๊ก **ชั้นบนมองลงมาเห็นห้องนี้**
 
 **กำแพงป้องกัน** อยู่ในโหมดผนัง เป็นกำแพงตามกฎ ช่องละ 250 GP และ 10 วัน ผนังบ้านทั่วไปในโหมดเดียวกันฟรี
 
@@ -2663,7 +2715,8 @@ var cleanFloors = (v) => {
     art: cleanArt(f.art),
     ...f.b ? { b: 1 } : sheet(f.fr),
     ...Array.isArray(f.ht) && f.ht.length ? { ht: cleanTiles(f.ht) } : {},
-    ...["all", "none"].includes(f.look) ? { look: f.look } : {}
+    ...["all", "none"].includes(f.look) ? { look: f.look } : {},
+    ...((ups) => ups.length ? { up: ups } : {})([...new Set(arr(f.up, 80).filter(isId))])
   })).map((f) => trimTiles(f)).sort((a, b2) => (b2.b || 0) - (a.b || 0));
   if (out.length && out.every((f) => f.b)) bad("no_floor");
   if (JSON.stringify(out).length > 4e5) bad("too_big", 413);

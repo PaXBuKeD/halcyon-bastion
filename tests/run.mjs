@@ -551,4 +551,11 @@ await t('พื้นกับหลังคา: พื้นนอกบ้า
   const full = planSvg(D, D.floors[0], { roof: 'full' }), off = planSvg(D, D.floors[0], { roof: 'off' }), body = v => v.slice(v.indexOf('</defs>')); assert.ok(body(full).includes('url(#q-glass)') && body(planSvg(D, D.floors[0])).includes('stroke-dasharray="7 4"') && !body(off).includes('-glass)'));
   const m1 = cp(D), m2 = cp(D); m1.floors[0].art[0].m = 'red'; m2.floors[0].art.push(rf('ffff', { m: 'slate' })); assert.deepEqual(merge(D, m1, m2, D.me).doc.floors[0].art.map(a => a.m).sort(), ['glass', 'red', 'slate']);
 });
+await t('ชั้นลอย: ห้องที่เลือกไว้เห็นจากชั้นบนพร้อมของในห้อง ชั้นที่คั่นอยู่บังได้ เก็บและรวมงานได้', async () => {
+  const sq = (x, y, n) => Array.from({ length: n * n }, (_, i) => `${x + (i % n)},${y + Math.floor(i / n)}`), F0 = (id, x = {}) => ({ id, name: id, halls: [], stairs: [], doors: [], art: [], ...x }), d = { ...doc1(9, []), log: [], images: [] }, A = bs({ f: 'ffff', cells: sq(0, 0, 2), tx: 'marble' }), Z = bs({ f: 'ffff', cells: sq(5, 0, 2), tx: 'red' }); d.basics = [A, Z];
+  d.floors = [F0('ffff', { art: [{ id: 'sofa1', k: 's', m: 'sofa', p: [10, 10], w: 10, r: 0, o: 1 }] }), F0('gggg'), F0('hhhh')]; const has = (i, k) => planSvg(d, d.floors[i]).includes(k), M = 'fill="url(#t-marble)"'; assert.ok(!has(1, M)); d.floors[0].up = [A.id, 'gone1'];
+  assert.ok(has(1, M) && has(1, 'id="s-sofa"') && !has(1, 'fill="url(#t-red)"') && has(2, M)); d.floors[1].halls = sq(0, 0, 2); assert.ok(!has(2, M)); d.floors[1].halls = [];
+  const m1 = cp(d), m2 = cp(d); m1.floors[0].up = ['gone1']; m2.floors[0].up.push(Z.id); assert.deepEqual(merge(d, m1, m2, 'mmmm').doc.floors[0].up, ['gone1', Z.id]);
+  let D = (await api('b', 'POST', '/bastions', mk())).doc; const fl = cp(D.floors); fl[0].up = ['abcd', 'abcd', '<b>', 5]; D = (await api('b', 'PATCH', '/bastions/' + D.id, { revs: D.revs, floors: fl })).doc; assert.deepEqual(D.floors[0].up, ['abcd']); const f2 = cp(D.floors); f2[0].up = []; D = (await api('b', 'PATCH', '/bastions/' + D.id, { revs: D.revs, floors: f2 })).doc; assert.ok(!('up' in D.floors[0]));
+});
 console.log(`ผ่านทั้งหมด ${n} ข้อ`);
