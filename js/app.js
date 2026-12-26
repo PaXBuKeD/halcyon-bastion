@@ -391,7 +391,7 @@ const tie = makeLive({
   trouble: (code, hit) => toast(hit ? clashText(hit) : `ร่างนี้ยังส่งให้เพื่อนไม่ได้: ${new ApiError(code).message}`, true),
   gone: () => { S.doc = S.d = null; tie.leave(); toast('ฐานนี้ถูกลบแล้ว', true); location.hash = '#/'; }, info: only => { if (!S.d) return; ed.drawPeers(); drawTeam(); if (!only) drawBar(); },
 });
-const TOOL = { move: 'จัดผัง', draw: 'วาดห้อง', arr: 'จัดห้องทั้งหลัง', wall: 'สร้างกำแพงป้องกัน', hall: 'วาดทางเดิน', stair: 'วางบันได', door: 'ใส่ประตูหรือหน้าต่าง', erase: 'ลบของ', ground: 'ระบายพื้นที่', scene: 'สุ่มพื้นที่รอบฐาน', stamp: 'วางของตกแต่ง', text: 'เขียนข้อความ' };
+const TOOL = { move: 'จัดผัง', draw: 'วาดห้อง', arr: 'จัดห้องทั้งหลัง', wall: 'สร้างกำแพงป้องกัน', hall: 'ปูพื้น', roof: 'ทำหลังคา', stair: 'วางบันได', door: 'ใส่ประตูหรือหน้าต่าง', erase: 'ลบของ', ground: 'ระบายภูมิประเทศ', scene: 'สุ่มภูมิประเทศ', stamp: 'วางของตกแต่ง', text: 'เขียนข้อความ' };
 const ago = t => { const s = Math.max(0, Math.round((Date.now() - t) / 1000)); return s < 60 ? 'เมื่อกี้' : s < 3600 ? `${Math.floor(s / 60)} นาทีก่อน` : s < 86400 ? `${Math.floor(s / 3600)} ชม. ก่อน` : day(t); };
 /** ใครอยู่ในฐานตอนนี้ กำลังทำอะไร และแก้อะไรไปล่าสุด */
 function drawTeam() {
@@ -511,7 +511,7 @@ const re = () => {
   if (me()) ed.tidy(); drawBase(); drawBar();
   if (key) $('#app ' + key)?.focus({ preventScroll: true }); if (sc && $('.pane')) $('.pane').scrollTop = sc;
 };
-async function png(d) { const b = await planPng(d); if (!b) return toast('ยังไม่ได้วางห้องลงผัง', true); const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = `bastion-${S.d.id}.png`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); }
+async function png(d, roof) { const b = await planPng(d, roof); if (!b) return toast('ยังไม่ได้วางห้องลงผัง', true); const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = `bastion-${S.d.id}.png`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); }
 const A = {
   guide: dlgGuide, 'guide-go': () => run(async () => {
     const b = $('#dlg .main'); if (b) { b.disabled = true; b.textContent = 'กำลังโพสต์…'; }
@@ -572,7 +572,7 @@ const A = {
   }),
   'log-copy': v => copy(S.d.log.find(l => l.id === v).text),
   'log-del': v => { const l = S.d.log.find(x => x.id === v); if (!confirm('ลบบันทึกนี้? ห้องและ Defender ที่ได้จากรายการนี้ยังอยู่เหมือนเดิม และโพสต์ใน Discord ไม่ถูกลบ')) return; void l; rm('log', v); re(); },
-  png: () => run(() => png(S.d)),
+  png: () => run(() => png(S.d, S.tab === 'plan' ? S.ed?.roof : 'see')),
   invite: () => copy(`${location.href.split('#')[0]}#/join/${S.d.id}/${S.d.invite}`),
   'invite-new': () => run(async () => { S.doc.invite = S.d.invite = (await call('POST', `/bastions/${S.d.id}/invite`)).doc.invite; toast('เปลี่ยนลิงก์แล้ว ลิงก์เดิมใช้ไม่ได้อีก'); }),
   leave: () => { if (confirm('แยกตัวออกจากฐานนี้? ห้อง กำแพง และบันทึกของคุณจะออกไปด้วยและหายจากหน้านี้')) run(async () => { await call('POST', `/bastions/${S.d.id}/leave`); location.hash = '#/'; }); },

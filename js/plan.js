@@ -1,6 +1,9 @@
 // วาดผังห้องเป็น SVG (สีและเส้นใส่ในตัว เพื่อให้บันทึกเป็นภาพได้) ผังไม่มีขอบ พิกัดติดลบได้
 import { TILES, tileMap } from './tiles.js';
 import { ROOM } from './rooms.js';
+import { openFloor, openShapes } from './floor.js';
+import { isRoof, roofSvg } from './roof.js';
+import { ROOFTOP } from './stamps.js';
 import { basicName, roomName, isHaunted } from './rules.js';
 import { C, U, DEFS, CARVE, under, over, boxOf, path, sharedFor, isEarth, groundOf } from './art.js';
 
@@ -73,12 +76,28 @@ export const drawn = (doc, f) => !!((f.art || []).length || f.halls.length || f.
 /** ชั้นที่ใช้เป็นภาพหน้าปก: ชั้นพื้นดินก่อน */
 export const front = doc => [groundOf(doc), ...doc.floors].find(f => drawn(doc, f));
 const squares = cs => cs.map(c => { const [x, y] = c.split(',', 2).map(Number); return `M${x * C} ${y * C}h${C}v${C}h${-C}z`; }).join('');
+/** พื้นที่ปูไว้ (ทางเดิน ลาน) เฉพาะช่องใน cells */
+function pave(f, cells = f.halls) {
+  const o = [], T = tileMap(f), by = {}; for (const c of cells) { const m = T.get(c); if (m && TILES[m]) (by[m] = by[m] || []).push(c); }
+  for (const c of cells) { const [x, y] = xy(c); if (!TILES[T.get(c)]) { o.push(`<rect x="${x * C}" y="${y * C}" width="${C + 0.5}" height="${C + 0.5}" fill="#cfd9d2"/><circle cx="${(x + 0.5) * C}" cy="${(y + 0.5) * C}" r="${C * 0.07}" fill="#8a9c98"/>`); } }
+  for (const [m, cs] of Object.entries(by)) o.push(`<path d="${squares(cs)}" fill="url(#t-${m})" stroke="url(#t-${m})" stroke-width=".6"/>`);
+  if (T.size) { const H = new Set([...f.halls, ...f.stairs.map(c => c.split(',', 2).join(','))]), e = []; for (const c of cells) { const [x, y] = xy(c), m = T.get(c) || '', d = k => H.has(k) && (T.get(k) || '') === m; if (!d(`${x},${y - 1}`)) e.push(`M${x * C} ${y * C}h${C}`); if (!d(`${x},${y + 1}`)) e.push(`M${x * C} ${(y + 1) * C}h${C}`); if (!d(`${x - 1},${y}`)) e.push(`M${x * C} ${y * C}v${C}`); if (!d(`${x + 1},${y}`)) e.push(`M${(x + 1) * C} ${y * C}v${C}`); } o.push(`<path d="${e.join('')}" fill="none" stroke="#33251a" stroke-opacity=".4" stroke-width="1.6" stroke-linecap="square"/>`); } // ขอบบาง ๆ ให้ลายดูเป็นผืน
+  return o.join('');
+}
+/** หลังคาและของบนหลังคา อยู่บนสุดของชั้น */
+export const isTop = a => isRoof(a) || (a.k === 's' && ROOFTOP.has(a.m));
+export const hasRoof = doc => doc.floors.some(f => (f.art || []).some(isTop));
+/** how: see โปร่งให้เห็นห้อง / full ทึบ / off ซ่อน */
+function roofs(art, how) { if (how === 'off') return ''; const A = art.filter(isRoof), S = over(art.filter(a => a.k === 's' && ROOFTOP.has(a.m)))[0]; return A.map(a => roofSvg(a, how !== 'full')).join('') + (S && how !== 'full' ? `<g opacity=".55">${S}</g>` : S); }
 /** เนื้อในของผังหนึ่งชั้น */
-export function content(doc, f, { labels = true, sel = '' } = {}) {
+export function content(doc, f, { labels = true, sel = '', roof = 'see' } = {}) {
   const o = [], art = f.art || [], L = (a, b, c, d, w, col, x = '') => o.push(`<line x1="${a * C}" y1="${b * C}" x2="${c * C}" y2="${d * C}" stroke="${col}" stroke-width="${w}" ${x}/>`);
   const share = sharedFor(doc, f), earth = isEarth(doc, f);
   const solid = new Set([...doc.basics, ...doc.specials].filter(r => r.f === f.id).flatMap(r => r.cells).concat(doc.walls.filter(w => w.f === f.id).map(w => w.c)));
-  if (share.length) o.push(`<g opacity=".5">${under(share, solid)}${over(share).join('')}</g>`);
+  // มองลงไปเห็นพื้นนอกบ้านและหลังคาของชั้นล่าง
+  const low = f.b ? [] : doc.floors.slice(0, doc.floors.indexOf(f)).filter(g => !g.b), yard = low.map(g => under(openShapes(doc, g)) + pave(g, [...openFloor(doc, g)])).join('');
+  if (share.length || yard) o.push(`<g opacity=".5">${under(share, solid)}${yard}${over(share.filter(a => !isTop(a))).join('')}</g>`);
+  { const t = roof === 'off' ? '' : low.map(g => roofs(g.art || [], 'full')).join(''); if (t) o.push(`<g opacity=".7">${t}</g>`); }
   if (earth) { // ขอบโพรงที่ขุดในดิน
     const dug = [...f.halls, ...f.stairs, ...[...doc.basics, ...doc.specials].filter(r => r.f === f.id).flatMap(r => r.cells)];
     if (dug.length) o.push(`<path d="${squares(dug)}" fill="${CARVE}" stroke="${CARVE}" stroke-width="13" stroke-linejoin="round"/>`);
@@ -86,10 +105,7 @@ export function content(doc, f, { labels = true, sel = '' } = {}) {
     for (const a of art) if (a.k === 'l' && a.f) o.push(`<path d="${path({ ...a, z: 1 })}" fill="${CARVE}" stroke="${CARVE}" stroke-width="15" stroke-linejoin="round"/>`);
   }
   o.push(under(art, solid));
-  const T = tileMap(f), by = {}; for (const c of f.halls) { const m = T.get(c); if (m && TILES[m]) (by[m] = by[m] || []).push(c); }
-  for (const c of f.halls) { const [x, y] = xy(c); if (!TILES[T.get(c)]) o.push(`<rect x="${x * C}" y="${y * C}" width="${C + 0.5}" height="${C + 0.5}" fill="#cfd9d2"/><circle cx="${(x + 0.5) * C}" cy="${(y + 0.5) * C}" r="${C * 0.07}" fill="#8a9c98"/>`); }
-  for (const [m, cs] of Object.entries(by)) o.push(`<path d="${squares(cs)}" fill="url(#t-${m})" stroke="url(#t-${m})" stroke-width=".6"/>`);
-  if (T.size) { const H = new Set([...f.halls, ...f.stairs.map(c => c.split(',', 2).join(','))]), e = []; for (const c of f.halls) { const [x, y] = xy(c), m = T.get(c) || '', d = k => H.has(k) && (T.get(k) || '') === m; if (!d(`${x},${y - 1}`)) e.push(`M${x * C} ${y * C}h${C}`); if (!d(`${x},${y + 1}`)) e.push(`M${x * C} ${(y + 1) * C}h${C}`); if (!d(`${x - 1},${y}`)) e.push(`M${x * C} ${y * C}v${C}`); if (!d(`${x + 1},${y}`)) e.push(`M${(x + 1) * C} ${y * C}v${C}`); } o.push(`<path d="${e.join('')}" fill="none" stroke="#33251a" stroke-opacity=".4" stroke-width="1.6" stroke-linecap="square"/>`); } // ขอบบาง ๆ ให้ลายดูเป็นผืน
+  o.push(pave(f));
   o.push(...stairs(doc, f));
   const rooms = [...doc.basics, ...doc.specials].filter(r => r.f === f.id && r.cells.length);
   for (const r of rooms) {
@@ -110,8 +126,8 @@ export function content(doc, f, { labels = true, sel = '' } = {}) {
     const [x, y, s] = d.split(','), X = +x, Y = +y;
     if (s === 'n') { L(X + 0.2, Y, X + 0.8, Y, 6, PAPER); L(X + 0.2, Y, X + 0.8, Y, 3, '#b87414'); } else { L(X, Y + 0.2, X, Y + 0.8, 6, PAPER); L(X, Y + 0.2, X, Y + 0.8, 3, '#b87414'); }
   }
-  const [top, text] = over(art);
-  o.push(top); if (labels) for (const r of rooms) o.push(label(r, r.key ? roomName(r) : basicName(r)));
+  const [top, text] = over(art.filter(a => !isTop(a)));
+  o.push(top); o.push(roofs(art, roof)); if (labels) for (const r of rooms) o.push(label(r, r.key ? roomName(r) : basicName(r)));
   o.push(text); return o.join('');
 }
 /** ชั้นล่างแบบเส้นพิมพ์เขียว วางทับบนชั้นปัจจุบันเพื่อเทียบตำแหน่ง */
@@ -123,7 +139,7 @@ export function blueprint(doc, f, { dark = false } = {}) {
   const walls = doc.walls.filter(w => w.f === f.id).map(w => w.c); if (walls.length) o.push(`<path d="${edges(walls)}" fill="${B}" fill-opacity=".15" stroke="${B}" stroke-width="1.6"/>`);
   // แนวน้ำบนดิน จะได้รู้ว่าขุดอยู่ใต้ทะเลสาบหรือไม่
   if (dark) for (const a of f.art || []) if ((a.k === 'g' || a.k === 'c') && ['water', 'deep'].includes(a.m)) o.push(`<path d="${path(a)}" fill="${a.z || a.k === 'c' ? '#5fc0e6' : 'none'}" stroke="#5fc0e6" stroke-width="${a.z || a.k === 'c' ? 0 : a.w * U}" stroke-linecap="round" stroke-linejoin="round" opacity=".28"/>`);
-  for (const a of f.art || []) if (a.k === 'l') o.push(`<path d="${path(a)}" fill="none" stroke="${B}" stroke-width="2.4" stroke-dasharray="6 4"/>`);
+  for (const a of f.art || []) if (a.k === 'l' && a.m !== 'none') o.push(`<path d="${path(a)}" fill="none" stroke="${B}" stroke-width="2.4" stroke-dasharray="6 4"/>`);
   o.push(`<g opacity=".55">${stairs(doc, f).join('')}</g>`);
   for (const r of rooms) { // ชื่อห้องชั้นล่างอยู่มุมบนซ้าย ไม่ทับชื่อห้องชั้นบนที่อยู่กลางห้อง
     const P = r.cells.map(xy), y = Math.min(...P.map(q => q[1])), x = Math.min(...P.filter(q => q[1] === y).map(q => q[0]));
@@ -132,7 +148,7 @@ export function blueprint(doc, f, { dark = false } = {}) {
   return `<g opacity=".75">${o.join('')}</g>`;
 }
 /** ภาพนิ่งของชั้นหนึ่ง ตัดเฉพาะส่วนที่มีของ */
-export function planSvg(doc, f, { labels = true, attrs = '', ratio = 0, scale = 1 } = {}) {
+export function planSvg(doc, f, { labels = true, attrs = '', ratio = 0, scale = 1, roof = 'see' } = {}) {
   let [x0, y0, x1, y1] = frameOf(doc);
   if (ratio) { // ขยายกรอบให้ได้สัดส่วนของการ์ด
     let w = Math.max(9, x1 - x0), h = Math.max(6, y1 - y0);
@@ -140,16 +156,16 @@ export function planSvg(doc, f, { labels = true, attrs = '', ratio = 0, scale = 
     x0 = (x0 + x1 - w) / 2; y0 = (y0 + y1 - h) / 2; x1 = x0 + w; y1 = y0 + h;
   }
   const W = (x1 - x0) * C, H = (y1 - y0) * C, at = `x="${x0 * C}" y="${y0 * C}" width="${W}" height="${H}"`;
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${x0 * C} ${y0 * C} ${W} ${H}" width="${W * scale}" height="${H * scale}" ${attrs}>${DEFS}<rect ${at} fill="${isEarth(doc, f) ? 'url(#earth)' : PAPER}"/><rect ${at} fill="url(#grid)" opacity="${isEarth(doc, f) ? 0.3 : 1}"/>${content(doc, f, { labels })}</svg>`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${x0 * C} ${y0 * C} ${W} ${H}" width="${W * scale}" height="${H * scale}" ${attrs}>${DEFS}<rect ${at} fill="${isEarth(doc, f) ? 'url(#earth)' : PAPER}"/><rect ${at} fill="url(#grid)" opacity="${isEarth(doc, f) ? 0.3 : 1}"/>${content(doc, f, { labels, roof })}</svg>`;
 }
 /** รวมทุกชั้นเป็นภาพ PNG เดียว สำหรับแนบใน Discord */
-export async function planPng(doc) {
+export async function planPng(doc, roof = 'see') {
   const fs = doc.floors.filter(f => drawn(doc, f)).reverse(), imgs = [];
   if (!fs.length) return null;
   const fr = frameOf(doc), big = Math.max(fr[2] - fr[0], fr[3] - fr[1]) * C, scale = Math.min(1.5, 3600 / big);
   for (const f of fs) {
     const img = new Image();
-    img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(planSvg(doc, f, { scale }));
+    img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(planSvg(doc, f, { scale, roof }));
     await img.decode(); imgs.push([f, img]);
   }
   const W = Math.max(...imgs.map(i => i[1].width), 480) + 48, H = 76 + imgs.reduce((s, i) => s + i[1].height + 56, 0);

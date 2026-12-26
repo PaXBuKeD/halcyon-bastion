@@ -1,29 +1,33 @@
 // แท็บผัง: กระดานที่เลื่อนและซูมได้ เครื่องมือห้อง และเครื่องมือวาดฟรี
 import { merge } from './merge.js';
 import { DECOR, isFlat } from './stamps.js';
-import { TILES, layTile, setTx, trimTiles } from './tiles.js';
+import { TILES, layTile, setTx, tileMap, trimTiles } from './tiles.js';
 import { ROOM } from './rooms.js';
 import * as R from './rules.js';
-import { content, blueprint, used, frameOf, hue, PAPER } from './plan.js';
+import { content, blueprint, used, frameOf, hue, hasRoof, isTop, PAPER } from './plan.js';
 import * as L from './layout.js';
 import { cellsOf, landMap, paintLand, strokeCells, floodLand, snapFree, toRuns, fitLand } from './land.js';
 import { isOpen, snapOpen, besideOf, clash, loose, onLine } from './open.js';
-import { typing } from './viewer.js';
-import { arrange, STYLES, stylesFor } from './arrange.js';
+import { typing, roofPick } from './viewer.js';
+import { openFloor, bucket, patch, footprint, built, slabs } from './floor.js';
+import { ROOFS, ROOFING, roofSvg } from './roof.js';
+import { arrange, loops, STYLES, stylesFor } from './arrange.js';
 import { scenery, LANDS, landsFor, landOf, aground, craftOf, FEATS } from './scene.js';
-import { C, U, DEFS, LINES, FILLS, GROUND, STAMPS, OPEN, openSvg, PLANTS, SHAPES, shapePts, SURFACE, UNDER, boxOf, hits, thin, pairs, under, over, isShared, isEarth, baseOf, groundOf, sharedFor } from './art.js';
+import { C, U, DEFS, LINES, FILLS, fillUrl, GROUND, STAMPS, OPEN, openSvg, PLANTS, SHAPES, shapePts, SURFACE, UNDER, boxOf, hits, thin, pairs, under, over, isShared, isEarth, baseOf, groundOf, sharedFor } from './art.js';
 
 const INKY = '#1b3038';
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
-// 8 โหมดบนแถบซ้าย แต่ละโหมดมีเครื่องมือย่อยในแผงขวา [รหัส, ชื่อ, ไอคอน, [[เครื่องมือ, ชื่อ, วิธีใช้]]]
+// 10 โหมดบนแถบซ้าย เรียงตามลำดับที่ใช้จริง (กดเลข 1-9 และ 0 ได้) [รหัส, ชื่อ, ไอคอน, [[เครื่องมือ, ชื่อ, วิธีใช้]]]
 const MODES = [
   ['select', 'เลือก', '<path d="M5 3l14 8-6 2-3 6z"/>', [['move', '', 'แตะห้อง บันได หรือภาพวาดเพื่อเลือก แล้วลากเพื่อย้าย ลากที่ว่างเพื่อเลื่อนผัง']]],
   ['room', 'ห้อง', '<path d="M4 4h16v16H4zM4 12h7M14 12h6M11 4v8M14 20v-5"/>', [['arr', 'จัดให้ทั้งหลัง', 'เลือกรูปแบบแล้วกดจัด เว็บเรียงห้องที่เลือกไว้ทุกห้อง ใส่ทางเดิน บันได ประตู และของในห้องให้ ไม่ชอบก็กดซ้ำได้'], ['draw', 'วางเอง', 'กด "วาง" ให้เว็บวางให้ หรือเลือกห้องแล้วลากบนผังเพื่อวาดรูปห้องเอง']]],
+  ['floor', 'พื้น', '<path d="M3 7l9-4 9 4-9 4zM3 7v5l9 4 9-4V7M3 12v5l9 4 9-4v-5"/>', [['hall', '', 'ปูทางเดิน ลานบ้าน หรือระเบียงได้ทุกที่ ไม่มีผนังติดมา แตะ Basic Facility เพื่อเปลี่ยนลายพื้นห้อง']]],
+  ['build', 'ผนัง', '<path d="M3 5h18v14H3zM3 9.7h18M3 14.3h18M9 5v4.7M15 5v4.7M6 9.7v4.6M12 9.7v4.6M18 9.7v4.6M9 14.3V19M15 14.3V19"/>', [['line', 'เส้นตรง', 'ลากทีละเส้น ลากต่อจากปลายเดิมเพื่อต่อเส้น กลับมาจุดเริ่มเพื่อปิดรูป'], ['shape', 'รูปทรง', 'เลือกทรงแล้วลากให้ได้ขนาด เลือก "ไม่มีเส้น" ถ้าอยากได้แต่พื้น'], ['pen', 'วาดมือ', 'วาดเส้นโค้งได้อิสระ วาดกลับมาจุดเริ่มเพื่อปิดรูป'], ['wall', 'กำแพงป้องกัน (GP)', 'กำแพงใหญ่ตามกฎ R06 ช่องละ 250 GP และ 10 วัน ส่วนผนังบ้านทั่วไปใช้ 3 แบบแรกซึ่งฟรี']]],
   ['open', 'ประตู/หน้าต่าง', '<path d="M3 21h18M6 21V4h9v17M12 12v1M18 8v5M15 8h6v5h-6"/>', [['door', '', 'เลือกแบบและขนาด แล้วเลื่อนไปใกล้ผนัง จะดูดเข้าขอบให้เอง แตะเพื่อวาง']]],
-  ['part', 'บันได/ทางเดิน', '<path d="M4 20h4v-4h4v-4h4V8h4V4"/>', [['stair', 'บันได', 'เลือกทิศที่เดินขึ้น แล้วลากวาง แตะบันไดเดิมเพื่อหมุน'], ['hall', 'ทางเดิน', 'เลือกลายแล้วลากเพื่อวาดทางเดิน ลากทับทางเดินเดิมเพื่อเปลี่ยนลาย'], ['wall', 'กำแพงป้องกัน', 'กำแพงใหญ่ตามกฎ R06 ช่องละ 250 GP และ 10 วัน ผนังบ้านทั่วไปใช้โหมดโครงสร้าง (ฟรี)']]],
-  ['build', 'โครงสร้าง', '<path d="M3 11l9-7 9 7M6 9v11h12V9"/>', [['shape', 'รูปทรง', 'เลือกทรงแล้วลากให้ได้ขนาดที่ต้องการ'], ['line', 'เส้นตรง', 'ลากทีละเส้น ลากต่อจากปลายเดิมเพื่อต่อเส้น กลับมาจุดเริ่มเพื่อปิดรูป'], ['pen', 'วาดมือ', 'วาดเส้นโค้งได้อิสระ วาดกลับมาจุดเริ่มเพื่อปิดรูป']]],
-  ['ground', 'พื้นที่', '<path d="M3 17q3-3 6 0t6 0 6 0M3 21q3-3 6 0t6 0 6 0M12 13V9M12 3l5 7H7z"/>', [['scene', 'สุ่มให้', 'เลือกลักษณะที่ดิน แล้วกดสุ่มจนกว่าจะถูกใจ เลิกทำได้ทุกครั้ง'], ['ground', 'ระบายเอง', 'ลากเพื่อระบายทีละช่อง ไม่ล้นช่อง ระบายชนิดใหม่ทับของเดิมได้เลย']]],
-  ['decor', 'ตกแต่ง', '<path d="M12 21v-7M12 14c-9 0-8-11 0-11s9 11 0 11z"/>', [['stamp', 'ของตกแต่ง', 'แตะเพื่อวาง ต้นไม้และหินลากเพื่อโรยเป็นแนวได้'], ['text', 'ข้อความ', 'แตะจุดที่ต้องการแล้วพิมพ์']]],
+  ['part', 'บันได', '<path d="M4 20h4v-4h4v-4h4V8h4V4"/>', [['stair', '', 'เลือกทิศที่เดินขึ้น แล้วลากวาง แตะบันไดเดิมเพื่อหมุน']]],
+  ['roof', 'หลังคา', '<path d="M2 13L12 4l10 9M5 11v9h14v-9M9 20v-5h6v5"/>', [['roof', '', 'เลือกทรงและวัสดุ แล้วลากคลุมส่วนที่ต้องการ แตะหลังคาเดิมเพื่อแก้']]],
+  ['decor', 'ตกแต่ง', '<path d="M5 12V8a3 3 0 013-3h8a3 3 0 013 3v4M3 12a2 2 0 014 0v3h10v-3a2 2 0 014 0v6H3zM6 18v2M18 18v2"/>', [['stamp', 'ของตกแต่ง', 'แตะเพื่อวาง ต้นไม้และหินลากเพื่อโรยเป็นแนวได้'], ['text', 'ข้อความ', 'แตะจุดที่ต้องการแล้วพิมพ์']]],
+  ['ground', 'ภูมิประเทศ', '<path d="M3 17q3-3 6 0t6 0 6 0M3 21q3-3 6 0t6 0 6 0M12 13V9M12 3l5 7H7z"/>', [['scene', 'สุ่มให้', 'เลือกลักษณะที่ดิน แล้วกดสุ่มจนกว่าจะถูกใจ เลิกทำได้ทุกครั้ง'], ['ground', 'ระบายเอง', 'ลากเพื่อระบายน้ำ หญ้า ป่า หรือถนน ระบายชนิดใหม่ทับของเดิมได้เลย']]],
   ['erase', 'ลบ', '<path d="M8 20h12M5 15l9-10 6 5-9 10H8z"/>', [['erase', '', 'แตะเพื่อลบทีละชิ้น หรือลากกรอบเพื่อลบทุกอย่างในกรอบ']]],
 ];
 const modeOf = t => MODES.find(m => m[3].some(x => x[0] === t)) || MODES[0];
@@ -34,7 +38,7 @@ const SIZES = [['0.6', 'เล็ก'], ['1', 'กลาง'], ['1.6', 'ให�
 /** ctx = { S, me, own, who, toast, refresh, askText, peers, onPoint } peers() = คนอื่นที่อยู่ในผัง, onPoint = เมาส์ของเรา
     own(r) = แก้บนผังได้ไหม: ห้องของทุกคนในฐานแก้ได้ กำแพงป้องกัน (เสียเงิน) เฉพาะของตัวเอง */
 export function makeEditor({ S, me, own, who, toast, refresh, askText, peers = () => ({ at: [], rooms: [] }), onPoint = () => {} }) {
-  const E = S.ed = { view: null, vfor: '', art: '', full: false, dir: 'n', line: 'wall', fill: '', shape: 'rect', ground: 'grass', brush: '2', stamp: 'tree', size: '1', open: 'door', lens: {}, hinge: 0, snap: true, ghost: { up: true, base: false, below: true }, only: {}, last: {}, st: '', link: '', space: false, undo: [], redo: [], style: '', high: '0', fur: true, wild: null, land: '', feats: null, trees: '2', room: '10', keep: null, whose: 'all', tile: '', cat: '', srot: 0, ssnap: false };
+  const E = S.ed = { view: null, vfor: '', art: '', full: false, dir: 'n', line: 'wall', fill: '', shape: 'rect', ground: 'grass', brush: '2', stamp: 'tree', size: '1', open: 'door', lens: {}, hinge: 0, snap: true, ghost: { up: true, base: false, below: true }, only: {}, last: {}, st: '', link: '', space: false, undo: [], redo: [], style: '', high: '0', fur: true, wild: null, land: '', feats: null, trees: '2', room: '10', keep: null, whose: 'all', tile: '', cat: '', srot: 0, ssnap: false, how: 'rect', pave: '1', rshape: 'gable', rmat: 'red', rdir: '0', roof: 'see' };
   const shared = () => S.d.members.length > 1, isMine = r => r.o === me(), pool = r => own(r) && (E.whose === 'all' || !shared() || isMine(r)); // pool = ห้องที่จัดทั้งหลังแตะ
   let holding = false, last0 = null;
   const floor = () => S.d.floors.find(f => f.id === S.floor) || groundOf(S.d);
@@ -83,10 +87,18 @@ export function makeEditor({ S, me, own, who, toast, refresh, askText, peers = (
   const chips = (title, act, list, v) => `<div class="grp">${title ? `<h4>${title}</h4>` : ''}<div class="chips">${list.map(([k, t]) => `<button type="button" data-act="ed" data-v="${act}|${k}" aria-pressed="${String(v) === String(k)}">${esc(t)}</button>`).join('')}</div></div>`;
   const b = (act, t, cls = '', x = '') => `<button type="button" class="${cls}" data-act="${act}" ${x}>${t}</button>`;
   const does = list => `<div class="chips">${list.map(([k, l, c]) => b('ed', l, c || '', `data-v="sel|${k}"`)).join('')}</div>`;
-  const nameOf = L.nameOf, artName = a => (a.k === 's' ? (OPEN[a.m] || STAMPS[a.m])?.[0] : a.k === 'g' ? GROUND[a.m]?.[0] : a.k === 't' ? 'ข้อความ' : 'เส้น/รูปทรง') || '';
-  const swatch = () => `<div class="grp"><h4>ชนิดพื้นที่</h4><div class="sw">${mats().map(([k, n]) => `<button type="button" data-act="ed" data-v="ground|${k}" aria-pressed="${E.ground === k}"><svg viewBox="0 0 56 40" aria-hidden="true">${k === 'rail' ? `<rect width="56" height="40" fill="${PAPER}"/>${under([{ k: 'g', m: 'rail', p: [-10, 7, 40, 7], w: 10 }])}` : `<rect width="56" height="40" fill="url(#g-${k})"/>`}</svg>${n}</button>`).join('')}<button type="button" data-act="ed" data-v="ground|none" aria-pressed="${E.ground === 'none'}"><svg viewBox="0 0 56 40" aria-hidden="true"><rect width="56" height="40" fill="${PAPER}"/><path d="M18 10l20 20M38 10L18 30" stroke="#cf5656" stroke-width="4" stroke-linecap="round"/></svg>ลบพื้นที่</button></div></div>`;
+  const nameOf = L.nameOf, artName = a => (a.k === 's' ? (OPEN[a.m] || STAMPS[a.m])?.[0] : a.k === 'g' ? GROUND[a.m]?.[0] : a.k === 't' ? 'ข้อความ' : a.k === 'r' ? `หลังคา${ROOFS[a.y][0]}` : a.m === 'none' ? 'พื้นรูปทรง' : a.z ? 'ห้องหรือรูปทรง' : 'ผนัง') || '';
+  const swatch = () => `<div class="grp"><h4>ชนิด</h4><div class="sw">${mats().map(([k, n]) => `<button type="button" data-act="ed" data-v="ground|${k}" aria-pressed="${E.ground === k}"><svg viewBox="0 0 56 40" aria-hidden="true">${k === 'rail' ? `<rect width="56" height="40" fill="${PAPER}"/>${under([{ k: 'g', m: 'rail', p: [-10, 7, 40, 7], w: 10 }])}` : `<rect width="56" height="40" fill="url(#g-${k})"/>`}</svg>${n}</button>`).join('')}<button type="button" data-act="ed" data-v="ground|none" aria-pressed="${E.ground === 'none'}"><svg viewBox="0 0 56 40" aria-hidden="true"><rect width="56" height="40" fill="${PAPER}"/><path d="M18 10l20 20M38 10L18 30" stroke="#cf5656" stroke-width="4" stroke-linecap="round"/></svg>ลบ</button></div></div>`;
   const tiles = (title, act = 'tile', now = E.tile, none = 'พื้นเรียบ') => `<div class="grp">${title ? `<h4>${title}</h4>` : ''}<div class="sw">${[['', none], ...Object.entries(TILES).map(([k, t]) => [k, t[0]])].map(([k, n]) => `<button type="button" data-act="ed" data-v="${act}|${k}" aria-pressed="${now === k}"><svg viewBox="0 0 84 60" aria-hidden="true"><rect width="84" height="60" fill="${k ? `url(#t-${k})` : '#cfd9d2'}"/></svg>${n}</button>`).join('')}</div></div>`;
   const roomTiles = r => (r && !r.key && own(r) ? `${tiles('ลายพื้นห้อง', 'rtile', r.tx || '', 'สีปกติ')}<div class="stack">${b('ed', 'ใช้ลายนี้กับทุก Basic Facility ในชั้นนี้', 'sm', 'data-v="rtileall|"')}</div>` : '');
+  /** พื้นของรูปทรง ลายเดียวกับโหมดพื้น */
+  const FL = ['', 'plain', ...Object.keys(TILES).map(k => 't' + k), 'metal', 'canvas'], fillName = k => (k[0] === 't' && TILES[k.slice(1)] ? TILES[k.slice(1)][0] : FILLS[k][0]);
+  const fills = (act, now) => `<div class="grp"><h4>พื้นข้างใน</h4><div class="sw">${[...FL, ...(['wood', 'stone'].includes(now) ? [now] : [])].map(k => `<button type="button" data-act="ed" data-v="${act}|${k}" aria-pressed="${now === k}"><svg viewBox="0 0 84 60" aria-hidden="true">${k ? `<rect width="84" height="60" fill="${fillUrl(k)}"/>` : '<rect width="84" height="60" fill="#e4ebe6"/><path d="M26 14l32 32M58 14L26 46" stroke="#cf5656" stroke-width="6" stroke-linecap="round"/>'}</svg>${fillName(k)}${['wood', 'stone'].includes(k) ? ' (แบบเดิม)' : ''}</button>`).join('')}</div></div>`;
+  const lineNow = () => (E.line === 'none' && S.tool !== 'shape' ? 'wall' : E.line), lineList = z => names(LINES).filter(x => z || x[0] !== 'none');
+  const roofIcon = (y, m, r = 0) => `<svg viewBox="0 0 84 60" aria-hidden="true">${roofSvg({ m, y, r, p: ['cone', 'dome'].includes(y) ? [6, 2, 24, 20] : [1.5, 2, 28.5, 19.5] })}</svg>`;
+  const roofShapes = (act, now, m) => `<div class="grp"><h4>ทรง</h4><div class="stamps rfs">${Object.keys(ROOFS).map(k => `<button type="button" data-act="ed" data-v="${act}|${k}" aria-pressed="${now === k}">${roofIcon(k, m)}<span>${ROOFS[k][0]}</span></button>`).join('')}</div></div>`;
+  const roofMats = (act, now) => `<div class="grp"><h4>วัสดุ</h4><div class="sw">${Object.keys(ROOFING).map(k => `<button type="button" data-act="ed" data-v="${act}|${k}" aria-pressed="${now === k}"><svg viewBox="0 0 84 60" aria-hidden="true"><rect width="84" height="60" fill="${PAPER}"/><rect width="84" height="60" fill="url(#r-${k})"/></svg>${ROOFING[k][0]}</button>`).join('')}</div></div>`;
+  const SLOPE = [['0', '↓ ล่าง'], ['180', '↑ บน'], ['90', '← ซ้าย'], ['270', '→ ขวา']];
   const olen = () => +(E.lens[E.open] || OPEN[E.open][2]);
   const openPick = (act, v) => [['d', 'ประตู'], ['w', 'หน้าต่าง']].map(([g, n]) => `<div class="grp"><h4>${n}</h4><div class="stamps">${Object.keys(OPEN).filter(k => OPEN[k][1] === g).map(k => `<button type="button" data-act="ed" data-v="${act}|${k}" aria-pressed="${v === k}"><svg viewBox="-20 ${k === 'door' ? -29 : -18} 40 ${k === 'door' ? 38 : 30}" aria-hidden="true"><path d="M-20 0H20" stroke="#33464d" stroke-width="7"/>${openSvg({ m: k, p: [0, 0], w: 10 })}</svg><span>${OPEN[k][0]}</span></button>`).join('')}</div></div>`).join('');
   function roomList() {
@@ -107,21 +119,23 @@ export function makeEditor({ S, me, own, who, toast, refresh, askText, peers = (
   /** บันไดที่วางใหม่เชื่อมกับชั้นไหน [ค่าตอนนี้, ตัวเลือก] */
   const linkTo = () => { const i = S.d.floors.indexOf(floor()), up = S.d.floors[i + 1], dn = S.d.floors[i - 1], o = [up && ['up', '↑ ' + up.name], dn && ['down', '↓ ' + dn.name], ['none', 'เฉพาะชั้นนี้']].filter(Boolean); return [o.some(x => x[0] === E.link) ? E.link : o[0][0], o]; };
   const GMODE = [['1', '1 ช่อง'], ['2', '2 ช่อง'], ['4', '4 ช่อง'], ['rect', 'ลากกรอบ'], ['fill', 'ถมทั้งบริเวณ']];
+  const HOW = [['rect', 'ลากกรอบ'], ['1', 'แปรง 1 ช่อง'], ['2', '2 ช่อง'], ['4', '4 ช่อง'], ['fill', 'เทเต็มบริเวณ']];
   /** แผงขวา: แสดงเฉพาะสิ่งที่เกี่ยวกับโหมดตอนนี้ */
   function panel() {
     const t = S.tool, m = modeOf(t), tool = m[3].find(x => x[0] === t), a = picked(), f = floor(), ref = refOf(f), sel = find(S.sel), subs = m[3].filter(x => x[0] !== 'wall' || (S.d.kind !== 'mobile' && !f.b));
     const sn = `<label class="chk"><input type="checkbox" data-ed="snap" ${E.snap ? 'checked' : ''}> ดูดเข้าตาราง</label>`, size = () => chips('ขนาด', 'size', SIZES, E.size);
     let o = '';
     if (t === 'move' && a && isOpen(a)) return `<h3>${esc(artName(a))}</h3><p class="hint">ลากหรือกดลูกศรเพื่อเลื่อนไปตามผนัง ลากไปผนังอื่นได้</p>${chips('ขนาด', 'olen2', LENS, a.w)}<div class="grp chips">${b('ed', 'สลับด้านที่เปิด', '', 'data-v="oturn|side"')}${b('ed', 'สลับบานพับ', '', 'data-v="oturn|hinge"')}${b('ed', 'ลบ', 'danger', 'data-v="sel|del"')}</div>${openPick('open2', a.m)}`;
+    if (t === 'move' && a && a.k === 'r') return `<h3>${esc(artName(a))}</h3><p class="hint">ลากเพื่อย้าย ลากมุมสีฟ้าเพื่อปรับขนาด ตกแต่งอย่างเดียว ไม่คิดเงิน</p>${does([...(a.y === 'gable' ? [['rot', 'หมุนสันหลังคา']] : []), ['dup', 'ทำสำเนา'], ['front', 'ไว้บนสุด'], ['back', 'ไว้ล่างสุด']])}${a.y === 'shed' ? chips('ลาดลงไปทาง', 'rturn', SLOPE, a.r || 0) : ''}${roofShapes('ry', a.y, a.m)}${roofMats('rm', a.m)}<div class="grp">${b('ed', 'ลบหลังคานี้', 'sm danger', 'data-v="sel|del"')}</div>`;
     if (t === 'move' && a) {
       return `<h3>${esc(artName(a))}</h3><p class="hint">ลากหรือกดลูกศรเพื่อย้าย ลากมุมสีฟ้าเพื่อปรับขนาด${a.k === 's' ? ' ลากวงกลมสีทองหรือกด R เพื่อหมุน' : ''}</p>${a.k === 's' || a.k === 't' ? `<div class="grp">${tick('ssnap', E.ssnap, 'ดูดเข้าตาราง (ครึ่งช่อง)')}</div>` : ''}${does([...(a.k === 't' ? [['retext', 'แก้ข้อความ']] : [...(a.k === 's' ? [['l15', '↺ 15°'], ['r15', '↻ 15°']] : []), ['rot', a.k === 's' ? '↻ 90°' : 'หมุน'], ['flip', 'กลับซ้ายขวา']]), ['big', 'ใหญ่ขึ้น'], ['small', 'เล็กลง'], ['dup', 'ทำสำเนา'], ['front', 'ไว้บนสุด'], ['back', 'ไว้ล่างสุด']])}${a.k === 'l' ? '' : `<div class="grp">${onlyBox('aonly', !isShared(a))}</div>`}
-        ${a.k === 'l' ? chips('วัสดุ', 'aline', names(LINES), a.m) + (a.z ? chips('พื้นข้างใน', 'afill', names(FILLS), a.f || '') : '') : a.k === 'g' ? chips('ชนิดพื้นที่', 'aground', mats(), a.m) : ''}<div class="grp">${b('ed', 'ลบชิ้นนี้', 'sm danger', 'data-v="sel|del"')}</div>`;
+        ${a.k === 'l' ? chips('เส้นรอบ', 'aline', lineList(a.z), a.m) + (a.z ? fills('afill', a.f || '') : '') : a.k === 'g' ? chips('ชนิด', 'aground', mats(), a.m) : ''}<div class="grp">${b('ed', 'ลบชิ้นนี้', 'sm danger', 'data-v="sel|del"')}</div>`;
     }
     if (t === 'move' && sel) return `<h3>${esc(nameOf(sel))}</h3><p class="hint">${sel.cells.length}/${capOf(sel)} ช่อง ${L.rectOf(sel) ? 'ลากมุมหรือขอบสีฟ้าเพื่อปรับขนาด ลากหรือกดลูกศรเพื่อย้าย ประตูและของในห้องตามไปด้วย' : 'ลากหรือกดลูกศรเพื่อย้าย'}</p><div class="stack">${b('ed', 'จัดของในห้อง', 'main sm', `data-v="deco|${sel.id}"`)}</div><div class="grp chips">${b('ed', 'แก้รูปห้อง', '', 'data-v="mode|room"')}${b('ed', 'เอาของที่เว็บจัดออก', '', `data-v="undeco|${sel.id}"`)}${b('ed', 'เก็บออกจากผัง', '', `data-v="unplace|${sel.id}"`)}</div>${S.d.floors.length > 1 ? `<div class="grp"><h4>ย้ายไปชั้น</h4><div class="chips">${S.d.floors.filter(x => x !== f).map(x => b('ed', esc(x.name), '', `data-v="tofloor|${x.id}"`)).join('')}</div></div>` : ''}${roomTiles(sel)}`;
     if (t === 'move' && stairNow()) { const s = stairNow(), i = S.d.floors.indexOf(f), up = S.d.floors[i + 1], dn = S.d.floors[i - 1]; return `<h3>บันได</h3><p class="hint">ลากหรือกดลูกศรเพื่อย้าย ทุกชั้นที่เชื่อมกันย้ายพร้อมกัน</p>${up || dn ? `<div class="grp"><h4>เชื่อมกับ</h4><div class="chips">${up ? `<button type="button" data-act="ed" data-v="stlink|up" aria-pressed="${s.up}">↑ ${esc(up.name)}</button>` : ''}${dn ? `<button type="button" data-act="ed" data-v="stlink|down" aria-pressed="${s.down}">↓ ${esc(dn.name)}</button>` : ''}</div></div>` : ''}<div class="grp chips">${b('ed', 'หมุน', '', 'data-v="strot|"')}${b('ed', 'ลบทุกชั้นที่เชื่อมกัน', 'danger', 'data-v="stdel|"')}</div>`; }
     if (t === 'move') return `<h3>${esc(f.name)}</h3><p class="hint">${tool[2]}</p><label class="f"><span>ชื่อชั้น</span><input maxlength="40" data-b="floors|${f.id}|name" value="${esc(f.name)}"></label>
         <div class="grp"><h4>ขนาดแผ่นผัง ${(q => `${q[2] - q[0]}×${q[3] - q[1]} ช่อง`)(frameOf(S.d))}</h4><p class="mut">ลากขอบสีทองเพื่อขยายหรือหด พื้นที่ริมขอบจะยืดหรือถูกตัดตาม ใช้ร่วมกันทุกชั้น</p>${b('ed', 'ตัดให้พอดีกับที่วาด', 'sm', 'data-v="trim|"')}</div>
-        ${f.b ? `<p class="mut">${earth() ? 'ชั้นใต้ดิน: วางห้องหรือทางเดินแล้วเว็บขุดดินให้ ใช้พื้นที่ "โพรงถ้ำ" ขุดเป็นรูปอิสระได้' : 'ชั้นใต้ดาดฟ้า'}</p>` : ''}
+        ${f.b ? `<p class="mut">${earth() ? 'ชั้นใต้ดิน: วางห้องหรือปูพื้นแล้วเว็บขุดดินให้ ใช้โหมดภูมิประเทศ "โพรงถ้ำ" ขุดเป็นรูปอิสระได้' : 'ชั้นใต้ดาดฟ้า'}</p>` : ''}
         <div class="stack">${ref?.art?.some(x => x.k === 'l') ? b('ed', `ลอกโครงจาก${esc(ref.name)}`, 'sm', 'data-v="copyart|"') : ''}${b('png', 'บันทึกภาพผัง', 'sm')}${S.d.floors.length > 1 && (f.b || S.d.floors.filter(x => !x.b).length > 1) ? b('floor-del', 'ลบชั้นนี้', 'ghost sm danger') : ''}</div>`;
     if (t === 'arr') {
       const L2 = rooms().filter(r => pool(r) && !(r.key && ROOM[r.key].noplan)), st = styleNow(), mates = rooms().some(r => !pool(r) && r.cells.length), who2 = shared() ? chips('จัดห้องของ', 'whose', [['all', 'ทุกคนในฐาน'], ['me', 'ฉันคนเดียว']], E.whose) : '';
@@ -134,9 +148,15 @@ export function makeEditor({ S, me, own, who, toast, refresh, askText, peers = (
     }
     if (t === 'draw') o = `${roomList()}<div class="stack">${b('ed', 'จัดของทุกห้องในชั้นนี้', 'sm', 'data-v="decoall|"')}${L.doorless(S.d, own).length ? b('ed', 'ใส่ประตูให้ห้องที่ยังไม่มี', 'sm', 'data-v="doors|"') : ''}</div>${roomTiles(find(S.sel))}`;
     if (t === 'stair') { const c = linkTo(); o = chips('เดินขึ้นไปทาง', 'dir', DIRS, E.dir) + '<p class="mut">ลูกศรส้ม = ทางขึ้น ลูกศรน้ำเงิน = ทางลง ชั้นบนกลับทิศให้เอง</p>' + (c[1].length > 1 ? chips('วางให้ทั้งสองชั้น', 'link', c[1], c[0]) : '<p class="mut">ฐานมีชั้นเดียว เพิ่มชั้นแล้วบันไดจะเชื่อมกันได้</p>'); }
-    if (t === 'hall') o = tiles('ลายพื้น') + (f.halls.length ? `<div class="stack">${b('ed', 'ปูลายนี้ทั้งชั้น', 'sm', 'data-v="tileall|"')}</div>` : '') + '<p class="mut">ตกแต่งอย่างเดียว ไม่คิดเงินและไม่มีผลทางกฎ</p>';
-    if (t === 'shape') o = chips('ทรง', 'shape', names(SHAPES), E.shape);
-    if (m[0] === 'build') o += chips('วัสดุของเส้น', 'line', names(LINES), E.line) + (t === 'shape' ? chips('พื้นข้างใน', 'fill', names(FILLS), E.fill) : '') + (t === 'pen' ? '' : sn);
+    if (t === 'hall') {
+      const out = f.b ? 0 : openFloor(S.d, f).size, up = !f.b && S.d.floors.at(-1) !== f, del = E.pave === '0';
+      o = chips('', 'pave', [['1', 'ปูพื้น'], ['0', 'ลบพื้น']], E.pave) + chips(del ? 'วิธีลบ' : 'วิธีปู', 'how', HOW, E.how) + (E.how === 'fill' ? `<p class="mut">${del ? 'แตะพื้นเพื่อลบทั้งผืนที่เป็นลายเดียวกัน' : 'แตะในบริเวณที่มีผนังล้อมเพื่อปูให้เต็ม หรือแตะพื้นเดิมเพื่อเปลี่ยนลายทั้งผืน'}</p>` : '') + (del ? '' : tiles('ลาย'))
+        + (f.halls.length ? `${del ? '' : `<div class="stack">${b('ed', 'เปลี่ยนพื้นทั้งชั้นเป็นลายนี้', 'sm', 'data-v="tileall|"')}</div>`}${up ? chips('ชั้นบนมองลงมาเห็น', 'look', [['', 'เฉพาะพื้นนอกบ้าน'], ['all', 'ทั้งหมด'], ['none', 'ไม่เห็น']], f.look || '') : ''}<p class="mut">ชั้นนี้ปูไว้ ${f.halls.length} ช่อง${up ? ` เห็นจากชั้นบน ${out} ช่อง` : ''}</p>` : '');
+    }
+    if (t === 'roof') {
+      const n = footprint(S.d, f).size; o = `<div class="stack">${b('ed', 'คลุมหลังคาให้ทั้งชั้น', 'main', `data-v="roofall|" ${n ? '' : 'disabled'}`)}</div>${n ? '' : '<p class="mut">วางห้องในชั้นนี้ก่อน เว็บถึงจะคลุมหลังคาให้ได้</p>'}${roofShapes('rshape', E.rshape, E.rmat)}${E.rshape === 'shed' ? chips('ลาดลงไปทาง', 'rdir', SLOPE, E.rdir) : ''}${roofMats('rmat', E.rmat)}<div class="stack">${b('ed', 'วางปล่องไฟ ช่องแสง กันสาด', 'sm', 'data-v="rooftop|"')}</div><p class="mut">เห็นห้องใต้หลังคาได้ เปลี่ยนเป็นทึบหรือซ่อนที่แถบด้านบน</p>${sn}`;
+    }
+    if (['line', 'shape', 'pen'].includes(t)) o += (footprint(S.d, f).size ? `<div class="stack">${b('ed', 'ล้อมผนังรอบบ้านชั้นนี้', 'sm', 'data-v="shell|"')}</div>` : '') + (t === 'shape' ? chips('ทรง', 'shape', names(SHAPES), E.shape) : '') + chips(t === 'shape' ? 'เส้นรอบ' : 'แบบผนัง', 'line', lineList(t === 'shape'), lineNow()) + (t === 'shape' ? fills('fill', E.fill) : '') + (t === 'pen' ? '' : `<div class="grp">${sn}</div>`);
     if (t === 'ground') o = onlyBox('only', only()) + (E.ground === 'rail' ? '<p class="mut">ลากไปตามทาง รางจะอยู่กลางช่องเสมอ</p>' : chips('วิธีระบาย', 'brush', GMODE, E.brush)) + swatch() + (seen().some(a => a.k === 'g' && a.m !== 'rail') ? `<div class="stack">${b('ed', 'จัดพื้นที่แบบเดิมให้ลงช่อง', 'sm', 'data-v="snapland|"')}</div>` : '');
     if (t === 'door') o = chips('ขนาด (1 ช่อง = 5 ฟุต)', 'olen', LENS, olen()) + openPick('open', E.open) + '<p class="mut">บานเปิดไปด้านที่เมาส์อยู่ แตะซ้ำที่เดิมเพื่อสลับบานพับ วางทับของเดิมได้เลย</p>';
     if (t === 'stamp') {
@@ -145,22 +165,22 @@ export function makeEditor({ S, me, own, who, toast, refresh, askText, peers = (
         ${size()}<div class="grp"><h4>หมุนก่อนวาง ${E.srot}°</h4><div class="chips">${b('ed', '↺ 15°', '', 'data-v="spin|345"')}${b('ed', '↻ 15°', '', 'data-v="spin|15"')}${b('ed', '↻ 90°', '', 'data-v="spin|90"')}${E.srot ? b('ed', 'ตรง', '', 'data-v="spin|0"') : ''}</div><p class="mut">กด R หรือ Shift+R ขณะวางก็ได้</p></div><div class="grp">${tick('ssnap', E.ssnap, 'ดูดเข้าตาราง (ครึ่งช่อง)')}${onlyBox('only', only())}</div>`;
     }
     if (t === 'text') o = onlyBox('only', only()) + size();
-    return `<h3>${m[1]}${['build', 'ground', 'decor'].includes(m[0]) ? ' <small>ฟรี</small>' : ''}</h3>${subs.length > 1 ? `<div class="seg">${subs.map(x => `<button data-act="tool" data-v="${x[0]}" aria-pressed="${x[0] === t}">${x[1]}</button>`).join('')}</div>` : ''}<p class="hint">${tool[2]}</p>${o}`;
+    return `<h3>${m[1]}${['build', 'ground', 'decor', 'floor', 'roof'].includes(m[0]) && t !== 'wall' ? ' <small>ฟรี</small>' : ''}</h3>${subs.length > 1 ? `<div class="seg">${subs.map(x => `<button data-act="tool" data-v="${x[0]}" aria-pressed="${x[0] === t}">${x[1]}</button>`).join('')}</div>` : ''}<p class="hint">${tool[2]}</p>${o}`;
   }
   function html() {
     const d = S.d, f = floor(), e = !!me(), ref = refOf(f), here = rooms().filter(r => r.f === f.id && r.cells.length);
     if (!e) S.tool = 'pan'; else if (S.tool === 'pan') S.tool = 'move';
-    if (f.b && S.tool === 'wall') S.tool = 'stair';
+    if (S.tool === 'wall' && (f.b || d.kind === 'mobile')) S.tool = 'line'; if (S.tool === 'roof' && E.roof === 'off') E.roof = 'see';
     if (!(earth() ? UNDER : SURFACE).includes(E.ground)) E.ground = earth() ? 'cave' : 'water';
     E.last[modeOf(S.tool)[0]] = S.tool;
     return `<div class="plan${E.full ? ' full' : ''}${e ? '' : ' view'}">
       <div class="pbar"><div class="floors" role="group" aria-label="ชั้น">${d.floors.map(x => `<button data-act="floor" data-v="${x.id}" aria-pressed="${x.id === f.id}"${x.b ? ' class="dug"' : ''}>${esc(x.name)}</button>`).join('')}</div>${e && d.floors.length < 12 ? `<div class="bg2">${b('floor-add', '+ ชั้นบน')}${b('floor-add', d.kind === 'mobile' ? '+ ใต้ดาดฟ้า' : '+ ใต้ดิน', '', 'data-v="b"')}</div>` : ''}
-        ${ref ? `<button type="button" class="tog" data-act="ed" data-v="ghost|" role="switch" aria-checked="${E.ghost[gkey(f)]}"><i></i>เห็นชั้น${f.b ? 'บน' : 'ล่าง'} (${esc(ref.name)})</button>` : ''}
+        ${ref ? `<button type="button" class="tog" data-act="ed" data-v="ghost|" role="switch" aria-checked="${E.ghost[gkey(f)]}"><i></i>เห็นชั้น${f.b ? 'บน' : 'ล่าง'}</button>` : ''}${hasRoof(d) || S.tool === 'roof' ? roofPick('ed', E.roof) : ''}
         <div class="right">${e ? `<div class="bg2">${b('ed', 'เลิกทำ', '', `data-v="undo|" ${E.undo.length ? '' : 'disabled'} title="Ctrl+Z"`)}${b('ed', 'ทำใหม่', '', `data-v="redo|" ${E.redo.length ? '' : 'disabled'} title="Ctrl+Shift+Z"`)}</div>` : ''}<div class="bg2">${b('ed', '−', '', 'data-v="zoom|out" aria-label="ซูมออก"')}${b('ed', '+', '', 'data-v="zoom|in" aria-label="ซูมเข้า"')}${b('ed', 'พอดีจอ', '', 'data-v="zoom|fit"')}${b('ed', E.full ? 'ย่อกลับ' : 'เต็มจอ', '', 'data-v="full|"')}</div></div></div>
-      <div class="desk">${e ? `<nav class="rail" aria-label="เครื่องมือ">${MODES.map(m => `<button data-act="ed" data-v="mode|${m[0]}" aria-pressed="${modeOf(S.tool) === m}"><svg viewBox="0 0 24 24" aria-hidden="true">${m[2]}</svg>${m[1]}</button>`).join('')}</nav>` : ''}
+      <div class="desk">${e ? `<nav class="rail" aria-label="เครื่องมือ">${MODES.map((m, i) => `<button data-act="ed" data-v="mode|${m[0]}" title="${m[1]} (กด ${(i + 1) % 10})" aria-pressed="${modeOf(S.tool) === m}"><svg viewBox="0 0 24 24" aria-hidden="true">${m[2]}</svg>${m[1]}<kbd>${(i + 1) % 10}</kbd></button>`).join('')}</nav>` : ''}
         <div class="big" id="plan" data-tool="${S.tool}"></div>
         <aside class="pane">${e ? panel() : `<h3>ห้องใน${esc(f.name)}</h3>${here.map(r => `<p class="lg" style="--k:${hue(r)}">${esc(nameOf(r))}</p>`).join('') || '<p class="mut">ยังไม่ได้วางห้อง</p>'}<div class="stack">${b('png', 'บันทึกภาพผัง', 'sm')}</div>`}</aside></div>
-      <p class="foot">1 ช่อง = 5 ฟุต · ล้อเมาส์หรือสองนิ้วเพื่อซูม${e ? ' · กด Space ค้างแล้วขยับเมาส์เพื่อเลื่อน · คลิกขวาเปิดเมนู · ลูกศรขยับ, Shift + ลูกศรปรับขนาดห้อง' : ' · ลากเพื่อเลื่อน'}</p></div>`;
+      <p class="foot">1 ช่อง = 5 ฟุต · ล้อเมาส์หรือสองนิ้วเพื่อซูม${e ? ' · กดเลข 1-9 และ 0 เปลี่ยนโหมด · กด Space ค้างแล้วขยับเมาส์เพื่อเลื่อน · คลิกขวาเปิดเมนู · ลูกศรขยับ, Shift + ลูกศรปรับขนาดห้อง' : ' · ลากเพื่อเลื่อน'}</p></div>`;
   }
 
   /* ---------- มุมมอง ---------- */
@@ -206,7 +226,7 @@ export function makeEditor({ S, me, own, who, toast, refresh, askText, peers = (
     const f = floor(), ref = refOf(f), on = ref && E.ghost[gkey(f)], dark = earth();
     const low = on && !f.b && !ref.b ? `<g opacity=".3">${under((ref.art || []).filter(a => (a.k === 'g' || a.k === 'c') && !isShared(a)))}</g>` : '';
     const q = frameOf(S.d), at4 = `x="${q[0] * C}" y="${q[1] * C}" width="${(q[2] - q[0]) * C}" height="${(q[3] - q[1]) * C}"`;
-    box.innerHTML = `<svg id="svg" role="img" aria-label="ผัง ${esc(f.name)}">${DEFS}<clipPath id="sheet"><rect ${at4}/></clipPath><rect ${at4} fill="${dark ? 'url(#earth)' : PAPER}"/><rect ${at4} fill="url(#grid)" opacity="${dark ? 0.3 : 1}"/><g clip-path="url(#sheet)">${low}${content(S.d, f, { sel: S.sel })}</g><g id="edge"></g>${on ? `<g class="below" pointer-events="none">${blueprint(S.d, ref, { dark })}</g>` : ''}<g id="mk">${marks()}</g><g id="gh"></g><g id="peers" pointer-events="none"></g></svg>`;
+    box.innerHTML = `<svg id="svg" role="img" aria-label="ผัง ${esc(f.name)}">${DEFS}<clipPath id="sheet"><rect ${at4}/></clipPath><rect ${at4} fill="${dark ? 'url(#earth)' : PAPER}"/><rect ${at4} fill="url(#grid)" opacity="${dark ? 0.3 : 1}"/><g clip-path="url(#sheet)">${low}${content(S.d, f, { sel: S.sel, roof: E.roof })}</g><g id="edge"></g>${on ? `<g class="below" pointer-events="none">${blueprint(S.d, ref, { dark })}</g>` : ''}<g id="mk">${marks()}</g><g id="gh"></g><g id="peers" pointer-events="none"></g></svg>`;
     svg = box.firstChild; look();
   }
 
@@ -214,7 +234,7 @@ export function makeEditor({ S, me, own, who, toast, refresh, askText, peers = (
   const cellsIn = (p, q) => { const o = []; for (let y = Math.min(p[1], q[1]); y <= Math.max(p[1], q[1]); y++) for (let x = Math.min(p[0], q[0]); x <= Math.max(p[0], q[0]); x++) o.push(`${x},${y}`); return o; };
   const near = n => Math.round(E.snap ? Math.round(n / 5) * 5 : n);
   const inReach = p => p.every(n => Math.abs(n) < R.REACH * 10);
-  const add = a => { if (!inReach(a.p)) return toast('ไกลเกินขอบกระดาน (250 ช่องจากจุดกลาง)', true); const n = { id: R.nid(), ...a }; if (isOpen(n)) n.o = 1; else if (a.k !== 'l') n.o = only() ? 1 : 0; const h = isShared(n) ? baseOf(S.d, floor()) : floor(); h.art = h.art || []; if (h.art.length >= 800) return toast('ชั้นนี้มีภาพวาดครบ 800 ชิ้นแล้ว', true); h.art.push(n); return n.id; };
+  const add = a => { if (!inReach(a.p)) return toast('ไกลเกินขอบกระดาน (250 ช่องจากจุดกลาง)', true); const n = { id: R.nid(), ...a }; if (isOpen(n)) n.o = 1; else if (a.k !== 'l' && a.k !== 'r') n.o = only() ? 1 : 0; const h = isShared(n) ? baseOf(S.d, floor()) : floor(); h.art = h.art || []; if (h.art.length >= 800) return toast('ชั้นนี้มีภาพวาดครบ 800 ชิ้นแล้ว', true); h.art.push(n); return n.id; };
   /** ของตกแต่งและข้อความวางตรงไหนก็ได้ ถ้าติ๊กดูดเข้าตารางจะลงทุกครึ่งช่อง */
   const spot1 = n => (E.ssnap ? Math.round(n / 5) * 5 : Math.round(n * 10) / 10);
   /** ระบายพื้นที่ลงช่อง: ของที่ตามไปทุกชั้นเก็บที่ชั้นหลัก / ลบ = ลบทั้งสองแบบ */
@@ -223,7 +243,9 @@ export function makeEditor({ S, me, own, who, toast, refresh, askText, peers = (
     if (!m) { f.art = paintLand(f.art || [], cells, '', null, R.nid); if (h !== f) h.art = paintLand(h.art || [], cells, '', 0, R.nid); return; }
     if (o) f.art = paintLand(f.art || [], cells, m, 1, R.nid); else { f.art = paintLand(f.art || [], cells, '', 1, R.nid); h.art = paintLand(h.art || [], cells, m, 0, R.nid); }
   }
-  const topArt = (x, y) => { const L = seen(), t = 30 / E.view.z * 1.4, pick = ks => [...L.filter(a => a.k === 's' && isFlat(a.m)), ...L.filter(a => !(a.k === 's' && isFlat(a.m)))].reverse().find(a => ks.includes(a.k) && hits(a, x, y, Math.max(2, t))); return { hi: pick('stl'), lo: pick('g') || [...L].reverse().find(a => a.k === 'l' && a.f && hits({ ...a, k: 'g', z: 1 }, x, y)) }; };
+/** สิ่งที่อยู่ตรงจุดนั้น: หลังคาแบบโปร่งแตะได้ที่ขอบ จะได้ไม่บังห้องข้างใต้ */
+  const roofAt = (x, y, tol = 0) => { const L = art().filter(a => a.k === 'r' && hits(a, x, y)).reverse(); return tol ? L.find(a => { const b = boxOf(a); return Math.min(x - b[0], b[2] - x, y - b[1], b[3] - y) <= tol; }) : L[0]; };
+  const topArt = (x, y) => { const L = seen().filter(a => E.roof !== 'off' || !isTop(a)), t = Math.max(2, 42 / E.view.z), rank = a => (isTop(a) ? 2 : a.k === 's' && isFlat(a.m) ? 0 : 1), hi = L.filter(a => 'stl'.includes(a.k)).sort((a, b) => rank(a) - rank(b)).reverse().find(a => hits(a, x, y, t)), up = E.roof === 'full' ? roofAt(x, y) : E.roof === 'see' ? roofAt(x, y, t) : null; return { hi: hi && (isTop(hi) || E.roof !== 'full') ? hi : up || hi, lo: L.find(a => a.k === 'g' && hits(a, x, y, t)) || [...L].reverse().find(a => a.k === 'l' && a.f && hits({ ...a, k: 'g', z: 1 }, x, y)) }; };
   function wire() {
     box = document.querySelector('#plan'); if (!box) return;
     W = box.clientWidth; H = box.clientHeight;
@@ -234,7 +256,7 @@ export function makeEditor({ S, me, own, who, toast, refresh, askText, peers = (
     const ptr = new Map(); let op = null, pinch = null, last = null; box.onpointerleave = () => { last = null; onPoint(null); if (['door', 'stamp'].includes(S.tool) && !op) ghost(''); };
     const pan = p => { const v = { ...E.view }; return { move: q => { E.view.x = v.x - (q.px - p.px) / v.z; E.view.y = v.y - (q.py - p.py) / v.z; look(); }, up() {} }; };
     const rectOp = (p, color, fn) => { let q = p; const show = () => { const x = Math.min(p.c[0], q.c[0]), y = Math.min(p.c[1], q.c[1]), w = Math.abs(p.c[0] - q.c[0]) + 1, h = Math.abs(p.c[1] - q.c[1]) + 1; ghost(`<rect x="${x * C}" y="${y * C}" width="${w * C}" height="${h * C}" fill="${color}" fill-opacity=".3" stroke="${color}" stroke-width="2"/><text x="${(x + w / 2) * C}" y="${y * C - 6}" font-size="15" font-weight="700" text-anchor="middle" fill="${color}">${w}×${h}</text>`); }; show(); return { move: n => { q = n; show(); }, up: () => { const cs = Math.abs(p.c[0] - q.c[0]) * Math.abs(p.c[1] - q.c[1]) > 2500 ? null : cellsIn(p.c, q.c); if (!cs) { ghost(''); return toast('ลากกรอบใหญ่เกินไป แบ่งวาดทีละส่วน', true); } if (cs.some(c => c.split(',').some(v => Math.abs(v) >= R.REACH))) { ghost(''); return toast('ไกลเกินขอบกระดาน', true); } fn(cs, p, q); } }; };
-    const show = a => ghost(under([a]) + over([a]).join(''));
+    const show = a => ghost(a.k === 'r' ? `<g opacity=".85">${roofSvg(a)}</g>` : under([a]) + over([a]).join(''));
 
     /** ภาพตัวอย่างประตูหน้าต่างที่ดูดเข้าผนังแล้ว ไม่มีผนังใกล้ ๆ ก็ลอยจาง ๆ ตามเมาส์ */
     const reach = () => Math.max(0.9, Math.min(3, 26 / E.view.z));
@@ -268,10 +290,10 @@ export function makeEditor({ S, me, own, who, toast, refresh, askText, peers = (
             why = L.resizeWhy(S.d, f, rs, q, capOf(rs)); const col = why ? '#cf3f3f' : '#0c5a6d', [w, h] = [q[2] - q[0], q[3] - q[1]]; ghost(`<rect x="${q[0] * C}" y="${q[1] * C}" width="${w * C}" height="${h * C}" fill="${col}" fill-opacity=".28" stroke="${col}" stroke-width="2.5"/><text x="${(q[0] + w / 2) * C}" y="${q[1] * C - 8}" font-size="${13 * Math.max(1, C / E.view.z)}" font-weight="700" text-anchor="middle" fill="${col}" stroke="${PAPER}" stroke-width="4" paint-order="stroke">${w}×${h}${why ? ' ' + esc(why) : ` (${w * h}/${capOf(rs)} ช่อง)`}</text>`); },
             up: () => commit(() => { if (q.join() !== o.join()) deny(L.resizeRoom(S.d, f, rs, q, capOf(rs)) + (why.startsWith('ได้ไม่เกิน') && !rs.key && rs.size !== 'vast' ? ' ขยายห้องได้ที่แท็บห้อง' : '')); }) };
         }
-        const { hi, lo } = topArt(...p.u), room = !hi && hit && hit.kind !== 'walls' && own(hit.r) ? hit.r : null, sr = !hi && !room ? L.stairAt(S.d, f, p.c.join(',')) : null, g = hi || (room || sr ? null : lo); E.st = '';
+        const top0 = topArt(...p.u), held = a && a.k === 'r' && hits(a, ...p.u) ? a : null, hi = held || top0.hi, { lo } = top0, room = !hi && hit && hit.kind !== 'walls' && own(hit.r) ? hit.r : null, sr = !hi && !room ? L.stairAt(S.d, f, p.c.join(',')) : null, g = hi || (room || sr ? null : lo); E.st = '';
         if (sr) { E.st = p.c.join(','); E.art = ''; S.sel = ''; let dx = 0, dy = 0; return { move: q => { dx = q.c[0] - p.c[0]; dy = q.c[1] - p.c[1]; ghost(sr.cells.map(c => { const [x, y] = c.split(',').map(Number); return `<rect x="${(x + dx) * C}" y="${(y + dy) * C}" width="${C}" height="${C}" fill="#a5620c" fill-opacity=".45"/>`; }).join('')); }, up: () => (dx || dy ? commit(() => nudgeStair(sr, dx, dy)) : refresh()) }; }
         if (g && isOpen(g)) { E.art = g.id; S.sel = ''; let n = null, went = false; return { move: q => { if (!went && Math.hypot(q.px - p.px, q.py - p.py) < 4) return; went = true; n = snapOpen(S.d, f, [q.x, q.y], g.m, g.w, { h: g.h, reach: reach() }); seeOpen(q, n, g.m, g.w); }, up: () => (went && n ? commit(() => fitOpen(g, n)) : refresh()) }; }
-        if (g) { E.art = g.id; S.sel = ''; let d = [0, 0], went = false; return { move: q => { d = g.k === 's' || g.k === 't' ? [0, 1].map(i => Math.round((spot1(g.p[i] + q.u[i] - p.u[i]) - g.p[i]) * 10) / 10) : [near(q.u[0] - p.u[0]), near(q.u[1] - p.u[1])]; went = true; show({ ...g, p: g.p.map((v, i) => v + d[i % 2]) }); }, up: () => (went && (d[0] || d[1]) ? commit(() => { const n = g.p.map((v, i) => Math.round((v + d[i % 2]) * 10) / 10); if (inReach(n)) { if (g.k === 'l') for (const w of onLine(homeOf(g), g)) w.p = w.p.map((v, i) => v + d[i % 2]); g.p = n; delete g.a; } }) : refresh()) }; }
+        if (g) { E.art = g.id; S.sel = ''; let d = [0, 0], went = false; return { move: q => { d = g.k === 's' || g.k === 't' ? [0, 1].map(i => Math.round((spot1(g.p[i] + q.u[i] - p.u[i]) - g.p[i]) * 10) / 10) : [near(q.u[0] - p.u[0]), near(q.u[1] - p.u[1])]; went = true; show({ ...g, p: g.p.map((v, i) => v + d[i % 2]) }); }, up: () => (went && (d[0] || d[1]) ? commit(() => { const n = g.p.map((v, i) => Math.round((v + d[i % 2]) * 10) / 10); if (inReach(n)) { if (g.k === 'l') for (const w of onLine(homeOf(g), g)) w.p = w.p.map((v, i) => v + d[i % 2]); g.p = n; delete g.a; } }) : (held && !went && (() => { const n = top0.hi !== held && top0.hi; E.art = n ? n.id : ''; if (!n && hit && hit.kind !== 'walls' && own(hit.r)) S.sel = hit.r.id; })(), refresh())) }; }
         if (room) { E.art = ''; S.sel = room.id; let dx = 0, dy = 0; return { move: q => { dx = q.c[0] - p.c[0]; dy = q.c[1] - p.c[1]; const to = room.cells.map(c => { const [x, y] = c.split(',').map(Number); return `${x + dx},${y + dy}`; }), bad = !!L.blocker(S.d, f, to, room); ghost(room.cells.map(c => { const [x, y] = c.split(',').map(Number); return `<rect x="${(x + dx) * C}" y="${(y + dy) * C}" width="${C}" height="${C}" fill="${bad ? '#cf3f3f' : '#0c5a6d'}" fill-opacity=".35"/>`; }).join('')); }, up: () => (dx || dy ? commit(() => shift(room, dx, dy)) : refresh()) }; }
         const o = pan(p), had = E.art || S.sel; E.art = ''; S.sel = ''; return { move: o.move, up: () => had && refresh() };
       }
@@ -291,7 +313,22 @@ export function makeEditor({ S, me, own, who, toast, refresh, askText, peers = (
         }));
       }
       if (t === 'wall') return rectOp(p, '#4a5d63', cs => commit(() => { const n = cs.filter(c => !occ.has(c)); S.d.walls.push(...n.map(c => ({ o: me(), f: f.id, c }))); clean(f, n); }));
-      if (t === 'hall') return rectOp(p, '#0c5a6d', cs => commit(() => { const n = cs.filter(c => !occ.has(c)); clean(f, n); f.halls.push(...n); layTile(f, n, E.tile); }));
+      if (t === 'hall') {
+        const how = E.how, del = E.pave === '0', c0 = p.c.join(','), st = new Set(f.stairs.map(c => c.split(',', 2).join(','))), H = new Set(f.halls);
+        const put = cs => commit(() => { const x = new Set(cs); if (del) { f.halls = f.halls.filter(c => !x.has(c)); trimTiles(f); return; } const n = [...x].filter(c => !occ.has(c) && !st.has(c)); f.halls.push(...n.filter(c => !H.has(c))); layTile(f, n, E.tile); });
+        const tap = () => { // แตะห้อง = เปลี่ยนลายพื้นห้อง
+          const x = hit && hit.kind !== 'walls' ? hit.r : null; if (!x) return false; if (x.key) toast('Special Facility ใช้สีตามประเภทห้อง เปลี่ยนลายพื้นได้เฉพาะ Basic Facility', true); else if (own(x)) commit(() => setTx(x, del ? '' : E.tile)); return true; };
+        if (how === 'fill') return { move() {}, up: () => { if (tap()) return; if (H.has(c0)) { const g = [...patch(f, c0, tileMap(f))]; return put(g); } if (del) return toast('ตรงนี้ไม่มีพื้นที่ปูไว้', true); const g = bucket(S.d, f, c0, frameOf(S.d)); if (!g) return toast('บริเวณนี้ไม่มีผนังล้อมรอบ ลากกรอบหรือใช้แปรงปูแทน', true); put(g); } };
+        if (how === 'rect') { const o = rectOp(p, del ? '#cf5656' : '#0c5a6d', put); let far = false; return { move: q => { if (q.c.join() !== p.c.join()) far = true; o.move(q); }, up: () => { if (!far && tap()) return ghost(''); o.up(); } }; }
+        const at = q => [q.u[0] / 10, q.u[1] / 10], S1 = strokeCells(at(p), at(p), +how), ok = c => c.split(',').every(v => Math.abs(v) < R.REACH) && !occ.has(c) && !st.has(c); let l = at(p), far = false;
+        const see = () => ghost([...S1].filter(ok).map(k => { const [x, y] = k.split(','); return `<rect x="${x * C}" y="${y * C}" width="${C}" height="${C}" fill="${del ? '#cf5656' : E.tile ? `url(#t-${E.tile})` : '#cfd9d2'}" fill-opacity="${del ? 0.4 : 0.9}" stroke="${del ? '#cf5656' : '#0c5a6d'}" stroke-opacity=".35"/>`; }).join('')); see();
+        return { move: q => { const n = at(q); if (q.c.join() !== p.c.join()) far = true; strokeCells(l, n, +how).forEach(c => S1.add(c)); l = n; see(); }, up: () => { if (!far && tap()) return ghost(''); put([...S1].filter(ok)); } };
+      }
+      if (t === 'roof') {
+        const a = [near(p.u[0]), near(p.u[1])]; let b = a; const mk = () => { const q = [Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[0], b[0]), Math.max(a[1], b[1])]; return { k: 'r', m: E.rmat, y: E.rshape, r: E.rshape === 'shed' ? +E.rdir : E.rshape === 'gable' && q[3] - q[1] > q[2] - q[0] ? 90 : 0, p: q }; };
+        return { move: q => { b = [near(q.u[0]), near(q.u[1])]; if (b[0] === a[0] || b[1] === a[1]) return ghost(''); const k = Math.max(1, C / E.view.z); show(mk()); svg.querySelector('#gh').insertAdjacentHTML('beforeend', `<text x="${((a[0] + b[0]) / 2) * U}" y="${Math.min(a[1], b[1]) * U - 8 * k}" font-size="${14 * k}" font-weight="700" text-anchor="middle" fill="${INKY}" stroke="${PAPER}" stroke-width="${4 * k}" paint-order="stroke">${Math.abs(b[0] - a[0]) / 10}×${Math.abs(b[1] - a[1]) / 10}</text>`); },
+          up: () => { ghost(''); if (Math.abs(b[0] - a[0]) >= 5 && Math.abs(b[1] - a[1]) >= 5) return commit(() => { add(mk()); }); const x = roofAt(...p.u); if (x) { S.tool = 'move'; E.art = x.id; S.sel = ''; return refresh(); } toast('ลากให้ได้ขนาดหลังคาที่ต้องการ', true); } };
+      }
       if (t === 'stair') return rectOp(p, '#a5620c', (cs, a, b) => commit(() => {
         const old = cs.length === 1 && L.stairAt(S.d, f, cs[0]); void a; void b;
         if (old) { // แตะบันไดเดิม = หมุนทุกชั้นที่เชื่อมกัน
@@ -316,9 +353,9 @@ export function makeEditor({ S, me, own, who, toast, refresh, askText, peers = (
       }
       if (t === 'line') {
         const a = [near(p.u[0]), near(p.u[1])]; let b = a;
-        return { move: q => { b = [near(q.u[0]), near(q.u[1])]; show({ k: 'l', m: E.line, p: [...a, ...b] }); }, up: () => { if (a.join() === b.join()) return ghost(''); commit(() => {
-          const L = art().at(-1), n = L && L.k === 'l' && !L.z && !L.s && L.m === E.line ? L.p.length : 0;
-          if (n && n < 590 && L.p[n - 2] === a[0] && L.p[n - 1] === a[1]) { if (L.p[0] === b[0] && L.p[1] === b[1] && n >= 6) L.z = 1; else L.p.push(...b); } else add({ k: 'l', m: E.line, p: [...a, ...b] });
+        return { move: q => { b = [near(q.u[0]), near(q.u[1])]; show({ k: 'l', m: lineNow(), p: [...a, ...b] }); }, up: () => { if (a.join() === b.join()) return ghost(''); commit(() => {
+          const L = art().at(-1), n = L && L.k === 'l' && !L.z && !L.s && L.m === lineNow() ? L.p.length : 0;
+          if (n && n < 590 && L.p[n - 2] === a[0] && L.p[n - 1] === a[1]) { if (L.p[0] === b[0] && L.p[1] === b[1] && n >= 6) L.z = 1; else L.p.push(...b); } else add({ k: 'l', m: lineNow(), p: [...a, ...b] });
         }); } };
       }
       if (t === 'ground' && E.ground === 'rail') { // ราง: จุดอยู่กลางช่องเสมอ
@@ -334,7 +371,7 @@ export function makeEditor({ S, me, own, who, toast, refresh, askText, peers = (
           up: () => commit(() => lay([...S1].filter(ok), m)) };
       }
       if (t === 'pen') {
-        const P = [p.u.map(Math.round)], mk = (pts, z) => ({ k: 'l', m: E.line, p: pts.flat(), s: 1, ...(z ? { z: 1 } : {}) });
+        const P = [p.u.map(Math.round)], mk = (pts, z) => ({ k: 'l', m: lineNow(), p: pts.flat(), s: 1, ...(z ? { z: 1 } : {}) });
         return { move: q => { const n = q.u.map(Math.round), l = P.at(-1); if (Math.hypot(n[0] - l[0], n[1] - l[1]) < 2) return; P.push(n); show(mk(P)); }, up: () => {
           let pts = thin(P, 1.2); for (let k = 2; pts.length > 280; k *= 1.6) pts = thin(P, k);
           const [a, b] = [P[0], P.at(-1)], loop = P.length > 8 && Math.hypot(a[0] - b[0], a[1] - b[1]) < 9;
@@ -344,7 +381,7 @@ export function makeEditor({ S, me, own, who, toast, refresh, askText, peers = (
         } };
       }
       if (t === 'shape') {
-        const a = [near(p.u[0]), near(p.u[1])], mk = b => ({ k: 'l', m: E.line, z: 1, ...(E.fill ? { f: E.fill } : {}), p: shapePts(E.shape, Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.abs(b[0] - a[0]), Math.abs(b[1] - a[1])) });
+        const a = [near(p.u[0]), near(p.u[1])], mk = b => ({ k: 'l', m: lineNow(), z: 1, ...(E.fill ? { f: E.fill } : {}), p: shapePts(E.shape, Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.abs(b[0] - a[0]), Math.abs(b[1] - a[1])) });
         const [dw, dh] = SHAPES[E.shape][2]; let b = null;
         const size = b2 => `<text x="${(a[0] + b2[0]) / 2 * U}" y="${Math.min(a[1], b2[1]) * U - 8}" font-size="15" font-weight="700" text-anchor="middle" fill="#0c5a6d">${Math.abs(b2[0] - a[0]) / 10}×${Math.abs(b2[1] - a[1]) / 10}</text>`;
         return { move: q => { b = [near(q.u[0]), near(q.u[1])]; const s = mk(b); ghost(under([s]) + over([s]).join('') + size(b)); }, up: () => commit(() => { if (!b || Math.abs(b[0] - a[0]) < 10 || Math.abs(b[1] - a[1]) < 10) b = [a[0] + dw * 10, a[1] + dh * 10]; add(mk(b)); }) };
@@ -408,7 +445,7 @@ export function makeEditor({ S, me, own, who, toast, refresh, askText, peers = (
     S.tool = 'move'; E.art = ''; S.sel = ''; E.st = '';
     const a = hi || (!room && !st && lo);
     if (a && isOpen(a)) { E.art = a.id; refresh(); return menu(e, artName(a), [['สลับด้านที่เปิด', () => DO.oturn('side')], ['สลับบานพับ', () => DO.oturn('hinge')], ['ลบ', () => DO.sel('del'), 'danger']]); }
-    if (a) { E.art = a.id; refresh(); return menu(e, artName(a), [a.k === 't' ? ['แก้ข้อความ', () => DO.sel('retext')] : ['หมุน', () => DO.sel('rot')], ['ทำสำเนา', () => DO.sel('dup')], ['ไว้บนสุด', () => DO.sel('front')], ['ไว้ล่างสุด', () => DO.sel('back')], room && [`เลือกห้อง ${nameOf(room)}`, () => { E.art = ''; S.sel = room.id; refresh(); }], ['ลบ', () => DO.sel('del'), 'danger']]); }
+    if (a) { E.art = a.id; refresh(); return menu(e, artName(a), [a.k === 't' ? ['แก้ข้อความ', () => DO.sel('retext')] : a.k !== 'r' || ROOFS[a.y][1] > 1 ? ['หมุน', () => DO.sel('rot')] : null, ['ทำสำเนา', () => DO.sel('dup')], ['ไว้บนสุด', () => DO.sel('front')], ['ไว้ล่างสุด', () => DO.sel('back')], room && [`เลือกห้อง ${nameOf(room)}`, () => { E.art = ''; S.sel = room.id; refresh(); }], ['ลบ', () => DO.sel('del'), 'danger']]); }
     if (room) { S.sel = room.id; refresh(); return menu(e, nameOf(room), [['แก้รูปห้อง', () => { S.sel = room.id; S.tool = 'draw'; refresh(); }], ['จัดของในห้อง', () => deco(room, true)], ['เอาของที่เว็บจัดออก', () => deco(room, false)], ...S.d.floors.filter(x => x !== f).map(x => [`ย้ายไป${x.name}`, () => toFloor(room, x.id)]), ['เก็บออกจากผัง', () => DO.unplace(room.id), 'danger']]); }
     if (st) { E.st = p.c.join(','); refresh(); return menu(e, 'บันได', [['หมุน', () => DO.strot()], !st.up && S.d.floors[S.d.floors.indexOf(f) + 1] && ['เชื่อมขึ้นชั้นบน', () => DO.stlink('up')], !st.down && S.d.floors[S.d.floors.indexOf(f) - 1] && ['เชื่อมลงชั้นล่าง', () => DO.stlink('down')], ['ลบบันไดทุกชั้นที่เชื่อมกัน', () => DO.stdel(), 'danger']]); }
     refresh(); const wait = rooms().filter(r => own(r) && !r.cells.length && !(r.key && ROOM[r.key].noplan)).slice(0, 8);
@@ -425,7 +462,7 @@ export function makeEditor({ S, me, own, who, toast, refresh, askText, peers = (
   const turn = (a, fn) => { const b = boxOf(a), cx = (b[0] + b[2]) / 2, cy = (b[1] + b[3]) / 2; a.p = pairs(a.p).flatMap(([x, y]) => fn(x - cx, y - cy).map((v, i) => Math.round(v + (i ? cy : cx)))); };
   const SEL = {
     r15: a => { a.r = ((a.r || 0) + 15) % 360; }, l15: a => { a.r = ((a.r || 0) + 345) % 360; },
-    rot: a => { if (a.k === 's') a.r = ((a.r || 0) + 90) % 360; else if (a.k !== 't') turn(a, (x, y) => [-y, x]); },
+    rot: a => { if (a.k === 'r') a.r = a.y === 'gable' ? (a.r % 180 ? 0 : 90) : ((a.r || 0) + 90) % 360; else if (a.k === 's') a.r = ((a.r || 0) + 90) % 360; else if (a.k !== 't') turn(a, (x, y) => [-y, x]); },
     flip: a => { if (a.k === 's') { if (a.h) delete a.h; else a.h = 1; } else if (a.k !== 't') turn(a, (x, y) => [-x, y]); },
     big: a => Object.assign(a, resize(a, boxOf(a), 1.2, 1.2)), small: a => Object.assign(a, resize(a, boxOf(a), 1 / 1.2, 1 / 1.2)),
     dup: a => { const n = JSON.parse(JSON.stringify(a)); n.id = R.nid(); n.p = n.p.map(v => v + 10); homeOf(a).art.push(n); E.art = n.id; },
@@ -442,7 +479,19 @@ export function makeEditor({ S, me, own, who, toast, refresh, askText, peers = (
     full: () => { E.full = !E.full; document.body.classList.toggle('nofull', E.full); refresh(); },
     zoom: v => { if (v === 'fit') { fit(); paint(); } else { zoom(v === 'in' ? 1.35 : 1 / 1.35); paint(); } },
     sel: k => { const a = picked(); if (!a) return; if (k === 'retext') return askText(a.t, v => commit(() => { a.t = v; })); commit(() => { delete a.a; SEL[k](a); }); },
-    aline: k => commit(() => { picked().m = k; }), aground: k => commit(() => { picked().m = k; }), afill: k => commit(() => { if (k) picked().f = k; else delete picked().f; }),
+    aline: k => commit(() => { const a = picked(); a.m = k; if (k === 'none' && !a.f) a.f = 'plain'; }), aground: k => commit(() => { picked().m = k; }), afill: k => commit(() => { const a = picked(); if (k) a.f = k; else { delete a.f; if (a.m === 'none') a.m = 'wall'; } }),
+    look: k => commit(() => { if (k) floor().look = k; else delete floor().look; }),
+    line: k => { E.line = k; if (k === 'none' && !E.fill) E.fill = 'plain'; refresh(); }, fill: k => { E.fill = k; if (!k && E.line === 'none') E.line = 'wall'; refresh(); },
+    ry: k => commit(() => { const a = picked(); a.y = k; if (k !== 'shed') a.r = k === 'gable' && a.p[3] - a.p[1] > a.p[2] - a.p[0] ? 90 : 0; }), rm: k => commit(() => { picked().m = k; }), rturn: k => commit(() => { picked().r = +k; }),
+    rooftop: () => { S.tool = 'stamp'; E.cat = 'หลังคา'; S.dq = ''; E.stamp = 'skylight'; if (E.roof === 'off') E.roof = 'see'; top(); refresh(); },
+    /** หลังคาคลุมทุกส่วนของบ้านที่ไม่มีชั้นบนทับอยู่ */
+    roofall: () => { let n = 0; commit(() => {
+      const f = floor(), i = S.d.floors.indexOf(f), up = f.b ? new Set() : new Set(S.d.floors.slice(i + 1).flatMap(g => [...built(S.d, g)])), cells = [...footprint(S.d, f)].filter(c => !up.has(c)), e = 3;
+      f.art = art().filter(a => !(a.k === 'r' && a.a)); // กดซ้ำ = เปลี่ยนชุดเดิมที่เว็บคลุมให้
+      for (const [x0, y0, x1, y1] of slabs(cells)) { const w = x1 - x0, h = y1 - y0; if (add({ k: 'r', a: 1, m: E.rmat, y: E.rshape, r: E.rshape === 'shed' ? +E.rdir : E.rshape === 'gable' && h > w ? 90 : 0, p: [x0 * 10 - e, y0 * 10 - e, x1 * 10 + e, y1 * 10 + e] })) n++; }
+    }); toast(n ? 'คลุมหลังคาแล้ว เปลี่ยนทรงหรือวัสดุแล้วกดอีกครั้งเพื่อเปลี่ยนทั้งชุด' : 'ชั้นนี้มีชั้นบนทับอยู่ทั้งหมด ไปคลุมที่ชั้นบนสุดแทน', !n); },
+    /** ผนังตามแนวนอกของบ้าน */
+    shell: () => { let n = 0; commit(() => { const m = lineNow() === 'none' ? 'wall' : lineNow(); for (const q of loops(footprint(S.d, floor()))) { const old = art().find(a => a.k === 'l' && a.z && a.p.join() === q.join()); if (old) old.m = m; else add({ k: 'l', m, p: q, z: 1 }); n++; } }); toast(`ล้อมผนังแล้ว ${n} แนว ใส่ประตูได้ที่โหมดประตู/หน้าต่าง`); },
     mode: k => { const m = MODES.find(x => x[0] === k); S.tool = k === 'room' && S.sel ? 'draw' : E.last[k] || (k === 'room' ? (rooms().some(r => own(r) && r.cells.length) ? 'draw' : 'arr') : k === 'ground' ? (mine4() ? 'ground' : 'scene') : m[3][0][0]); E.art = ''; if (k !== 'room' && k !== 'select') S.sel = ''; top(); refresh(); },
     ghost: () => { const k = gkey(floor()); E.ghost[k] = !E.ghost[k]; refresh(); },
     trim: () => { const g = groundOf(S.d), b = used(S.d, S.d.floors, 1); if (!b) return toast('ผังยังว่างอยู่', true); const c = used(S.d), land = used({ ...S.d, basics: [], specials: [], walls: [], floors: S.d.floors.map(f => ({ ...f, halls: [], stairs: [], art: (f.art || []).filter(a => a.k === 'c') })) });
@@ -471,7 +520,7 @@ export function makeEditor({ S, me, own, who, toast, refresh, askText, peers = (
   function nudge([dx, dy], big) {
     const a = picked(), r = find(S.sel), st = stairNow();
     if (a && isOpen(a)) commit(() => { const t = ((a.r || 0) * Math.PI) / 180; reOpen(a, { along: Math.sign(Math.round((dx * Math.cos(t) + dy * Math.sin(t)) * 10)) * 0.5 }); });
-    else if (a) commit(() => { const k = big ? 10 : a.k === 's' || a.k === 't' ? 1 : 2, n = a.p.map((v, i) => Math.round((v + (i % 2 ? dy : dx) * k) * 10) / 10); if (inReach(n)) { a.p = n; delete a.a; } });
+    else if (a) commit(() => { const k = big ? 10 : a.k === 's' || a.k === 't' ? 1 : 2, n = a.p.map((v, i) => Math.round((v + (i % 2 ? dy : dx) * (a.k === 'r' ? 5 : k)) * 10) / 10); if (inReach(n)) { a.p = n; delete a.a; } });
     else if (r && r.f === floor().id && r.cells.length && own(r)) { const q = big && L.rectOf(r); if (big && !q) return false; commit(() => (big ? deny(L.resizeRoom(S.d, floor(), r, [q[0], q[1], q[2] + dx, q[3] + dy], capOf(r))) : shift(r, dx, dy))); } else if (st) commit(() => nudgeStair(st, dx, dy)); else return false;
     return true;
   }
@@ -482,7 +531,7 @@ export function makeEditor({ S, me, own, who, toast, refresh, askText, peers = (
     if (e.key === 'Escape' && E.full) return DO.full();
     if (!me()) return;
     if (e.code === 'Space' && document.querySelector('#plan:hover')) { e.preventDefault(); E.space = true; box?.classList.add('grab'); }
-    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') { e.preventDefault(); e.shiftKey ? DO.redo() : DO.undo(); } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'y') { e.preventDefault(); DO.redo(); } else if (S.tool === 'move' && e.target.tagName !== 'SELECT' && ARROW[e.key] && nudge(ARROW[e.key], e.shiftKey)) e.preventDefault(); else if ((e.key === 'Delete' || e.key === 'Backspace') && S.tool === 'move' && picked()) { e.preventDefault(); act('sel|del'); } else if (e.code === 'KeyR' && !e.ctrlKey && !e.metaKey && (S.tool === 'stamp' || (S.tool === 'move' && picked()?.k === 's' && !isOpen(picked())))) { e.preventDefault(); const d = e.shiftKey ? 345 : 15; if (S.tool === 'stamp') { E.srot = (E.srot + d) % 360; if (last0) box?.onpointermove?.(last0); refresh(); } else commit(() => { const a = picked(); a.r = ((a.r || 0) + d) % 360; delete a.a; }); }
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') { e.preventDefault(); e.shiftKey ? DO.redo() : DO.undo(); } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'y') { e.preventDefault(); DO.redo(); } else if (S.tool === 'move' && e.target.tagName !== 'SELECT' && ARROW[e.key] && nudge(ARROW[e.key], e.shiftKey)) e.preventDefault(); else if (!e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey && /^(Digit|Numpad)\d$/.test(e.code)) { const m = MODES[(+e.code.at(-1) + 9) % 10]; e.preventDefault(); DO.mode(m[0]); } else if ((e.key === 'Delete' || e.key === 'Backspace') && S.tool === 'move' && picked()) { e.preventDefault(); act('sel|del'); } else if (e.code === 'KeyR' && !e.ctrlKey && !e.metaKey && (S.tool === 'stamp' || (S.tool === 'move' && picked()?.k === 's' && !isOpen(picked())))) { e.preventDefault(); const d = e.shiftKey ? 345 : 15; if (S.tool === 'stamp') { E.srot = (E.srot + d) % 360; if (last0) box?.onpointermove?.(last0); refresh(); } else commit(() => { const a = picked(); a.r = ((a.r || 0) + d) % 360; delete a.a; }); }
   });
   addEventListener('keyup', e => { if (e.code === 'Space' && E.space) { e.preventDefault(); E.space = false; box?.classList.remove('grab'); } });
   addEventListener('blur', () => { E.space = false; box?.classList.remove('grab'); });

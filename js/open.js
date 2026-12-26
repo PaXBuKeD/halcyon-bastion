@@ -42,7 +42,7 @@ export function snapOpen(doc, f, [x, y], m, w, { h = 0, reach = 0.9 } = {}) {
     const d = s === 'n' ? Math.hypot(x - clamp(x, i, i + 1), y - j) : Math.hypot(x - i, y - clamp(y, j, j + 1)); if (d <= reach && (!best || d < best.d - 1e-6)) best = { d, i, j, s, p, q };
   }
   let line = null;
-  for (const a of f.art || []) if (a.k === 'l') for (const P of runs(a)) {
+  for (const a of f.art || []) if (a.k === 'l' && a.m !== 'none') for (const P of runs(a)) {
     let at = 0; for (let i = 1; i < P.length; i++) {
       const [a0, b0] = [P[i - 1], P[i]], dx = b0[0] - a0[0], dy = b0[1] - a0[1], l = Math.hypot(dx, dy); if (!l) continue;
       const t = clamp(((x * 10 - a0[0]) * dx + (y * 10 - a0[1]) * dy) / (l * l), 0, 1), d = Math.hypot(x * 10 - a0[0] - t * dx, y * 10 - a0[1] - t * dy) / 10;

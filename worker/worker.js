@@ -11,6 +11,7 @@
  */
 
 import { isTile, setTx, trimTiles } from '../js/tiles.js';
+import { isRoof } from '../js/roof.js';
 import { makeLive } from './live.js';
 import { ROOM } from '../js/rooms.js';
 import { PLACE, full } from '../js/places.js';
@@ -55,11 +56,12 @@ const cleanBase = b => ({
 /** ภาพวาดฟรีบนผัง ดูรูปแบบใน js/art.js */
 const dec = (v, a, b) => Math.max(a, Math.min(b, Math.round((Number(v) || 0) * 10) / 10));
 const word = v => (/^[a-z]{1,16}$/.test(v) ? v : '');
-const cleanArt = v => arr(v, 800).filter(withId()).filter(a => ['l', 'g', 's', 't', 'c'].includes(a.k)).map(a => {
+const cleanArt = v => arr(v, 800).filter(withId()).filter(a => ['l', 'g', 's', 't', 'c', 'r'].includes(a.k)).map(a => {
   if (a.k === 'c') { // พื้นที่ลงช่อง: [x, y, ยาว] ต่อแถว
     const q = arr(a.p, 9000), p = []; for (let i = 0; i + 2 < q.length; i += 3) { const x = int(q[i], -REACH, REACH), y = int(q[i + 1], -REACH, REACH); p.push(x, y, int(q[i + 2], 1, REACH - x + 1, 1)); }
     return { id: a.id, k: 'c', m: word(a.m), p, o: a.o ? 1 : 0 };
   }
+  if (a.k === 'r') { const p = arr(a.p, 4).map(n => int(n, -REACH * 10, REACH * 10, 0)); return isRoof(a) && p.length === 4 && p[2] !== p[0] && p[3] !== p[1] ? { id: a.id, k: 'r', m: a.m, y: a.y, r: [90, 180, 270].includes(a.r) ? a.r : 0, p, ...(a.a ? { a: 1 } : {}) } : { p: [] }; }
   const loose = a.k === 's' || a.k === 't', p = arr(a.p, loose ? 2 : 600).map(n => (loose ? dec(n, -REACH * 10, REACH * 10) : int(n, -REACH * 10, REACH * 10, 0))); /* ของตกแต่งวางละเอียดได้ถึง 1/100 ช่อง */ if (p.length % 2) p.pop();
   const o = { id: a.id, k: a.k, p };
   if (a.k !== 't') o.m = word(a.m);
@@ -79,7 +81,7 @@ const cleanFloors = v => {
   const out = arr(v, MAX_FLOORS).filter(f => f && isId(f.id) && !seen.has(f.id) && seen.add(f.id)).map(f => ({
     id: f.id, name: str(f.name, 40).trim() || 'ชั้น', halls: cells(f.halls, 3000), stairs: cleanStairs(f.stairs),
     doors: [...new Set(arr(f.doors, 400).filter(d => /^-?\d{1,3},-?\d{1,3},[nw]$/.test(d)))], art: cleanArt(f.art), ...(f.b ? { b: 1 } : sheet(f.fr)),
-    ...(Array.isArray(f.ht) && f.ht.length ? { ht: cleanTiles(f.ht) } : {}),
+    ...(Array.isArray(f.ht) && f.ht.length ? { ht: cleanTiles(f.ht) } : {}), ...(['all', 'none'].includes(f.look) ? { look: f.look } : {}),
   })).map(f => trimTiles(f)).sort((a, b) => (b.b || 0) - (a.b || 0)); // ชั้นใต้ดินอยู่ก่อนชั้นบนดินเสมอ
   if (out.length && out.every(f => f.b)) bad('no_floor');
   if (JSON.stringify(out).length > 4e5) bad('too_big', 413);

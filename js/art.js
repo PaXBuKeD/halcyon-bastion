@@ -4,7 +4,8 @@
 //   k 'c' พื้นที่แบบลงช่อง (ดู land.js) ใช้แทน k 'g' ที่เป็นพู่กันอิสระ
 //   k 's' ของตกแต่ง { m, p จุดกลาง, w ขนาด, r องศา } ประตูหน้าต่างดู open.js                k 't' ข้อความ { p, w ขนาด, t }
 import { cellsOf, landBox, landMap, outline } from './land.js';
-import { TILE_DEFS } from './tiles.js';
+import { TILE_DEFS, isTile } from './tiles.js';
+import { ROOF_DEFS, isRoof } from './roof.js';
 import { STAMPS, PLANTS, isFlat, halfOf } from './stamps.js';
 export { STAMPS, PLANTS };
 export const C = 28, U = C / 10;
@@ -14,8 +15,10 @@ const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 /* ---------- แบบเส้น ---------- */
 export const LINES = {
   wall: ['กำแพงบ้าน', '#33464d', 0.26], thin: ['ผนังบาง', '#33464d', 0.12], wood: ['ไม้', '#8a5a2e', 0.26], metal: ['เหล็ก', '#64798a', 0.3],
-  brass: ['ทองเหลือง', '#b98328', 0.2], fence: ['รั้ว', '#7a5b3a', 0.1], rope: ['เชือก', '#a08450', 0.1], dash: ['เส้นประ', '#4d666b', 0.09],
+  brass: ['ทองเหลือง', '#b98328', 0.2], fence: ['รั้ว', '#7a5b3a', 0.1], rope: ['เชือก', '#a08450', 0.1], dash: ['เส้นประ', '#4d666b', 0.09], none: ['ไม่มีเส้น', '#4d666b', 0],
 };
+/** พื้นของรูปทรง: ลายเดียวกับพื้นที่ปู เก็บเป็น 't' + ชื่อลาย (twood) ส่วน wood stone เป็นแบบเก่าที่ยังวาดให้ */
+export const fillUrl = f => (!f ? '' : FPAT[f] ? `url(#f-${f})` : f[0] === 't' && isTile(f.slice(1)) ? `url(#t-${f.slice(1)})` : '');
 export const FILLS = { '': ['ไม่มีพื้น'], wood: ['พื้นไม้'], stone: ['พื้นหิน'], metal: ['พื้นเหล็ก'], canvas: ['ผ้าใบ'], plain: ['พื้นเรียบ'] };
 // [ชื่อ, สีพื้น, สีขอบ, สีแถบด้านในริมขอบ (ถ้ามี)] โทนสีน้ำจาง ๆ ให้ห้องเด่นกว่าพื้น
 export const GROUND = {
@@ -63,7 +66,7 @@ const FPAT = {
   plain: [28, '#d5ded9', ''],
 };
 export const EARTH = '#8a7c6b', CARVE = '#54483c';
-export const DEFS = `<defs><pattern id="earth" width="60" height="60" patternUnits="userSpaceOnUse"><rect width="60" height="60" fill="${EARTH}"/><g fill="#7b6d5d"><path d="M8 12l6-4 6 5-4 6-7-1zM38 40l8-3 5 6-6 6-7-3z"/><circle cx="42" cy="12" r="3"/><circle cx="14" cy="44" r="4"/><circle cx="28" cy="28" r="2"/></g><g fill="#9a8c7a"><circle cx="30" cy="8" r="1.6"/><circle cx="52" cy="26" r="2"/><circle cx="26" cy="50" r="1.6"/><circle cx="5" cy="30" r="1.6"/></g></pattern>${Object.entries(PAT).map(([k, s]) => `<pattern id="g-${k}" width="${TILE}" height="${TILE}" patternUnits="userSpaceOnUse"><rect width="${TILE}" height="${TILE}" fill="${GROUND[k][1]}"/>${s}</pattern>`).join('')}${Object.entries(FPAT).map(([k, [n, c, s]]) => `<pattern id="f-${k}" width="${n}" height="${n}" patternUnits="userSpaceOnUse"><rect width="${n}" height="${n}" fill="${c}"/>${s}</pattern>`).join('')}${TILE_DEFS}<pattern id="grid" width="${C * 5}" height="${C * 5}" patternUnits="userSpaceOnUse"><path d="${[1, 2, 3, 4].map(i => `M${i * C} 0V${C * 5}M0 ${i * C}H${C * 5}`).join('')}" stroke="#b9c9c4" stroke-width=".6"/><path d="M0 0V${C * 5}M0 0H${C * 5}" stroke="#a5b8b2" stroke-width="1.4"/></pattern></defs>`;
+export const DEFS = `<defs><pattern id="earth" width="60" height="60" patternUnits="userSpaceOnUse"><rect width="60" height="60" fill="${EARTH}"/><g fill="#7b6d5d"><path d="M8 12l6-4 6 5-4 6-7-1zM38 40l8-3 5 6-6 6-7-3z"/><circle cx="42" cy="12" r="3"/><circle cx="14" cy="44" r="4"/><circle cx="28" cy="28" r="2"/></g><g fill="#9a8c7a"><circle cx="30" cy="8" r="1.6"/><circle cx="52" cy="26" r="2"/><circle cx="26" cy="50" r="1.6"/><circle cx="5" cy="30" r="1.6"/></g></pattern>${Object.entries(PAT).map(([k, s]) => `<pattern id="g-${k}" width="${TILE}" height="${TILE}" patternUnits="userSpaceOnUse"><rect width="${TILE}" height="${TILE}" fill="${GROUND[k][1]}"/>${s}</pattern>`).join('')}${Object.entries(FPAT).map(([k, [n, c, s]]) => `<pattern id="f-${k}" width="${n}" height="${n}" patternUnits="userSpaceOnUse"><rect width="${n}" height="${n}" fill="${c}"/>${s}</pattern>`).join('')}${TILE_DEFS}${ROOF_DEFS}<pattern id="grid" width="${C * 5}" height="${C * 5}" patternUnits="userSpaceOnUse"><path d="${[1, 2, 3, 4].map(i => `M${i * C} 0V${C * 5}M0 ${i * C}H${C * 5}`).join('')}" stroke="#b9c9c4" stroke-width=".6"/><path d="M0 0V${C * 5}M0 0H${C * 5}" stroke="#a5b8b2" stroke-width="1.4"/></pattern></defs>`;
 
 /* ---------- ของตกแต่ง (วาดในกรอบ -50..50) ---------- */
 const o = `stroke="${INK}" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"`;
@@ -135,7 +138,7 @@ export function hits(a, x, y, tol = 3) {
   if (a.k === 'c') return cellsOf(a).includes(`${Math.floor(x / 10)},${Math.floor(y / 10)}`);
   if (a.k === 's' && OPEN[a.m]) { const t = ((a.r || 0) * Math.PI) / 180, dx = x - a.p[0], dy = y - a.p[1]; return Math.abs(dx * Math.cos(t) + dy * Math.sin(t)) <= a.w / 2 && Math.abs(dy * Math.cos(t) - dx * Math.sin(t)) <= Math.max(3, Math.min(6, tol)); }
   if (a.k === 's') { const [w, h] = halfOf(a), t = ((a.r || 0) * Math.PI) / 180, dx = x - a.p[0], dy = y - a.p[1]; return Math.abs(dx * Math.cos(t) + dy * Math.sin(t)) <= Math.max(w, 2.5) && Math.abs(dy * Math.cos(t) - dx * Math.sin(t)) <= Math.max(h, 2.5); }
-  if (a.k === 't') { const b = boxOf(a); return x >= b[0] && x <= b[2] && y >= b[1] && y <= b[3]; }
+  if (a.k === 't' || a.k === 'r') { const b = boxOf(a); return x >= b[0] && x <= b[2] && y >= b[1] && y <= b[3]; }
   const P = pairs(a.p), Q = a.z ? [...P, P[0]] : P, r = a.k === 'g' && !a.z ? a.w / 2 : tol;
   if (P.length === 1) return Math.hypot(x - P[0][0], y - P[0][1]) <= r;
   for (let i = 1; i < Q.length; i++) if (seg(x, y, Q[i - 1], Q[i]) <= r) return true;
@@ -160,7 +163,7 @@ export function path(a) {
 
 /* ---------- ของที่อยู่ทุกชั้น ---------- */
 /** a.o = 1 เฉพาะชั้นนี้, 0 ตามไปทุกชั้น / ภาพเก่าที่ไม่มีช่องนี้: พื้นที่และต้นไม้ตามไป ที่เหลืออยู่เฉพาะชั้น */
-export const isShared = a => a.k !== 'l' && (a.o === undefined ? a.k === 'g' || (a.k === 's' && PLANTS.includes(a.m)) : !a.o);
+export const isShared = a => a.k !== 'l' && a.k !== 'r' && (a.o === undefined ? a.k === 'g' || (a.k === 's' && PLANTS.includes(a.m)) : !a.o);
 export const groundOf = d => d.floors.find(f => !f.b) || d.floors[0];
 /** ชั้นใต้ดินที่เป็นดินจริง (ฐานบนเรือไม่มีดิน ชั้นล่างคือใต้ดาดฟ้า) */
 export const isEarth = (d, f) => !!f.b && d.kind !== 'mobile';
@@ -199,7 +202,7 @@ export function under(art, solid) {
   const free = art.filter(x => x.k === 'g');
   for (const a of [...free.filter(x => x.m !== 'rail'), ...free.filter(x => x.m === 'rail'), ...art.filter(x => x.k === 'l')]) {
     if (a.m === 'rail' && a.k === 'g') lay();
-    if (a.k === 'g' && GROUND[a.m]) { if (a.m !== m) { flush(); m = a.m; } run.push(a); } else if (a.k === 'l' && a.f && FPAT[a.f] && a.p.length > 5) { flush(); lay(); out.push(`<path d="${path({ ...a, z: 1 })}" fill="url(#f-${a.f})"/>`); }
+    if (a.k === 'g' && GROUND[a.m]) { if (a.m !== m) { flush(); m = a.m; } run.push(a); } else if (a.k === 'l' && fillUrl(a.f) && a.p.length > 5) { flush(); lay(); out.push(`<path d="${path({ ...a, z: 1 })}" fill="${fillUrl(a.f)}"${a.m === 'none' ? ' stroke="#33251a" stroke-opacity=".45" stroke-width="1.6" stroke-linejoin="round"' : ''}/>`); }
   }
   lay(); flush(); return out.join('');
 }
@@ -208,6 +211,7 @@ export function over(art) {
   const F = [], L = [], O = [], T = [], once = new Set(); // ประตูหน้าต่างอยู่เหนือเส้นและของเสมอ จะได้เจาะผนังให้เห็น
   for (const a of art) {
     if (a.k === 'l') {
+      if (a.m === 'none') continue; // พื้นล้วน ไม่มีผนัง
       const [, c, w] = LINES[a.m] || LINES.wall, d = path(a), W = w * C, j = 'fill="none" stroke-linejoin="round"';
       if (a.m === 'fence') L.push(`<path d="${d}" ${j} stroke="${c}" stroke-width="${W}"/><path d="${d}" ${j} stroke="${c}" stroke-width="${W * 3.2}" stroke-dasharray="4 ${C / 2 - 4}"/>`);
       else if (a.m === 'rope' || a.m === 'dash') L.push(`<path d="${d}" ${j} stroke="${c}" stroke-width="${W}" stroke-dasharray="${a.m === 'rope' ? '5 3' : '9 8'}"/>`);

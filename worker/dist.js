@@ -4,7 +4,7 @@
 var C = 28;
 var s = 11;
 var rnd = () => (s = s * 16807 % 2147483647) / 2147483647;
-var pick = (L2) => L2[Math.floor(rnd() * L2.length)];
+var pick = (L3) => L3[Math.floor(rnd() * L3.length)];
 var n1 = (v) => +v.toFixed(1);
 function planks(tones, line, grain) {
   const W2 = C * 6, H = C * 3, h = C / 2;
@@ -108,12 +108,74 @@ function setTx(r, k) {
   return r;
 }
 var cell = (c) => c.split(",", 2).join(",");
-function trimTiles(f, L2 = f.ht) {
-  if (!L2) return f;
-  const h = new Set(f.halls), out = L2.filter((t) => h.has(cell(t)));
+function trimTiles(f, L3 = f.ht) {
+  if (!L3) return f;
+  const h = new Set(f.halls), out = L3.filter((t) => h.has(cell(t)));
   if (out.length) f.ht = out;
   else delete f.ht;
   return f;
+}
+
+// js/roof.js
+var U = 2.8;
+var INK = "#2a2524";
+var f1 = (v) => +v.toFixed(1);
+var ROOFS = { gable: ["จั่ว", 2], hip: ["ปั้นหยา", 1], shed: ["เพิงลาด", 4], flat: ["ดาดฟ้า", 1], cone: ["ยอดแหลม", 1], dome: ["โดม", 1] };
+var L = (d, c, w, a = 1) => `<path d="${d}" fill="none" stroke="${c}" stroke-width="${w}"${a < 1 ? ` opacity="${a}"` : ""}/>`;
+var rows = (h, a, b2, line, w, half2 = true) => [0, 1].map((j) => Array.from({ length: Math.round(28 / w) + 1 }, (_, i) => {
+  const x = i * w - (half2 && j ? w / 2 : 0);
+  return `<path d="M${x} ${j * h}h${w}v${f1(h * 0.62)}q${f1(-w / 2)} ${f1(h * 0.62)} ${-w} 0z" fill="${(i + j) % 3 ? a : b2}" stroke="${line}" stroke-width=".9"/>`;
+}).join("")).reverse().join("");
+var ROOFING = {
+  red: ["กระเบื้องแดง", [28, 14, `<rect width="28" height="14" fill="#9c4a34"/>${rows(7, "#b8593f", "#c56a4c", "#7c3524", 7)}`], "#7c3524"],
+  slate: ["หินชนวน", [28, 14, `<rect width="28" height="14" fill="#465a6b"/>${[0, 1].map((j) => [0, 1, 2, 3].map((i) => `<rect x="${i * 9.33 - (j ? 4.67 : 0)}" y="${j * 7}" width="9.33" height="7" fill="${(i + j) % 3 ? "#566d80" : "#64798b"}" stroke="#35464f" stroke-width=".9"/>`).join("")).join("")}`], "#35464f"],
+  shingle: ["แป้นไม้", [28, 14, `<rect width="28" height="14" fill="#7d5a38"/>${[0, 1].map((j) => [0, 1, 2, 3, 4].map((i) => `<rect x="${i * 7 - (j ? 3.5 : 0)}" y="${j * 7}" width="7" height="7" fill="${["#93693f", "#a0764a", "#86603a"][(i * 2 + j) % 3]}" stroke="#5f4226" stroke-width=".9"/>`).join("")).join("")}`], "#5f4226"],
+  thatch: ["ฟาง", [28, 28, `<rect width="28" height="28" fill="#cda75a"/>${Array.from({ length: 26 }, (_, i) => L(`M${i * 11 % 28} ${i * 7 % 28}l${i % 2 ? 1.4 : -1.2} ${6 + i % 3 * 2}`, i % 3 ? "#a9843c" : "#e6c983", 1.2)).join("")}${L("M0 13.5q7 2.6 14 0t14 0M0 27q7 2.6 14 0t14 0", "#8f6d2e", 1.3, 0.7)}`], "#8f6d2e"],
+  copper: ["ทองแดง", [14, 28, `<rect width="14" height="28" fill="#6fa392"/>${L("M0 0V28", "#4b7a6b", 2)}${L("M2.200 0V28", "#a3cdbd", 1)}${L("M7 0V28", "#639584", 0.7)}`], "#41695c"],
+  metal: ["เหล็กลอน", [9.334, 28, `<rect width="9.334" height="28" fill="#8b9ca7"/>${L("M2 0V28", "#b9c7ce", 2.4)}${L("M7 0V28", "#6d7f8a", 2)}`], "#4c5d67"],
+  plank: ["ดาดฟ้าไม้", [56, 28, `<rect width="56" height="28" fill="#b98550"/>${[0, 7, 14, 21].map((y, i) => L(`M0 ${y}H56M${i * 17 % 56} ${y}V${y + 7}`, "#7d5630", 1)).join("")}`], "#5f4226"],
+  stone: ["ดาดฟ้าหิน", [28, 28, `<rect width="28" height="28" fill="#c3c8c4"/>${L("M0 0H28M0 14H28M9 0V14M21 14V28", "#949c99", 1.1)}`], "#6d7674"],
+  glass: ["กระจก", [28, 28, `<rect width="28" height="28" fill="#a9dcea" opacity=".5"/>${L("M3 14L14 3M5 22L20 7", "#fff", 2, 0.65)}${L("M0 0H28M0 0V28", "#4f6d78", 2.2)}`], "#3c5661"],
+  canvas: ["ผ้าใบลาย", [14, 28, `<rect width="14" height="28" fill="#f1e6cd"/><rect width="7" height="28" fill="#b5533a"/>`], "#7c3524"]
+};
+var own = (o2, k) => Object.prototype.hasOwnProperty.call(o2, k);
+var isRoof = (a) => a && a.k === "r" && own(ROOFING, a.m) && own(ROOFS, a.y);
+var pat = (id, [w, h, a], x = "") => `<pattern id="${id}" width="${w}" height="${h}" patternUnits="userSpaceOnUse"${x}>${a}</pattern>`;
+var ROOF_DEFS = Object.entries(ROOFING).map(([k, [, p]]) => pat("r-" + k, p) + pat("q-" + k, p, ' patternTransform="rotate(90)"')).join("");
+var SHADE = { n: ["#fff", 0.13], w: ["#fff", 0.04], e: ["#1b1410", 0.12], s: ["#1b1410", 0.2] };
+function roofSvg(a, see = false) {
+  const x0 = Math.min(a.p[0], a.p[2]) * U, y0 = Math.min(a.p[1], a.p[3]) * U, x1 = Math.max(a.p[0], a.p[2]) * U, y1 = Math.max(a.p[1], a.p[3]) * U, w = x1 - x0, h = y1 - y0, cx = (x0 + x1) / 2, cy = (y0 + y1) / 2, edge2 = ROOFING[a.m][2], glass = a.m === "glass";
+  const poly = (q) => "M" + q.map((p) => p.map(f1).join(" ")).join("L") + "Z", face2 = (q, d) => {
+    const p = poly(q), [c, o3] = SHADE[d];
+    return `<path d="${p}" fill="url(#${d === "e" || d === "w" ? "q" : "r"}-${a.m})"/><path d="${p}" fill="${c}" fill-opacity="${glass ? o3 / 2 : o3}"/>`;
+  };
+  const ridge = (d) => L(d, INK, 5) + L(d, glass ? "#dff3f8" : edge2, 3) + L(d, "#fff", 1, 0.45);
+  let o2 = "", rim = `M${f1(x0)} ${f1(y0)}H${f1(x1)}V${f1(y1)}H${f1(x0)}Z`;
+  const P2 = { a: [x0, y0], b: [x1, y0], c: [x1, y1], d: [x0, y1] };
+  if (a.y === "gable") o2 = a.r % 180 ? face2([P2.a, [cx, y0], [cx, y1], P2.d], "w") + face2([[cx, y0], P2.b, P2.c, [cx, y1]], "e") + ridge(`M${f1(cx)} ${f1(y0)}V${f1(y1)}`) : face2([P2.a, P2.b, [x1, cy], [x0, cy]], "n") + face2([[x0, cy], [x1, cy], P2.c, P2.d], "s") + ridge(`M${f1(x0)} ${f1(cy)}H${f1(x1)}`);
+  else if (a.y === "hip") {
+    const d = Math.min(w, h) / 2, [p, q] = w >= h ? [[x0 + d, cy], [x1 - d, cy]] : [[cx, y0 + d], [cx, y1 - d]];
+    o2 = (w >= h ? face2([P2.a, P2.b, q, p], "n") + face2([P2.d, P2.c, q, p], "s") + face2([P2.a, p, P2.d], "w") + face2([P2.b, q, P2.c], "e") : face2([P2.a, P2.b, p], "n") + face2([P2.d, P2.c, q], "s") + face2([P2.a, p, q, P2.d], "w") + face2([P2.b, p, q, P2.c], "e")) + ridge(`M${[P2.a, p, q].map((v) => v.map(f1).join(" ")).join("L")}${w >= h ? `M${P2.d.map(f1).join(" ")}L${p.map(f1).join(" ")}M${P2.b.map(f1).join(" ")}L${q.map(f1).join(" ")}` : `M${P2.b.map(f1).join(" ")}L${p.map(f1).join(" ")}M${P2.d.map(f1).join(" ")}L${q.map(f1).join(" ")}`}M${P2.c.map(f1).join(" ")}L${q.map(f1).join(" ")}`);
+  } else if (a.y === "shed") {
+    const d = { 0: "s", 90: "w", 180: "n", 270: "e" }[a.r] || "s";
+    o2 = face2([P2.a, P2.b, P2.c, P2.d], d) + ridge({ s: `M${f1(x0)} ${f1(y0)}H${f1(x1)}`, n: `M${f1(x0)} ${f1(y1)}H${f1(x1)}`, w: `M${f1(x1)} ${f1(y0)}V${f1(y1)}`, e: `M${f1(x0)} ${f1(y0)}V${f1(y1)}` }[d]);
+  } else if (a.y === "flat") o2 = `<path d="${rim}" fill="url(#r-${a.m})"/><rect x="${f1(x0 + 4)}" y="${f1(y0 + 4)}" width="${f1(Math.max(0, w - 8))}" height="${f1(Math.max(0, h - 8))}" fill="none" stroke="${edge2}" stroke-width="3"/><rect x="${f1(x0 + 6.5)}" y="${f1(y0 + 6.5)}" width="${f1(Math.max(0, w - 13))}" height="${f1(Math.max(0, h - 13))}" fill="none" stroke="#1b1410" stroke-opacity=".22" stroke-width="3"/>`;
+  else {
+    const N2 = 16, at = (i, k = 1) => {
+      const t = i * 2 * Math.PI / N2;
+      return [cx + Math.cos(t) * w * k / 2, cy + Math.sin(t) * h * k / 2];
+    };
+    rim = `M${f1(x0)} ${f1(cy)}A${f1(w / 2)} ${f1(h / 2)} 0 1 1 ${f1(x1)} ${f1(cy)}A${f1(w / 2)} ${f1(h / 2)} 0 1 1 ${f1(x0)} ${f1(cy)}Z`;
+    o2 = `<path d="${rim}" fill="url(#r-${a.m})"/>`;
+    for (let i = 0; i < N2; i++) {
+      const l = Math.cos((i + 0.5) * 2 * Math.PI / N2 - Math.PI * 1.25), [p, q] = [at(i), at(i + 1)];
+      o2 += `<path d="M${f1(cx)} ${f1(cy)}L${p.map(f1).join(" ")}A${f1(w / 2)} ${f1(h / 2)} 0 0 1 ${q.map(f1).join(" ")}Z" fill="${l > 0 ? "#fff" : "#1b1410"}" fill-opacity="${f1(Math.abs(l) * (glass ? 14 : 24)) / 100}"/>` + L(`M${f1(cx)} ${f1(cy)}L${p.map(f1).join(" ")}`, edge2, 1.4, 0.7);
+    }
+    if (a.y === "dome") o2 += `<ellipse cx="${f1(cx)}" cy="${f1(cy)}" rx="${f1(w * 0.3)}" ry="${f1(h * 0.3)}" fill="none" stroke="${edge2}" stroke-width="1.4" opacity=".7"/><ellipse cx="${f1(cx - w * 0.16)}" cy="${f1(cy - h * 0.18)}" rx="${f1(w * 0.17)}" ry="${f1(h * 0.13)}" fill="#fff" opacity=".35"/>`;
+    o2 += `<circle cx="${f1(cx)}" cy="${f1(cy)}" r="${f1(Math.max(3, Math.min(w, h) * 0.05))}" fill="#d9a441" stroke="${INK}" stroke-width="1.6"/>`;
+  }
+  const out = L(rim, INK, 2.6);
+  return see ? `<g opacity="${glass ? 0.6 : 0.26}">${o2}</g>${L(rim, edge2, 2.4, 0.9).replace("/>", ' stroke-dasharray="7 4"/>')}` : o2 + out;
 }
 
 // js/land.js
@@ -680,7 +742,7 @@ var G = [
   ]]
 ];
 var LAND = { "habitation-rings": "city", "old-leadendrift": "river road", "engine-underbelly": "city", "anchorage": "river road", "meridian-yards": "plains rail road", "corkscrew-junction": "cliff rail road", "the-cradle": "plains road", "wardens-siding": "plains rail road", "spraymire": "marsh road", "drywell": "plains road", "mistwillow": "river road", "willowrun": "forest river road", "ferrisford": "river rail road", "signal-hill": "plains road", "hollowstep-wood": "forest road", "charcoal-hollow": "forest road", "cottonwood-bottoms": "river road", "ashwick-redoubt": "plains road", "stairfall": "cliff road", "larkspur-halt": "plains rail road", "brackwater-landing": "river road", "copperseam-drift": "cliff road", "tallow-flats": "plains road", "ottersbank": "river road", "kettle-creek": "river road", "quillons-cross": "plains road", "elmshade-wood": "forest road", "elmsgate": "forest road", "halcyon-waystation": "plains road", "hobbs-well": "plains road", "hollis-windpump": "plains road", "ironcross": "city rail", "mossgate": "forest road", "fort-greywater": "plains road", "port-meridian": "coast road", "lanternbay": "coast road", "copperlode": "cliff road" };
-var PLACES = G.map(([group, L2]) => [group, L2.map(([id, name, th, dir, mi, d, x = {}]) => ({ id, name, th, dir, mi, d, land: LAND[id], ...x })).sort((a, b2) => a.mi - b2.mi)]);
+var PLACES = G.map(([group, L3]) => [group, L3.map(([id, name, th, dir, mi, d, x = {}]) => ({ id, name, th, dir, mi, d, land: LAND[id], ...x })).sort((a, b2) => a.mi - b2.mi)]);
 var PLACE = Object.assign(/* @__PURE__ */ Object.create(null), Object.fromEntries(PLACES.flatMap((g) => g[1]).map((p) => [p.id, p])));
 var FOOT = 24;
 var half = (mi) => Math.max(0.5, Math.ceil(mi / FOOT * 2 - 0.2) / 2);
@@ -819,22 +881,22 @@ function detail(doc, l) {
 var left = (dt, useDt, gp2, useGp) => [["DT", dt, useDt], ["GP", gp2, useGp]].filter((x) => x[1] !== "" && x[1] != null).map(([l, has3, use]) => `${l} คงเหลือ: ${fmt(Number(has3) - use)}`).join(" / ");
 function turnText(doc, mid, t, { dt = "", gp: gp2 = "", note = "", events = null, refs = null } = {}) {
   const me = doc.members.find((m) => m.id === mid);
-  const L2 = [`🏡 **Bastion turn: ${doc.name}**`, `${me.char} (Level ${me.level})`, "", `ใช้ ${t.turns} turn = **${t.dt} DT** / จ่าย **${fmt(t.pay)} GP**${t.gain ? ` / ได้ **${fmt(t.gain)} GP**` : ""}`, left(dt, t.dt, gp2, t.pay - t.gain), ""].filter((x, i, a) => x !== "" || a[i - 1] !== "");
+  const L3 = [`🏡 **Bastion turn: ${doc.name}**`, `${me.char} (Level ${me.level})`, "", `ใช้ ${t.turns} turn = **${t.dt} DT** / จ่าย **${fmt(t.pay)} GP**${t.gain ? ` / ได้ **${fmt(t.gain)} GP**` : ""}`, left(dt, t.dt, gp2, t.pay - t.gain), ""].filter((x, i, a) => x !== "" || a[i - 1] !== "");
   for (const l of t.lines) {
     const d = detail(doc, l);
     if (refs) {
       const o2 = refs[l.s.id] = refs[l.s.id] || { n: roomName(l.s), l: [], t: 0, g: 0 };
-      o2.l.push(L2.length, L2.length + 1);
+      o2.l.push(L3.length, L3.length + 1);
       o2.t += l.turns;
       o2.g += l.void ? 0 : l.gp;
     }
-    L2.push(`**${roomName(l.s)}${isHaunted(l.s) ? " 👻" : ""}** ${l.o.o ? l.o.o + ": " : ""}${l.o.n}${d ? " (" + d + ")" : ""}`);
-    L2.push(`-# ${l.turns} turn${l.void ? " · ❌ ไม่มีผลเพราะเหตุการณ์ผีสิง" : l.gp ? ` · ${l.gp > 0 ? "จ่าย" : "ได้"} ${fmt(Math.abs(l.gp))} GP` : ""}${l.twice && !l.void ? " · ✨ ผีใจดีช่วย ได้ของหรือ GP ที่ผลิต 2 เท่า" : ""}${l.show ? " · " + l.show : ""}${l.o.dice && !l.void ? " · 🎲 ทอยใน thread ด้วย Avrae" : ""}${l.o.dm ? " · รอ DM" : ""}`);
+    L3.push(`**${roomName(l.s)}${isHaunted(l.s) ? " 👻" : ""}** ${l.o.o ? l.o.o + ": " : ""}${l.o.n}${d ? " (" + d + ")" : ""}`);
+    L3.push(`-# ${l.turns} turn${l.void ? " · ❌ ไม่มีผลเพราะเหตุการณ์ผีสิง" : l.gp ? ` · ${l.gp > 0 ? "จ่าย" : "ได้"} ${fmt(Math.abs(l.gp))} GP` : ""}${l.twice && !l.void ? " · ✨ ผีใจดีช่วย ได้ของหรือ GP ที่ผลิต 2 เท่า" : ""}${l.show ? " · " + l.show : ""}${l.o.dice && !l.void ? " · 🎲 ทอยใน thread ด้วย Avrae" : ""}${l.o.dm ? " · รอ DM" : ""}`);
   }
-  if (events && events.length) L2.push("", ...events);
-  else if (!events && t.haunted.length) L2.push("", `👻 สั่ง Order ห้องผีสิง ${t.haunted.length} ครั้ง เว็บจะทอยเช็คให้ตอนกดทำ turn`);
-  if (note) L2.push("", note);
-  return L2.join("\n");
+  if (events && events.length) L3.push("", ...events);
+  else if (!events && t.haunted.length) L3.push("", `👻 สั่ง Order ห้องผีสิง ${t.haunted.length} ครั้ง เว็บจะทอยเช็คให้ตอนกดทำ turn`);
+  if (note) L3.push("", note);
+  return L3.join("\n");
 }
 function buildText(doc, mid, c, { dt = "", gp: gp2 = "", refs = null } = {}) {
   const me = doc.members.find((m) => m.id === mid);
@@ -868,7 +930,7 @@ function postText(doc) {
     const m = doc.members.find((x) => x.id === r.o);
     return many && m ? ` [${m.char}]` : "";
   };
-  const L2 = [
+  const L3 = [
     ...placeLines(doc).map((x, i) => (i ? "-# " : "📍 ") + x),
     doc.kind === "mobile" ? "⚓ Bastion เคลื่อนที่" : "",
     doc.tagline ? `> ${doc.tagline}` : "",
@@ -880,9 +942,9 @@ function postText(doc) {
     "**Basic Facility**",
     ...doc.basics.length ? doc.basics.map((b2) => `- ${basicName(b2)} · ${SIZE[b2.size].l}${by(b2)}`) : ["- ยังไม่มี"]
   ];
-  if (doc.walls.length) L2.push(...doc.members.map((m) => [m, doc.walls.filter((w) => w.o === m.id).length]).filter((x) => x[1]).map(([m, n]) => `- กำแพงป้องกัน ${n} ช่อง${by({ o: m.id })}`));
-  L2.push("", `**Bastion Defender** ${defCount(doc)}`, ...doc.defenders.map((d) => `- ${d.name || "Defender"} × ${d.n}${d.note ? ` (${d.note})` : ""}`));
-  return L2.filter((x, i, a) => x !== "" || i && a[i - 1] !== "").join("\n");
+  if (doc.walls.length) L3.push(...doc.members.map((m) => [m, doc.walls.filter((w) => w.o === m.id).length]).filter((x) => x[1]).map(([m, n]) => `- กำแพงป้องกัน ${n} ช่อง${by({ o: m.id })}`));
+  L3.push("", `**Bastion Defender** ${defCount(doc)}`, ...doc.defenders.map((d) => `- ${d.name || "Defender"} × ${d.n}${d.note ? ` (${d.note})` : ""}`));
+  return L3.filter((x, i, a) => x !== "" || i && a[i - 1] !== "").join("\n");
 }
 function applyLine(doc, { s: s2, o: o2, p: { v } }, me) {
   if (o2.fx === "barrack" && Number(v.n)) doc.defenders.push({ id: nid(), name: v.names || "Guard", n: Number(v.n), src: s2.id, note: roomName(s2) });
@@ -905,23 +967,23 @@ function applyLine(doc, { s: s2, o: o2, p: { v } }, me) {
 
 // js/stamps.js
 var K = "#2a2524";
-var f1 = (v) => +v.toFixed(1);
+var f12 = (v) => +v.toFixed(1);
 var O = (w = 2.4) => `stroke="${K}" stroke-width="${w}" stroke-linejoin="round" stroke-linecap="round"`;
-var B = (x, y, w, h, c, r = 3, sw) => `<rect x="${f1(x)}" y="${f1(y)}" width="${f1(w)}" height="${f1(h)}" rx="${r}" fill="${c}" ${O(sw)}/>`;
-var b = (x, y, w, h, c, r = 2, a = 1) => `<rect x="${f1(x)}" y="${f1(y)}" width="${f1(w)}" height="${f1(h)}" rx="${r}" fill="${c}"${a < 1 ? ` opacity="${a}"` : ""}/>`;
-var R2 = (r, c, x = 0, y = 0, sw) => `<circle cx="${f1(x)}" cy="${f1(y)}" r="${r}" fill="${c}" ${O(sw)}/>`;
-var r_ = (r, c, x = 0, y = 0, a = 1) => `<circle cx="${f1(x)}" cy="${f1(y)}" r="${r}" fill="${c}"${a < 1 ? ` opacity="${a}"` : ""}/>`;
+var B = (x, y, w, h, c, r = 3, sw) => `<rect x="${f12(x)}" y="${f12(y)}" width="${f12(w)}" height="${f12(h)}" rx="${r}" fill="${c}" ${O(sw)}/>`;
+var b = (x, y, w, h, c, r = 2, a = 1) => `<rect x="${f12(x)}" y="${f12(y)}" width="${f12(w)}" height="${f12(h)}" rx="${r}" fill="${c}"${a < 1 ? ` opacity="${a}"` : ""}/>`;
+var R2 = (r, c, x = 0, y = 0, sw) => `<circle cx="${f12(x)}" cy="${f12(y)}" r="${r}" fill="${c}" ${O(sw)}/>`;
+var r_ = (r, c, x = 0, y = 0, a = 1) => `<circle cx="${f12(x)}" cy="${f12(y)}" r="${r}" fill="${c}"${a < 1 ? ` opacity="${a}"` : ""}/>`;
 var P = (d, c, sw) => `<path d="${d}" fill="${c}" ${O(sw)}/>`;
 var p_ = (d, c, a = 1) => `<path d="${d}" fill="${c}"${a < 1 ? ` opacity="${a}"` : ""}/>`;
-var L = (d, c = K, w = 2.4, a = 1) => `<path d="${d}" fill="none" stroke="${c}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"${a < 1 ? ` opacity="${a}"` : ""}/>`;
+var L2 = (d, c = K, w = 2.4, a = 1) => `<path d="${d}" fill="none" stroke="${c}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"${a < 1 ? ` opacity="${a}"` : ""}/>`;
 var E = (x, y, rx, ry, c, sw) => `<ellipse cx="${x}" cy="${y}" rx="${rx}" ry="${ry}" fill="${c}" ${O(sw)}/>`;
 var G2 = (t, s2) => `<g transform="${t}">${s2}</g>`;
-var spin = (n, s2, a0 = 0) => Array.from({ length: n }, (_, i) => G2(`rotate(${f1(a0 + i * 360 / n)})`, s2)).join("");
+var spin = (n, s2, a0 = 0) => Array.from({ length: n }, (_, i) => G2(`rotate(${f12(a0 + i * 360 / n)})`, s2)).join("");
 var shB = (x, y, w, h, r = 4) => b(x + 2, y + 4, w, h, "#1b1410", r, 0.22);
 var shR = (r, x = 0, y = 0) => r_(r, "#1b1410", x + 2, y + 4, 0.22);
 var star = (n, r1, r2) => Array.from({ length: n * 2 }, (_, i) => {
   const a = i * Math.PI / n, r = i % 2 ? r2 : r1;
-  return `${f1(Math.sin(a) * r)},${f1(-Math.cos(a) * r)}`;
+  return `${f12(Math.sin(a) * r)},${f12(-Math.cos(a) * r)}`;
 }).join(" ");
 var S = (n, r1, r2, c, sw) => `<polygon points="${star(n, r1, r2)}" fill="${c}" ${O(sw)}/>`;
 var W = { l: "#d7aa6e", m: "#b98550", d: "#8f6034", x: "#6b4222" };
@@ -933,19 +995,19 @@ var LF = ["#4d7c4b", "#6a9a58", "#8fbd74", "#b4d78f"];
 var wood = (x, y, w, h, c = W.m, r = 3, n = 3) => {
   const v = h > w, s2 = (v ? w : h) / n;
   let o2 = shB(x, y, w, h, r) + B(x, y, w, h, c, r);
-  for (let i = 1; i < n; i++) o2 += L(v ? `M${f1(x + s2 * i)} ${y + 3}V${y + h - 3}` : `M${x + 3} ${f1(y + s2 * i)}H${x + w - 3}`, K, 1.1, 0.4);
+  for (let i = 1; i < n; i++) o2 += L2(v ? `M${f12(x + s2 * i)} ${y + 3}V${y + h - 3}` : `M${x + 3} ${f12(y + s2 * i)}H${x + w - 3}`, K, 1.1, 0.4);
   for (let i = 0; i < n; i++) {
     const q = i * 37 % 30;
-    o2 += L(v ? `M${f1(x + s2 * (i + 0.5))} ${f1(y + h * (0.2 + q / 100))}q1.5 ${f1(h * 0.12)} 0 ${f1(h * 0.25)}` : `M${f1(x + w * (0.2 + q / 100))} ${f1(y + s2 * (i + 0.5))}q${f1(w * 0.12)} 1.5 ${f1(w * 0.25)} 0`, W.x, 1.2, 0.45);
+    o2 += L2(v ? `M${f12(x + s2 * (i + 0.5))} ${f12(y + h * (0.2 + q / 100))}q1.5 ${f12(h * 0.12)} 0 ${f12(h * 0.25)}` : `M${f12(x + w * (0.2 + q / 100))} ${f12(y + s2 * (i + 0.5))}q${f12(w * 0.12)} 1.5 ${f12(w * 0.25)} 0`, W.x, 1.2, 0.45);
   }
-  return o2 + L(`M${x + 4} ${y + 2.6}H${x + w - 4}`, "#fff", 1.6, 0.35);
+  return o2 + L2(`M${x + 4} ${y + 2.6}H${x + w - 4}`, "#fff", 1.6, 0.35);
 };
-var cush = (x, y, w, h, c, r = 7) => B(x, y, w, h, c, r) + L(`M${x + 5} ${y + 4}H${x + w - 6}`, "#fff", 2.2, 0.35) + b(x + 3, y + h - 6, w - 6, 3.5, "#000", 2, 0.12);
+var cush = (x, y, w, h, c, r = 7) => B(x, y, w, h, c, r) + L2(`M${x + 5} ${y + 4}H${x + w - 6}`, "#fff", 2.2, 0.35) + b(x + 3, y + h - 6, w - 6, 3.5, "#000", 2, 0.12);
 var flame = (x, y, s2 = 1) => G2(`translate(${x} ${y}) scale(${s2})`, `${p_("M-13 13C-22-3-6-7-7-25 7-17 7-9 9-5 12-8 11-13 11-16 21-6 19 8 13 13 5 20-6 20-13 13z", "#e8682c")}${p_("M-7 13c-6-10 3-12 3-23 9 7 14 17 9 23-4 4-9 4-12 0z", "#f7b13c")}${p_("M-3 13c-2-5 2-7 3-12 4 5 5 9 3 12-2 2-4 2-6 0z", "#fff0b0")}`);
 var glow = (r, a = 0.35, c = "#ffd873") => r_(r, c, 0, 0, a * 0.55) + r_(r * 0.68, c, 0, 0, a);
 var stoneRow = (x, y, w, h, n, c = [ST.m, ST.l, "#b6bcb9"]) => Array.from({ length: n }, (_, i) => B(x + w * i / n, y, w / n, h, c[i % c.length], 2, 1.8)).join("");
-var pillow = (x, y, w, h) => B(x, y, w, h, "#f6f1e4", 6, 2) + L(`M${x + 5} ${y + h - 4}q${w / 2 - 5} 3 ${w - 10} 0`, "#c9bfa9", 1.6);
-var quilt = (x, y, w, h, c, d, trim) => B(x, y, w, h, c, 4) + b(x + 1.5, y + 1.5, w - 3, 9, trim, 2) + Array.from({ length: 3 }, (_, i) => L(`M${x + 4} ${f1(y + 20 + i * ((h - 24) / 3))}q${w / 4} 4 ${w / 2 - 4} 0t${w / 2 - 4} 0`, d, 1.8, 0.7)).join("");
+var pillow = (x, y, w, h) => B(x, y, w, h, "#f6f1e4", 6, 2) + L2(`M${x + 5} ${y + h - 4}q${w / 2 - 5} 3 ${w - 10} 0`, "#c9bfa9", 1.6);
+var quilt = (x, y, w, h, c, d, trim) => B(x, y, w, h, c, 4) + b(x + 1.5, y + 1.5, w - 3, 9, trim, 2) + Array.from({ length: 3 }, (_, i) => L2(`M${x + 4} ${f12(y + 20 + i * ((h - 24) / 3))}q${w / 4} 4 ${w / 2 - 4} 0t${w / 2 - 4} 0`, d, 1.8, 0.7)).join("");
 var books = (x, y, w, h, n, o2 = 0) => {
   const C3 = ["#a8404a", "#3f6690", "#d1a53d", "#5b8a5a", "#7a5590", "#c9703a", "#e6dcc0"];
   let s2 = "", q = x;
@@ -956,15 +1018,15 @@ var books = (x, y, w, h, n, o2 = 0) => {
   }
   return s2;
 };
-var chair0 = (c, seat) => shB(-30, -34, 60, 66, 8) + B(-30, -24, 60, 56, c, 9) + cush(-23, -16, 46, 42, seat, 8) + B(-34, -40, 68, 17, W.d, 7) + L("M-26-35H26", "#fff", 1.8, 0.35);
+var chair0 = (c, seat) => shB(-30, -34, 60, 66, 8) + B(-30, -24, 60, 56, c, 9) + cush(-23, -16, 46, 42, seat, 8) + B(-34, -40, 68, 17, W.d, 7) + L2("M-26-35H26", "#fff", 1.8, 0.35);
 var arm = (w, c, d, n) => shB(-w / 2, -26, w, 54, 10) + B(-w / 2, -28, w, 56, d, 10) + Array.from({ length: n }, (_, i) => cush(-w / 2 + 12 + i * (w - 24) / n, -12, (w - 24) / n, 36, c, 6)).join("") + cush(-w / 2 + 3, -27, w - 6, 16, c, 7) + cush(-w / 2, -14, 13, 40, c, 6) + cush(w / 2 - 13, -14, 13, 40, c, 6);
-var plate2 = (x, y, s2 = 1) => G2(`translate(${x} ${y}) scale(${s2})`, R2(7, "#f4efe2", 0, 0, 1.6) + r_(4.4, "#fff") + L("M-1.5 0q2-3 4 0", "#b5533a", 2.2));
+var plate2 = (x, y, s2 = 1) => G2(`translate(${x} ${y}) scale(${s2})`, R2(7, "#f4efe2", 0, 0, 1.6) + r_(4.4, "#fff") + L2("M-1.5 0q2-3 4 0", "#b5533a", 2.2));
 var mug = (x, y) => R2(3.4, W.d, x, y, 1.4) + r_(1.9, "#f2d38a", x, y);
-var paper = (x, y, a = 0, w = 15, h = 19) => G2(`translate(${x} ${y}) rotate(${a})`, B(-w / 2, -h / 2, w, h, "#f7efd9", 1, 1.4) + [0, 1, 2, 3].map((i) => L(`M${-w / 2 + 3} ${-h / 2 + 4 + i * 3.6}H${w / 2 - 3 - i % 2 * 3}`, "#8d8068", 1)).join(""));
+var paper = (x, y, a = 0, w = 15, h = 19) => G2(`translate(${x} ${y}) rotate(${a})`, B(-w / 2, -h / 2, w, h, "#f7efd9", 1, 1.4) + [0, 1, 2, 3].map((i) => L2(`M${-w / 2 + 3} ${-h / 2 + 4 + i * 3.6}H${w / 2 - 3 - i % 2 * 3}`, "#8d8068", 1)).join(""));
 var candle = (x, y, s2 = 1) => G2(`translate(${x} ${y}) scale(${s2})`, r_(11, "#ffd873", 0, 0, 0.35) + R2(4.6, "#f7efd9", 0, 0, 1.5) + p_("M0-5q3.5 4 0 6.5q-3.5-2.500 0-6.500", "#ee8a2e"));
 var bottle = (x, y, c) => R2(4.6, c, x, y, 1.5) + r_(1.7, "#fff", x - 1.4, y - 1.4, 0.7);
 var pot = (r = 24) => shR(r) + R2(r, "#b0623c") + R2(r * 0.8, "#5a3d28", 0, 0, 1.6);
-var bark = (r, n = 3) => shR(r) + R2(r, W.d) + R2(r * 0.82, W.l, 0, 0, 1.6) + Array.from({ length: n }, (_, i) => `<circle r="${f1(r * 0.82 * ((i + 1) / (n + 1)))}" fill="none" stroke="${W.m}" stroke-width="2"/>`).join("");
+var bark = (r, n = 3) => shR(r) + R2(r, W.d) + R2(r * 0.82, W.l, 0, 0, 1.6) + Array.from({ length: n }, (_, i) => `<circle r="${f12(r * 0.82 * ((i + 1) / (n + 1)))}" fill="none" stroke="${W.m}" stroke-width="2"/>`).join("");
 var blob = (n, r, w, c, seed = 0) => {
   const P0 = Array.from({ length: n }, (_, i) => {
     const a = i * 2 * Math.PI / n, k = r + Math.sin(i * 2.4 + seed) * w;
@@ -973,270 +1035,303 @@ var blob = (n, r, w, c, seed = 0) => {
   let d = "";
   P0.forEach((p, i) => {
     const q = P0[(i + 1) % n], a = m(P0[(i + n - 1) % n], p), z = m(p, q), k = 1.28;
-    d += `${i ? "" : `M${f1(a[0])} ${f1(a[1])}`}Q${f1(p[0] * k)} ${f1(p[1] * k)} ${f1(z[0])} ${f1(z[1])}`;
+    d += `${i ? "" : `M${f12(a[0])} ${f12(a[1])}`}Q${f12(p[0] * k)} ${f12(p[1] * k)} ${f12(z[0])} ${f12(z[1])}`;
   });
   return d + "z";
 };
-var crown = (c, seed, sp = 1) => p_(blob(9, 38, 3, 0, seed), "#1b1410", 0.22).replace("<path", '<path transform="translate(3 5)"') + P(blob(9, 38, 3, 0, seed), c[0]) + p_(blob(8, 29, 3, 0, seed + 1), c[1]).replace("<path", '<path transform="translate(-3 -4)"') + p_(blob(7, 18, 2.5, 0, seed + 2), c[2]).replace("<path", '<path transform="translate(-8 -10)"') + [[-16, -20], [-2, -24], [-22, -6], [10, -12], [16, 8], [-8, 14], [4, 26], [-24, 14], [24, -14]].map(([x, y], i) => L(`M${x} ${y}q3.500-4 7 0`, i % 3 ? c[2] : c[3], 2.4, 0.85 * sp)).join("");
-var tomb = (x, y, w, h) => shB(x, y, w, h, 12) + P(`M${x} ${y + h}V${y + w / 2}a${w / 2} ${w / 2} 0 0 1 ${w} 0V${y + h}z`, ST.m) + L(`M${x + 5} ${y + w / 2}a${w / 2 - 5} ${w / 2 - 5} 0 0 1 ${w - 10} 0`, "#fff", 1.8, 0.4);
-var rope = (d, w = 6) => L(d, K, w + 2.6) + L(d, "#d3b077", w) + `<path d="${d}" fill="none" stroke="#8d6a38" stroke-width="${w}" stroke-dasharray="1.6 4"/>`;
-var rug = (x, y, w, h, a, c, g) => Array.from({ length: Math.round(h / 6) }, (_, i) => L(`M${x - 4} ${y + 3 + i * 6}h4M${x + w} ${y + 3 + i * 6}h4`, "#e9dcc0", 1.8)).join("") + B(x, y, w, h, a, 2, 2) + `<rect x="${x + 4}" y="${y + 4}" width="${w - 8}" height="${h - 8}" fill="none" stroke="${g}" stroke-width="2"/><rect x="${x + 9}" y="${y + 9}" width="${w - 18}" height="${h - 18}" fill="${c}"/>` + Array.from({ length: Math.max(1, Math.round((w - 20) / 20)) }, (_, i, n = Math.max(1, Math.round((w - 20) / 20))) => {
+var crown = (c, seed, sp = 1) => p_(blob(9, 38, 3, 0, seed), "#1b1410", 0.22).replace("<path", '<path transform="translate(3 5)"') + P(blob(9, 38, 3, 0, seed), c[0]) + p_(blob(8, 29, 3, 0, seed + 1), c[1]).replace("<path", '<path transform="translate(-3 -4)"') + p_(blob(7, 18, 2.5, 0, seed + 2), c[2]).replace("<path", '<path transform="translate(-8 -10)"') + [[-16, -20], [-2, -24], [-22, -6], [10, -12], [16, 8], [-8, 14], [4, 26], [-24, 14], [24, -14]].map(([x, y], i) => L2(`M${x} ${y}q3.500-4 7 0`, i % 3 ? c[2] : c[3], 2.4, 0.85 * sp)).join("");
+var tomb = (x, y, w, h) => shB(x, y, w, h, 12) + P(`M${x} ${y + h}V${y + w / 2}a${w / 2} ${w / 2} 0 0 1 ${w} 0V${y + h}z`, ST.m) + L2(`M${x + 5} ${y + w / 2}a${w / 2 - 5} ${w / 2 - 5} 0 0 1 ${w - 10} 0`, "#fff", 1.8, 0.4);
+var rope = (d, w = 6) => L2(d, K, w + 2.6) + L2(d, "#d3b077", w) + `<path d="${d}" fill="none" stroke="#8d6a38" stroke-width="${w}" stroke-dasharray="1.6 4"/>`;
+var rug = (x, y, w, h, a, c, g) => Array.from({ length: Math.round(h / 6) }, (_, i) => L2(`M${x - 4} ${y + 3 + i * 6}h4M${x + w} ${y + 3 + i * 6}h4`, "#e9dcc0", 1.8)).join("") + B(x, y, w, h, a, 2, 2) + `<rect x="${x + 4}" y="${y + 4}" width="${w - 8}" height="${h - 8}" fill="none" stroke="${g}" stroke-width="2"/><rect x="${x + 9}" y="${y + 9}" width="${w - 18}" height="${h - 18}" fill="${c}"/>` + Array.from({ length: Math.max(1, Math.round((w - 20) / 20)) }, (_, i, n = Math.max(1, Math.round((w - 20) / 20))) => {
   const X = x + 10 + (w - 20) * (i + 0.5) / n;
-  return p_(`M${f1(X)} ${y + h / 2 - 9}l8 9l-8 9l-8-9z`, g) + p_(`M${f1(X)} ${y + h / 2 - 4.5}l4 4.500l-4 4.500l-4-4.500z`, a);
+  return p_(`M${f12(X)} ${y + h / 2 - 9}l8 9l-8 9l-8-9z`, g) + p_(`M${f12(X)} ${y + h / 2 - 4.5}l4 4.500l-4 4.500l-4-4.500z`, a);
 }).join("");
 var STAMPS = {
   /* ---------- เตาและไฟ ---------- */
-  fireplace: ["เตาผิง", 18, glow(44, 0.28, "#ffb14d") + shB(-48, -34, 96, 40) + stoneRow(-48, -34, 96, 16, 6) + B(-48, -20, 24, 26, ST.m) + B(24, -20, 24, 26, ST.l) + b(-24, -20, 48, 24, "#2c211d") + L("M-15 0L13-9M-13-9L15 0", K, 9) + L("M-15 0L13-9M-13-9L15 0", "#8a5a2e", 6) + flame(0, -9, 0.8) + flame(-11, -5, 0.45) + flame(11, -5, 0.45) + B(-40, 5, 80, 11, "#8d9594", 2) + L("M-36 8H36", "#fff", 1.6, 0.4) + wood(-50, -38, 100, 9, W.d, 2, 1) + candle(-38, -33, 0.7) + candle(38, -33, 0.7), { box: [100, 60] }],
-  hearth: ["เตาไฟหิน", 12, shB(-46, -36, 92, 72, 6) + stoneRow(-46, -36, 92, 17, 5) + stoneRow(-46, 19, 92, 17, 5, [ST.l, ST.m]) + B(-46, -19, 17, 38, ST.m) + B(29, -19, 17, 38, ST.l) + b(-29, -19, 58, 38, "#2c211d") + spin(3, L("M-17 0H17", K, 9) + L("M-17 0H17", "#7a4d28", 6), 20) + flame(0, 0, 1), { box: [94, 74] }],
-  stove: ["เตาทำครัว", 13, shB(-46, -34, 92, 68) + B(-46, -34, 92, 68, "#4c5860", 5) + b(-42, -31, 84, 5, "#7c8c96") + R2(14, "#2f383d", -23, -6) + R2(14, "#2f383d", 21, -6) + `<circle cx="21" cy="-6" r="9" fill="none" stroke="#e8682c" stroke-width="3"/><circle cx="21" cy="-6" r="4" fill="#f7b13c"/>` + R2(16, MT.m, -23, -6) + R2(11.5, "#c96f3b", -23, -6, 1.6) + r_(3, "#f3dfa4", -27, -9) + r_(2.4, "#7fa64f", -19, -3) + L("M-7-6H8", MT.d, 5) + B(-38, 17, 76, 12, "#39444b", 3, 1.8) + [-26, -9, 9, 26].map((x) => R2(3.4, BR, x, 23, 1.2)).join(""), { box: [94, 70] }],
-  oven: ["เตาอบหิน", 16, shR(44) + R2(44, ST.m) + spin(10, L("M29 0H42", ST.d, 2.4)) + R2(29, ST.l, 0, -2, 2) + spin(7, L("M14 0H28", ST.d, 1.8)) + R2(9, "#3a2d27", 0, -4) + P("M-17 32h34v15h-34z", ST.d) + b(-12, 33, 24, 11, "#2c211d") + flame(0, 39, 0.42)],
+  fireplace: ["เตาผิง", 18, glow(44, 0.28, "#ffb14d") + shB(-48, -34, 96, 40) + stoneRow(-48, -34, 96, 16, 6) + B(-48, -20, 24, 26, ST.m) + B(24, -20, 24, 26, ST.l) + b(-24, -20, 48, 24, "#2c211d") + L2("M-15 0L13-9M-13-9L15 0", K, 9) + L2("M-15 0L13-9M-13-9L15 0", "#8a5a2e", 6) + flame(0, -9, 0.8) + flame(-11, -5, 0.45) + flame(11, -5, 0.45) + B(-40, 5, 80, 11, "#8d9594", 2) + L2("M-36 8H36", "#fff", 1.6, 0.4) + wood(-50, -38, 100, 9, W.d, 2, 1) + candle(-38, -33, 0.7) + candle(38, -33, 0.7), { box: [100, 60] }],
+  hearth: ["เตาไฟหิน", 12, shB(-46, -36, 92, 72, 6) + stoneRow(-46, -36, 92, 17, 5) + stoneRow(-46, 19, 92, 17, 5, [ST.l, ST.m]) + B(-46, -19, 17, 38, ST.m) + B(29, -19, 17, 38, ST.l) + b(-29, -19, 58, 38, "#2c211d") + spin(3, L2("M-17 0H17", K, 9) + L2("M-17 0H17", "#7a4d28", 6), 20) + flame(0, 0, 1), { box: [94, 74] }],
+  stove: ["เตาทำครัว", 13, shB(-46, -34, 92, 68) + B(-46, -34, 92, 68, "#4c5860", 5) + b(-42, -31, 84, 5, "#7c8c96") + R2(14, "#2f383d", -23, -6) + R2(14, "#2f383d", 21, -6) + `<circle cx="21" cy="-6" r="9" fill="none" stroke="#e8682c" stroke-width="3"/><circle cx="21" cy="-6" r="4" fill="#f7b13c"/>` + R2(16, MT.m, -23, -6) + R2(11.5, "#c96f3b", -23, -6, 1.6) + r_(3, "#f3dfa4", -27, -9) + r_(2.4, "#7fa64f", -19, -3) + L2("M-7-6H8", MT.d, 5) + B(-38, 17, 76, 12, "#39444b", 3, 1.8) + [-26, -9, 9, 26].map((x) => R2(3.4, BR, x, 23, 1.2)).join(""), { box: [94, 70] }],
+  oven: ["เตาอบหิน", 16, shR(44) + R2(44, ST.m) + spin(10, L2("M29 0H42", ST.d, 2.4)) + R2(29, ST.l, 0, -2, 2) + spin(7, L2("M14 0H28", ST.d, 1.8)) + R2(9, "#3a2d27", 0, -4) + P("M-17 32h34v15h-34z", ST.d) + b(-12, 33, 24, 11, "#2c211d") + flame(0, 39, 0.42)],
   brazier: ["กระถางไฟ", 9, glow(48, 0.4, "#ffb14d") + spin(3, B(-3, 20, 6, 16, MT.d, 2, 1.8)) + R2(26, MT.d) + R2(20, "#3a2d27", 0, 0, 1.8) + r_(14, "#c94f22") + flame(0, 0, 0.9)],
-  fire: ["กองไฟ", 11, glow(48, 0.35, "#ffb14d") + spin(8, R2(8.5, ST.m, 36, 0, 2) + r_(3, "#fff", 34, -3, 0.35)) + spin(3, L("M-20 0H20", K, 11) + L("M-20 0H20", "#8a5a2e", 7.5) + L("M-16-1H10", "#b98550", 2), 15) + flame(0, 0, 1.15)],
+  fire: ["กองไฟ", 11, glow(48, 0.35, "#ffb14d") + spin(8, R2(8.5, ST.m, 36, 0, 2) + r_(3, "#fff", 34, -3, 0.35)) + spin(3, L2("M-20 0H20", K, 11) + L2("M-20 0H20", "#8a5a2e", 7.5) + L2("M-16-1H10", "#b98550", 2), 15) + flame(0, 0, 1.15)],
   torch: ["คบเพลิง", 8, glow(48, 0.42, "#ffb14d") + B(-6, 6, 12, 38, "#6d4726", 3) + B(-11, 2, 22, 10, MT.d, 3) + flame(0, -10, 1.05), { box: [40, 96] }],
   lamp: ["โคมไฟ", 8, glow(49, 0.5) + R2(20, BD) + S(6, 17, 12, "#fff3c0", 1.6) + R2(6, "#f7b13c", 0, 0, 1.4)],
   candle: ["เทียน", 5, glow(49, 0.45) + R2(22, BR) + R2(12, "#f7efd9", 0, 0, 2) + p_("M0-14q10 11 0 18q-10-7 0-18", "#ee8a2e") + p_("M0-7q5 6 0 9q-5-3 0-9", "#fff0b0")],
-  candelabra: ["เชิงเทียน", 10, glow(49, 0.4) + spin(5, L("M0 0V-28", K, 7) + L("M0 0V-28", BR, 4.4) + G2("translate(0 -30)", candle(0, 0, 1.25))) + R2(8, BR)],
-  chandelier: ["โคมระย้า", 22, glow(49, 0.32) + `<circle r="34" fill="none" stroke="${K}" stroke-width="7"/><circle r="34" fill="none" stroke="${BR}" stroke-width="4"/>` + spin(4, L("M0 0H34", K, 5) + L("M0 0H34", BR, 2.6)) + spin(8, candle(34, 0, 0.8)) + S(8, 11, 7, "#fff3c0", 1.8)],
+  candelabra: ["เชิงเทียน", 10, glow(49, 0.4) + spin(5, L2("M0 0V-28", K, 7) + L2("M0 0V-28", BR, 4.4) + G2("translate(0 -30)", candle(0, 0, 1.25))) + R2(8, BR)],
+  chandelier: ["โคมระย้า", 22, glow(49, 0.32) + `<circle r="34" fill="none" stroke="${K}" stroke-width="7"/><circle r="34" fill="none" stroke="${BR}" stroke-width="4"/>` + spin(4, L2("M0 0H34", K, 5) + L2("M0 0H34", BR, 2.6)) + spin(8, candle(34, 0, 0.8)) + S(8, 11, 7, "#fff3c0", 1.8)],
   lamppost: ["เสาโคม", 10, glow(49, 0.45) + R2(24, MT.d) + S(8, 21, 17, MT.m, 1.6) + R2(13, "#fff3c0", 0, 0, 2) + r_(6, "#f7c65a")],
   /* ---------- ที่นอนที่นั่ง ---------- */
-  bed: ["เตียงใหญ่", 19, shB(-38, -48, 76, 96) + B(-38, -48, 76, 96, W.d, 5) + b(-34, -40, 68, 84, "#efe6d2", 4) + pillow(-32, -39, 30, 20) + pillow(2, -39, 30, 20) + quilt(-35, -14, 70, 58, "#a8404a", "#7c2a34", "#efd9a7") + B(-41, -49, 82, 9, W.x, 4) + L("M-36-46H36", "#fff", 1.6, 0.3), { box: [80, 98] }],
+  bed: ["เตียงใหญ่", 19, shB(-38, -48, 76, 96) + B(-38, -48, 76, 96, W.d, 5) + b(-34, -40, 68, 84, "#efe6d2", 4) + pillow(-32, -39, 30, 20) + pillow(2, -39, 30, 20) + quilt(-35, -14, 70, 58, "#a8404a", "#7c2a34", "#efd9a7") + B(-41, -49, 82, 9, W.x, 4) + L2("M-36-46H36", "#fff", 1.6, 0.3), { box: [80, 98] }],
   single: ["เตียงเดี่ยว", 18, shB(-25, -48, 50, 96) + B(-25, -48, 50, 96, W.d, 5) + b(-21, -40, 42, 84, "#efe6d2", 4) + pillow(-18, -39, 36, 19) + quilt(-22, -15, 44, 59, "#3f6690", "#2b4a6c", "#dfe8ee") + B(-28, -49, 56, 9, W.x, 4), { box: [56, 98] }],
   canopy: ["เตียงสี่เสา", 22, shB(-42, -48, 84, 96) + B(-42, -48, 84, 96, W.x, 4) + b(-36, -41, 72, 84, "#efe6d2", 4) + pillow(-33, -39, 31, 19) + pillow(2, -39, 31, 19) + quilt(-37, -14, 74, 57, "#6a4a86", "#4a3163", "#efd9a7") + p_("M-42-48h84v10q-14 9-28 0t-28 0t-28 0z", "#4a3163", 0.9) + [[-40, -46], [40, -46], [-40, 46], [40, 46]].map(([x, y]) => R2(6, BR, x, y, 2)).join(""), { box: [88, 98] }],
-  cradle: ["เปลเด็ก", 10, shB(-28, -42, 56, 84, 12) + B(-28, -42, 56, 84, W.m, 12) + b(-22, -36, 44, 72, "#f6f1e4", 9) + pillow(-15, -33, 30, 17) + B(-22, -8, 44, 43, "#9cc7cf", 8, 2) + S(5, 9, 4, "#fff3c0", 0.8) + L("M-36-34H36M-36 34H36", W.x, 6), { box: [72, 86] }],
-  hammock: ["เปลญวน", 20, L("M-49 0L-34-10M-49 0L-34 0M-49 0L-34 10M49 0L34-10M49 0L34 0M49 0L34 10", "#a88753", 2) + p_("M-35-12Q0-22 35-12V17Q0 26-35 17z", "#1b1410", 0.2) + P("M-35-14Q0-24 35-14V14Q0 24-35 14z", "#d8a65b") + [-18, 0, 18].map((x) => L(`M${x}-19V19`, "#b5533a", 4)).join("") + pillow(-31, -11, 15, 22), { box: [100, 48] }],
+  cradle: ["เปลเด็ก", 10, shB(-28, -42, 56, 84, 12) + B(-28, -42, 56, 84, W.m, 12) + b(-22, -36, 44, 72, "#f6f1e4", 9) + pillow(-15, -33, 30, 17) + B(-22, -8, 44, 43, "#9cc7cf", 8, 2) + S(5, 9, 4, "#fff3c0", 0.8) + L2("M-36-34H36M-36 34H36", W.x, 6), { box: [72, 86] }],
+  hammock: ["เปลญวน", 20, L2("M-49 0L-34-10M-49 0L-34 0M-49 0L-34 10M49 0L34-10M49 0L34 0M49 0L34 10", "#a88753", 2) + p_("M-35-12Q0-22 35-12V17Q0 26-35 17z", "#1b1410", 0.2) + P("M-35-14Q0-24 35-14V14Q0 24-35 14z", "#d8a65b") + [-18, 0, 18].map((x) => L2(`M${x}-19V19`, "#b5533a", 4)).join("") + pillow(-31, -11, 15, 22), { box: [100, 48] }],
   sofa: ["โซฟา", 20, arm(96, "#b25a50", "#7d3530", 3), { box: [98, 58] }],
   armchair: ["เก้าอี้นวม", 11, G2("scale(1.450)", arm(62, "#4f7f6b", "#2f5447", 1)), { box: [92, 84] }],
   chair: ["เก้าอี้", 7, chair0(W.m, "#b25a50"), { box: [70, 76] }],
-  stool: ["สตูล", 6, shR(34) + R2(34, W.m) + R2(26, W.l, 0, 0, 1.6) + L("M-18-8q18-8 34 0M-20 4q20-6 40 0M-14 15q14-4 28 0", W.d, 2)],
+  stool: ["สตูล", 6, shR(34) + R2(34, W.m) + R2(26, W.l, 0, 0, 1.6) + L2("M-18-8q18-8 34 0M-20 4q20-6 40 0M-14 15q14-4 28 0", W.d, 2)],
   bench: ["ม้านั่ง", 16, wood(-48, -14, 96, 28, W.m, 4, 3) + [-36, 36].map((x) => r_(2, W.x, x, -8) + r_(2, W.x, x, 8)).join(""), { box: [98, 32] }],
   pew: ["ม้านั่งมีพนัก", 17, wood(-48, -8, 96, 24, W.m, 3, 2) + wood(-48, -20, 96, 12, W.d, 3, 1) + B(-50, -20, 7, 38, W.x, 2) + B(43, -20, 7, 38, W.x, 2), { box: [100, 42] }],
   throne: ["บัลลังก์", 14, shB(-34, -44, 68, 86) + P("M-34-28L-24-46L-12-34L0-48L12-34L24-46L34-28V40H-34z", BR) + cush(-22, -14, 44, 48, "#8f2d35", 6) + cush(-22, -28, 44, 15, "#a63a41", 5) + B(-35, -14, 13, 50, BD, 4) + B(22, -14, 13, 50, BD, 4) + [[-24, -36], [0, -38], [24, -36]].map(([x, y], i) => R2(4, ["#4fa3c7", "#c8414b", "#4fa3c7"][i], x, y, 1.4)).join(""), { box: [72, 92] }],
-  cushion: ["เบาะรองนั่ง", 7, shB(-34, -34, 68, 68, 16) + P("M-36-36Q0-26 36-36Q26 0 36 36Q0 26-36 36Q-26 0-36-36z", "#6a4a86") + L("M-26-26Q0-18 26-26", "#fff", 2.4, 0.35) + R2(5, BR, 0, 0, 1.6) + L("M-7-7L-20-20M7-7L20-20M7 7L20 20M-7 7L-20 20", "#4a3163", 2)],
+  cushion: ["เบาะรองนั่ง", 7, shB(-34, -34, 68, 68, 16) + P("M-36-36Q0-26 36-36Q26 0 36 36Q0 26-36 36Q-26 0-36-36z", "#6a4a86") + L2("M-26-26Q0-18 26-26", "#fff", 2.4, 0.35) + R2(5, BR, 0, 0, 1.6) + L2("M-7-7L-20-20M7-7L20-20M7 7L20 20M-7 7L-20 20", "#4a3163", 2)],
   /* ---------- โต๊ะ ---------- */
   table: ["โต๊ะ", 16, wood(-47, -28, 94, 56, W.m, 4, 4) + mug(-28, -10) + R2(8, "#c9703a", 6, 2, 1.8) + r_(3, "#7fa64f", 4, 0) + r_(3, "#c8414b", 9, 4) + paper(30, 4, 14, 13, 16), { box: [96, 60] }],
   longtable: ["โต๊ะอาหารยาว", 34, [-34, -17, 0, 17, 34].map((x) => G2(`translate(${x} -17) scale(.15)`, chair0(W.m, "#b25a50")) + G2(`translate(${x} 17) rotate(180) scale(.15)`, chair0(W.m, "#b25a50"))).join("") + wood(-46, -12, 92, 24, W.m, 3, 3) + b(-44, -3, 88, 6, "#a8404a", 1) + [-34, -17, 0, 17, 34].map((x) => plate2(x, -7.5, 0.42) + plate2(x, 7.5, 0.42)).join("") + candle(-25, 0, 0.42) + candle(25, 0, 0.42) + E(0, 0, 5, 2.6, "#c9703a", 1), { box: [96, 48] }],
-  round: ["โต๊ะกลม", 17, [0, 90, 180, 270].map((a) => G2(`rotate(${a}) translate(0 -37) scale(.36)`, chair0(W.m, "#4f7f6b"))).join("") + shR(27) + R2(27, W.m) + `<circle r="21" fill="none" stroke="${W.x}" stroke-width="1.300" opacity=".5"/>` + L("M-20-9q20-6 40 0M-24 3q24-5 48 0M-16 14q16-4 32 0", W.d, 1.6) + candle(0, 0, 0.9) + mug(-13, 7) + mug(13, -8)],
-  tea: ["โต๊ะเล็ก", 8, shR(40) + R2(40, W.d) + R2(33, W.m, 0, 0, 1.8) + R2(20, "#f4efe2", 0, 0, 1.8) + R2(9, "#4f7f9b", -5, -4, 1.8) + L("M4-6l8-4", K, 4) + R2(5, "#fff", 9, 9, 1.4) + r_(2.6, "#b5733a", 9, 9)],
-  desk: ["โต๊ะทำงาน", 16, wood(-48, -30, 96, 50, W.d, 4, 3) + b(-26, -20, 46, 30, "#355e4b", 2) + paper(-10, -6, -8) + paper(8, -4, 9) + candle(-38, -18, 0.9) + books(24, -26, 20, 13, 5) + R2(4, "#27324a", 32, 4, 1.4) + L("M33 3L44-9", "#f4efe2", 2.6) + G2("translate(0 34) scale(.42)", chair0(W.m, "#8f2d35").replace("scale", "scale")), { box: [98, 84] }],
-  counter: ["เคาน์เตอร์ครัว", 17, shB(-48, -18, 96, 36) + B(-48, -18, 96, 36, W.d, 3) + b(-46, -16, 92, 25, ST.l, 2) + L("M-40-10l12 4l10-5M10-12l14 5", ST.d, 1.3, 0.7) + B(-34, -11, 26, 16, W.l, 2, 1.8) + R2(4.6, "#d8603b", -26, -3, 1.4) + r_(3, "#7fa64f", -17, -5) + L("M-13 2L-2-6", MT.d, 3) + bottle(14, -6, "#5b8a5a") + bottle(25, -7, "#a8404a") + R2(8, "#efe4cc", 37, -3, 1.8) + L("M-30 13h12M-6 13h12M18 13h12", BR, 2), { box: [98, 38] }],
+  round: ["โต๊ะกลม", 17, [0, 90, 180, 270].map((a) => G2(`rotate(${a}) translate(0 -37) scale(.36)`, chair0(W.m, "#4f7f6b"))).join("") + shR(27) + R2(27, W.m) + `<circle r="21" fill="none" stroke="${W.x}" stroke-width="1.300" opacity=".5"/>` + L2("M-20-9q20-6 40 0M-24 3q24-5 48 0M-16 14q16-4 32 0", W.d, 1.6) + candle(0, 0, 0.9) + mug(-13, 7) + mug(13, -8)],
+  tea: ["โต๊ะเล็ก", 8, shR(40) + R2(40, W.d) + R2(33, W.m, 0, 0, 1.8) + R2(20, "#f4efe2", 0, 0, 1.8) + R2(9, "#4f7f9b", -5, -4, 1.8) + L2("M4-6l8-4", K, 4) + R2(5, "#fff", 9, 9, 1.4) + r_(2.6, "#b5733a", 9, 9)],
+  desk: ["โต๊ะทำงาน", 16, wood(-48, -30, 96, 50, W.d, 4, 3) + b(-26, -20, 46, 30, "#355e4b", 2) + paper(-10, -6, -8) + paper(8, -4, 9) + candle(-38, -18, 0.9) + books(24, -26, 20, 13, 5) + R2(4, "#27324a", 32, 4, 1.4) + L2("M33 3L44-9", "#f4efe2", 2.6) + G2("translate(0 34) scale(.42)", chair0(W.m, "#8f2d35").replace("scale", "scale")), { box: [98, 84] }],
+  counter: ["เคาน์เตอร์ครัว", 17, shB(-48, -18, 96, 36) + B(-48, -18, 96, 36, W.d, 3) + b(-46, -16, 92, 25, ST.l, 2) + L2("M-40-10l12 4l10-5M10-12l14 5", ST.d, 1.3, 0.7) + B(-34, -11, 26, 16, W.l, 2, 1.8) + R2(4.6, "#d8603b", -26, -3, 1.4) + r_(3, "#7fa64f", -17, -5) + L2("M-13 2L-2-6", MT.d, 3) + bottle(14, -6, "#5b8a5a") + bottle(25, -7, "#a8404a") + R2(8, "#efe4cc", 37, -3, 1.8) + L2("M-30 13h12M-6 13h12M18 13h12", BR, 2), { box: [98, 38] }],
   bar: ["บาร์เครื่องดื่ม", 22, shB(-48, -20, 96, 26) + wood(-48, -20, 96, 24, W.d, 4, 2) + b(-46, -4, 92, 5, W.l) + [-36, -20, -4, 12].map((x, i) => mug(x, -11 + i % 2 * 3)).join("") + bottle(28, -13, "#5b8a5a") + bottle(38, -11, "#c9703a") + [-32, -11, 11, 32].map((x) => G2(`translate(${x} 19) scale(.24)`, shR(34) + R2(34, W.m) + R2(25, "#a8404a", 0, 0, 3))).join(""), { box: [98, 50] }],
-  mapdesk: ["โต๊ะแผนที่", 22, wood(-48, -32, 96, 64, W.d, 4, 4) + P("M-40-24q20 4 40 0t40 0v48q-20-4-40 0t-40 0z", "#ecdcb0", 1.8) + p_("M-30-14q12-6 20 2t16 0q10 4 4 12t-18 8q-16 2-22-6t0-16z", "#a9c28a") + L("M14-16q8 8 4 16t10 14", "#4f8ea8", 2.6) + L("M-24 12L-6 0L8 6L26-10", "#a8404a", 1.8).replace("/>", ' stroke-dasharray="4 4"/>') + [[-24, 12, "#a8404a"], [26, -10, "#3f6690"], [4, -10, "#d1a53d"]].map(([x, y, c]) => P(`M${x} ${y - 9}l4 9h-8z`, c, 1.3)).join("") + S(4, 8, 2.6, "#7a5a34", 0.8).replace("<polygon", '<polygon transform="translate(30 14)"'), { box: [98, 66] }],
-  dresser: ["โต๊ะเครื่องแป้ง", 13, wood(-44, -22, 88, 36, W.l, 4, 2) + B(-24, -34, 48, 13, BR, 5) + b(-20, -31, 40, 7, "#cfe8ef", 3) + L("M-12-29l5 3M-4-30l3 2", "#fff", 2) + bottle(-32, -6, "#c86f93") + bottle(-22, -2, "#7ab4c4") + B(16, -10, 18, 13, "#a8404a", 3, 1.8) + G2("translate(0 30) scale(.4)", shR(34) + R2(34, W.m) + R2(26, "#c86f93", 0, 0, 3)), { box: [92, 80] }],
+  mapdesk: ["โต๊ะแผนที่", 22, wood(-48, -32, 96, 64, W.d, 4, 4) + P("M-40-24q20 4 40 0t40 0v48q-20-4-40 0t-40 0z", "#ecdcb0", 1.8) + p_("M-30-14q12-6 20 2t16 0q10 4 4 12t-18 8q-16 2-22-6t0-16z", "#a9c28a") + L2("M14-16q8 8 4 16t10 14", "#4f8ea8", 2.6) + L2("M-24 12L-6 0L8 6L26-10", "#a8404a", 1.8).replace("/>", ' stroke-dasharray="4 4"/>') + [[-24, 12, "#a8404a"], [26, -10, "#3f6690"], [4, -10, "#d1a53d"]].map(([x, y, c]) => P(`M${x} ${y - 9}l4 9h-8z`, c, 1.3)).join("") + S(4, 8, 2.6, "#7a5a34", 0.8).replace("<polygon", '<polygon transform="translate(30 14)"'), { box: [98, 66] }],
+  dresser: ["โต๊ะเครื่องแป้ง", 13, wood(-44, -22, 88, 36, W.l, 4, 2) + B(-24, -34, 48, 13, BR, 5) + b(-20, -31, 40, 7, "#cfe8ef", 3) + L2("M-12-29l5 3M-4-30l3 2", "#fff", 2) + bottle(-32, -6, "#c86f93") + bottle(-22, -2, "#7ab4c4") + B(16, -10, 18, 13, "#a8404a", 3, 1.8) + G2("translate(0 30) scale(.4)", shR(34) + R2(34, W.m) + R2(26, "#c86f93", 0, 0, 3)), { box: [92, 80] }],
   /* ---------- ตู้และที่เก็บของ ---------- */
-  shelf: ["ชั้นหนังสือ", 17, shB(-48, -17, 96, 34) + B(-48, -17, 96, 34, W.d, 3) + b(-44, -12, 88, 25, W.x, 1) + books(-43, -11, 40, 22, 9) + books(5, -11, 38, 22, 8, 3) + B(-2.5, -14, 5, 28, W.m, 1, 1.4) + L("M-44-15H44", "#fff", 1.4, 0.3), { box: [98, 36] }],
-  wardrobe: ["ตู้เสื้อผ้า", 15, wood(-46, -24, 92, 44, W.d, 3, 2) + B(-48, 14, 96, 9, W.x, 2) + L("M0-22V14", K, 2.2) + R2(3, BR, -6, 18, 1.2) + R2(3, BR, 6, 18, 1.2) + P("M-34-14l26 8l-26 8z", W.m, 1.5) + P("M34-14l-26 8l26 8z", W.m, 1.5), { box: [98, 50] }],
-  cabinet: ["ตู้โชว์", 14, shB(-46, -18, 92, 36) + B(-46, -18, 92, 36, W.x, 3) + b(-41, -13, 82, 24, "#cfe8ef", 2) + R2(7, BR, -28, -1, 1.5) + S(6, 9, 5, "#7ad3e6", 1.3) + G2("translate(27 -1)", S(5, 9, 4, "#e6dcc0", 1.3)) + L("M-36-9l10 8M12-10l8 7", "#fff", 2.2, 0.8) + L("M-14-13V11M14-13V11", W.x, 2.4), { box: [94, 38] }],
-  chest: ["หีบสมบัติ", 10, shB(-44, -30, 88, 60, 7) + B(-44, -30, 88, 60, W.d, 8) + L("M-40-14H40M-40 2H40", W.x, 2, 0.6) + L("M-40-26H40", "#fff", 2, 0.35) + [-30, 24].map((x) => B(x, -31, 8, 62, BR, 1, 1.8)).join("") + b(-44, 9, 88, 4, W.x) + B(-9, 3, 18, 18, BR, 3) + r_(3, K, 0, 10) + L("M0 11V16", K, 3), { box: [92, 64] }],
-  crate: ["ลังไม้", 9, shB(-42, -42, 84, 84) + B(-42, -42, 84, 84, W.l, 3) + [-21, 0, 21].map((x) => L(`M${x}-40V40`, W.d, 2)).join("") + L("M-34-34L34 34", K, 13) + L("M-34-34L34 34", W.m, 9.5) + `<rect x="-38" y="-38" width="76" height="76" rx="2" fill="none" stroke="${K}" stroke-width="12"/><rect x="-38" y="-38" width="76" height="76" rx="2" fill="none" stroke="${W.m}" stroke-width="8.500"/>` + [[-38, -38], [38, -38], [-38, 38], [38, 38]].map(([x, y]) => r_(2.4, W.x, x, y)).join("")],
-  barrel: ["ถังไม้", 8, shR(42) + R2(42, W.d) + `<circle r="37" fill="none" stroke="${MT.m}" stroke-width="5"/>` + R2(32, W.l, 0, 0, 1.8) + L("M-20-24V24M-7-31V31M7-31V31M20-24V24", W.d, 1.8) + R2(6, W.x, 0, 10, 1.6)],
-  keg: ["ถังเบียร์", 13, shB(-44, -30, 88, 60, 14) + P("M-42-24Q0-38 42-24V24Q0 38-42 24z", W.m) + [-16, 0, 16].map((y) => L(`M-41 ${y}Q0 ${y * 1.3} 41 ${y}`, W.d, 1.8)).join("") + [-30, 30].map((x) => L(`M${x}-27V27`, K, 9) + L(`M${x}-27V27`, MT.m, 6)).join("") + R2(5, W.x, 0, 0, 1.6) + B(-5, 28, 10, 13, BR, 2, 1.8), { box: [90, 80] }],
-  sack: ["กระสอบ", 9, shR(38) + P(blob(8, 34, 3, 0, 2), "#cdb083") + L("M-22 12q20 12 42-4M-26-2q8 6 14 4M12 20q8-2 12-8", "#9d8052", 2.4) + P("M-13-16q13-12 26 0q-4 8-13 8t-13-8z", "#e6d1a5", 2) + L("M-12-12q12 8 24 0", "#8a5a2e", 3)],
+  shelf: ["ชั้นหนังสือ", 17, shB(-48, -17, 96, 34) + B(-48, -17, 96, 34, W.d, 3) + b(-44, -12, 88, 25, W.x, 1) + books(-43, -11, 40, 22, 9) + books(5, -11, 38, 22, 8, 3) + B(-2.5, -14, 5, 28, W.m, 1, 1.4) + L2("M-44-15H44", "#fff", 1.4, 0.3), { box: [98, 36] }],
+  wardrobe: ["ตู้เสื้อผ้า", 15, wood(-46, -24, 92, 44, W.d, 3, 2) + B(-48, 14, 96, 9, W.x, 2) + L2("M0-22V14", K, 2.2) + R2(3, BR, -6, 18, 1.2) + R2(3, BR, 6, 18, 1.2) + P("M-34-14l26 8l-26 8z", W.m, 1.5) + P("M34-14l-26 8l26 8z", W.m, 1.5), { box: [98, 50] }],
+  cabinet: ["ตู้โชว์", 14, shB(-46, -18, 92, 36) + B(-46, -18, 92, 36, W.x, 3) + b(-41, -13, 82, 24, "#cfe8ef", 2) + R2(7, BR, -28, -1, 1.5) + S(6, 9, 5, "#7ad3e6", 1.3) + G2("translate(27 -1)", S(5, 9, 4, "#e6dcc0", 1.3)) + L2("M-36-9l10 8M12-10l8 7", "#fff", 2.2, 0.8) + L2("M-14-13V11M14-13V11", W.x, 2.4), { box: [94, 38] }],
+  chest: ["หีบสมบัติ", 10, shB(-44, -30, 88, 60, 7) + B(-44, -30, 88, 60, W.d, 8) + L2("M-40-14H40M-40 2H40", W.x, 2, 0.6) + L2("M-40-26H40", "#fff", 2, 0.35) + [-30, 24].map((x) => B(x, -31, 8, 62, BR, 1, 1.8)).join("") + b(-44, 9, 88, 4, W.x) + B(-9, 3, 18, 18, BR, 3) + r_(3, K, 0, 10) + L2("M0 11V16", K, 3), { box: [92, 64] }],
+  crate: ["ลังไม้", 9, shB(-42, -42, 84, 84) + B(-42, -42, 84, 84, W.l, 3) + [-21, 0, 21].map((x) => L2(`M${x}-40V40`, W.d, 2)).join("") + L2("M-34-34L34 34", K, 13) + L2("M-34-34L34 34", W.m, 9.5) + `<rect x="-38" y="-38" width="76" height="76" rx="2" fill="none" stroke="${K}" stroke-width="12"/><rect x="-38" y="-38" width="76" height="76" rx="2" fill="none" stroke="${W.m}" stroke-width="8.500"/>` + [[-38, -38], [38, -38], [-38, 38], [38, 38]].map(([x, y]) => r_(2.4, W.x, x, y)).join("")],
+  barrel: ["ถังไม้", 8, shR(42) + R2(42, W.d) + `<circle r="37" fill="none" stroke="${MT.m}" stroke-width="5"/>` + R2(32, W.l, 0, 0, 1.8) + L2("M-20-24V24M-7-31V31M7-31V31M20-24V24", W.d, 1.8) + R2(6, W.x, 0, 10, 1.6)],
+  keg: ["ถังเบียร์", 13, shB(-44, -30, 88, 60, 14) + P("M-42-24Q0-38 42-24V24Q0 38-42 24z", W.m) + [-16, 0, 16].map((y) => L2(`M-41 ${y}Q0 ${y * 1.3} 41 ${y}`, W.d, 1.8)).join("") + [-30, 30].map((x) => L2(`M${x}-27V27`, K, 9) + L2(`M${x}-27V27`, MT.m, 6)).join("") + R2(5, W.x, 0, 0, 1.6) + B(-5, 28, 10, 13, BR, 2, 1.8), { box: [90, 80] }],
+  sack: ["กระสอบ", 9, shR(38) + P(blob(8, 34, 3, 0, 2), "#cdb083") + L2("M-22 12q20 12 42-4M-26-2q8 6 14 4M12 20q8-2 12-8", "#9d8052", 2.4) + P("M-13-16q13-12 26 0q-4 8-13 8t-13-8z", "#e6d1a5", 2) + L2("M-12-12q12 8 24 0", "#8a5a2e", 3)],
   basket: ["ตะกร้าผลไม้", 8, shR(38) + R2(38, "#b98550") + `<circle r="33" fill="none" stroke="#7b5227" stroke-width="5" stroke-dasharray="6 4"/>` + r_(27, "#5a3d28") + R2(11, "#c8414b", -10, -8, 1.8) + R2(11, "#d8a03c", 11, -6, 1.8) + R2(11, "#7fa64f", 0, 11, 1.8) + r_(3, "#fff", -13, -12, 0.6) + r_(3, "#fff", 8, -10, 0.6)],
-  weapons: ["แร็คอาวุธ", 16, wood(-48, -16, 96, 14, W.d, 3, 1) + [-34, -12, 10, 32].map((x, i) => i % 2 ? L(`M${x}-12V30`, K, 5.5) + L(`M${x}-12V30`, W.m, 3) + P(`M${x} 24l-9 6q0 12 9 14z`, MT.l, 1.8) : P(`M${x - 3.5}-2L${x} 40L${x + 3.5}-2z`, MT.l, 1.6) + B(x - 9, -6, 18, 5, BR, 2, 1.5) + B(x - 2.5, -15, 5, 10, "#7c2a34", 2, 1.3)).join(""), { box: [98, 60] }],
-  armor: ["ชุดเกราะตั้งโชว์", 10, shR(36) + R2(36, W.d) + R2(30, W.m, 0, 0, 1.6) + P("M-28-6q28-18 56 0l-6 18q-22 10-44 0z", MT.m) + R2(12, MT.l, -25, 0) + R2(12, MT.l, 25, 0) + R2(14, MT.l, 0, -3) + L("M0-15V8M-7 2H7", MT.d, 2.6) + p_("M-3-17q3-14 14-14q-4 10-8 14z", "#a8404a")],
+  weapons: ["แร็คอาวุธ", 16, wood(-48, -16, 96, 14, W.d, 3, 1) + [-34, -12, 10, 32].map((x, i) => i % 2 ? L2(`M${x}-12V30`, K, 5.5) + L2(`M${x}-12V30`, W.m, 3) + P(`M${x} 24l-9 6q0 12 9 14z`, MT.l, 1.8) : P(`M${x - 3.5}-2L${x} 40L${x + 3.5}-2z`, MT.l, 1.6) + B(x - 9, -6, 18, 5, BR, 2, 1.5) + B(x - 2.5, -15, 5, 10, "#7c2a34", 2, 1.3)).join(""), { box: [98, 60] }],
+  armor: ["ชุดเกราะตั้งโชว์", 10, shR(36) + R2(36, W.d) + R2(30, W.m, 0, 0, 1.6) + P("M-28-6q28-18 56 0l-6 18q-22 10-44 0z", MT.m) + R2(12, MT.l, -25, 0) + R2(12, MT.l, 25, 0) + R2(14, MT.l, 0, -3) + L2("M0-15V8M-7 2H7", MT.d, 2.6) + p_("M-3-17q3-14 14-14q-4 10-8 14z", "#a8404a")],
   /* ---------- ครัวและห้องน้ำ ---------- */
-  sink: ["อ่างล้าง", 11, shB(-44, -28, 88, 56) + B(-44, -28, 88, 56, ST.m, 5) + L("M-39-24H39", "#fff", 2, 0.4) + B(-32, -14, 64, 34, "#f1eee4", 9, 2) + b(-27, -9, 54, 24, "#9fd3e2", 7) + L("M-18 2q9-5 18 0t18 0", "#fff", 2.2, 0.8) + B(-4, -27, 8, 20, BR, 3, 1.8) + R2(4, BR, -15, -21, 1.5) + R2(4, BR, 15, -21, 1.5), { box: [92, 60] }],
-  cauldron: ["หม้อใหญ่", 10, glow(48, 0.2, "#9be07c") + spin(3, R2(6, "#30383c", 0, 36)) + shR(36) + R2(36, "#434d52") + R2(28, "#29312f", 0, 0, 1.8) + r_(25, "#6dae58") + [[-9, -6, 6], [8, 3, 8], [-4, 12, 4], [11, -12, 4]].map(([x, y, r]) => R2(r, "#a9dd86", x, y, 1.3)).join("") + L("M12 14L38-30", K, 7) + L("M12 14L38-30", W.l, 4)],
-  tub: ["อ่างอาบน้ำ", 18, shB(-28, -46, 56, 92, 26) + B(-28, -46, 56, 92, "#e9e5da", 26) + B(-21, -38, 42, 78, "#9fd3e2", 19, 1.8) + L("M-12-6q6-4 12 0t12 0M-13 10q6-4 12 0t12 0", "#fff", 2.2, 0.85) + [[-8, -24, 8], [5, -27, 9], [11, -16, 6], [-13, -14, 5], [0, -16, 6]].map(([x, y, r]) => R2(r, "#fff", x, y, 1)).join("") + B(-4, 34, 8, 14, BR, 3, 1.8), { box: [60, 96] }],
-  bucket: ["ถังน้ำ", 6, shR(38) + R2(38, W.m) + `<circle r="34" fill="none" stroke="${MT.d}" stroke-width="4"/>` + R2(28, "#6fb6cc", 0, 0, 1.8) + L("M-14-4q7-5 14 0t14 0", "#fff", 2.6, 0.8) + L("M-38 0Q0 46 38 0", K, 6) + L("M-38 0Q0 46 38 0", MT.l, 3)],
+  sink: ["อ่างล้าง", 11, shB(-44, -28, 88, 56) + B(-44, -28, 88, 56, ST.m, 5) + L2("M-39-24H39", "#fff", 2, 0.4) + B(-32, -14, 64, 34, "#f1eee4", 9, 2) + b(-27, -9, 54, 24, "#9fd3e2", 7) + L2("M-18 2q9-5 18 0t18 0", "#fff", 2.2, 0.8) + B(-4, -27, 8, 20, BR, 3, 1.8) + R2(4, BR, -15, -21, 1.5) + R2(4, BR, 15, -21, 1.5), { box: [92, 60] }],
+  cauldron: ["หม้อใหญ่", 10, glow(48, 0.2, "#9be07c") + spin(3, R2(6, "#30383c", 0, 36)) + shR(36) + R2(36, "#434d52") + R2(28, "#29312f", 0, 0, 1.8) + r_(25, "#6dae58") + [[-9, -6, 6], [8, 3, 8], [-4, 12, 4], [11, -12, 4]].map(([x, y, r]) => R2(r, "#a9dd86", x, y, 1.3)).join("") + L2("M12 14L38-30", K, 7) + L2("M12 14L38-30", W.l, 4)],
+  tub: ["อ่างอาบน้ำ", 18, shB(-28, -46, 56, 92, 26) + B(-28, -46, 56, 92, "#e9e5da", 26) + B(-21, -38, 42, 78, "#9fd3e2", 19, 1.8) + L2("M-12-6q6-4 12 0t12 0M-13 10q6-4 12 0t12 0", "#fff", 2.2, 0.85) + [[-8, -24, 8], [5, -27, 9], [11, -16, 6], [-13, -14, 5], [0, -16, 6]].map(([x, y, r]) => R2(r, "#fff", x, y, 1)).join("") + B(-4, 34, 8, 14, BR, 3, 1.8), { box: [60, 96] }],
+  bucket: ["ถังน้ำ", 6, shR(38) + R2(38, W.m) + `<circle r="34" fill="none" stroke="${MT.d}" stroke-width="4"/>` + R2(28, "#6fb6cc", 0, 0, 1.8) + L2("M-14-4q7-5 14 0t14 0", "#fff", 2.6, 0.8) + L2("M-38 0Q0 46 38 0", K, 6) + L2("M-38 0Q0 46 38 0", MT.l, 3)],
   toilet: ["ส้วม", 9, shB(-26, -42, 52, 82) + B(-28, -42, 56, 20, W.m, 4) + E(0, 8, 26, 32, "#f1eee4") + E(0, 10, 17, 22, "#c9d9dc", 1.8) + R2(5, BR, 0, -32, 1.5), { box: [60, 88] }],
-  bath: ["บ่อน้ำร้อน", 40, shR(47) + spin(14, R2(8, ST.m, 41, 0, 1.8)) + R2(35, "#6fbccb", 0, 0, 1.8) + r_(26, "#8fd2dc") + L("M-18-8q6-5 12 0t12 0t12 0M-20 6q6-5 12 0t12 0t12 0", "#fff", 2, 0.8) + L("M-8-14q-6-8 0-14M6-12q-6-8 0-14", "#fff", 3, 0.55)],
+  bath: ["บ่อน้ำร้อน", 40, shR(47) + spin(14, R2(8, ST.m, 41, 0, 1.8)) + R2(35, "#6fbccb", 0, 0, 1.8) + r_(26, "#8fd2dc") + L2("M-18-8q6-5 12 0t12 0t12 0M-20 6q6-5 12 0t12 0t12 0", "#fff", 2, 0.8) + L2("M-8-14q-6-8 0-14M6-12q-6-8 0-14", "#fff", 3, 0.55)],
   /* ---------- พรมและของแต่งห้อง ---------- */
   rug: ["พรมแดง", 24, rug(-45, -29, 90, 58, "#8f2d35", "#a63a41", "#e0b45a"), { flat: 1, box: [98, 60] }],
   rugblue: ["พรมน้ำเงิน", 24, rug(-45, -29, 90, 58, "#274a6b", "#31597f", "#d9c48a"), { flat: 1, box: [98, 60] }],
   runner: ["พรมทางยาว", 34, rug(-46, -12, 92, 24, "#355e4b", "#44775f", "#e0c97a"), { flat: 1, box: [100, 26] }],
   rugcircle: ["พรมกลม", 24, R2(47, "#6a4a86", 0, 0, 2) + `<circle r="41" fill="none" stroke="#e0b45a" stroke-width="2.600"/>` + r_(34, "#83629f") + spin(8, p_("M0-32q8 11 0 20q-8-9 0-20", "#e0b45a")) + S(8, 13, 8, "#6a4a86", 1.2) + r_(5, "#e0b45a"), { flat: 1 }],
-  pelt: ["พรมหนังสัตว์", 22, P("M-6-46Q0-50 6-46L10-34Q24-36 38-46L46-38Q36-24 28-18Q32 4 28 18Q38 28 46 40L36 46Q24 36 14 34Q6 42 0 48Q-6 42-14 34Q-24 36-36 46L-46 40Q-38 28-28 18Q-32 4-28-18Q-36-24-46-38L-38-46Q-24-36-10-34z", "#8a5f3c", 2) + p_("M-12-26Q0-34 12-26Q20 0 12 24Q0 32-12 24Q-20 0-12-26z", "#a87a50") + E(0, -38, 9, 10, "#7a5230", 1.8) + r_(1.8, K, -3.5, -40) + r_(1.8, K, 3.5, -40) + L("M-4 0l4 4l4-4M-8 12l4 4M8 12l-4 4", "#7a5230", 2), { flat: 1 }],
-  plant: ["ไม้กระถาง", 10, pot(24) + spin(7, P("M0-4C-12-16-10-36 0-46C10-36 12-16 0-4z", LF[1], 1.8) + L("M0-8V-36", LF[2], 1.8)) + spin(5, P("M0 0C-7-8-6-20 0-27C6-20 7-8 0 0z", LF[2], 1.5), 20)],
-  fern: ["เฟิร์นกระถาง", 11, pot(18) + spin(9, L("M0 0Q6-24 0-46", LF[0], 3) + [12, 20, 28, 36].map((y) => L(`M${f1(y < 30 ? 2.5 : 1.5)}-${y}l-8-6M${f1(y < 30 ? 2.5 : 1.5)}-${y}l8-4`, LF[1], 3)).join(""))],
-  vase: ["แจกันดอกไม้", 8, shR(22) + R2(22, "#4f8ea8") + R2(15, "#2c4f60", 0, 0, 1.6) + spin(6, L("M0 0V-26", LF[1], 3) + [0, 72, 144, 216, 288].map((a) => `<circle cx="${f1(Math.sin(a / 57.3) * 6)}" cy="${f1(-32 - Math.cos(a / 57.3) * 6)}" r="5" fill="${a % 144 ? "#e58aa4" : "#f0a5b9"}"/>`).join("") + r_(3.6, "#f7dc83", 0, -32)) + R2(7, "#f7efd9", 0, 0, 1.5)],
-  painting: ["ภาพแขวนผนัง", 11, shB(-46, -26, 92, 50) + B(-46, -26, 92, 50, BR, 2) + b(-38, -18, 76, 34, "#a9d3df") + p_("M-38 16V4L-20-10L-4 4L10-6L38 8V16z", "#6a9a58") + p_("M-38 16V10Q0 2 38 12V16z", "#4d7c4b") + r_(5, "#fff3c0", 24, -9) + L("M-43-23H43", "#fff", 1.8, 0.5), { box: [94, 54] }],
-  mirror: ["กระจก", 9, shB(-26, -44, 52, 88, 24) + B(-26, -44, 52, 88, BR, 25) + B(-19, -37, 38, 74, "#cfe8ef", 19, 1.6) + L("M-9-18L7-30M-11-4L11-20", "#fff", 4, 0.9), { box: [56, 92] }],
-  clock: ["นาฬิกาตั้งพื้น", 9, wood(-26, -40, 52, 78, W.x, 5, 1) + R2(19, BR, 0, -16, 2) + R2(15, "#f7efd9", 0, -16, 1.5) + spin(12, "").replace(/.*/, "") + [0, 90, 180, 270].map((a) => G2(`translate(0 -16) rotate(${a})`, L("M0-12V-9", K, 1.8))).join("") + L("M0-16V-25M0-16L6-13", K, 2.2) + b(-10, 9, 20, 23, "#2a1c12", 2) + L("M0 9V22", BR, 2) + R2(5, BR, 0, 24, 1.4), { box: [56, 82] }],
-  piano: ["เปียโน", 18, p_("M-42-20Q-42-42-14-42Q8-42 12-20Q18-8 44-8V26H-42z", "#1b1410", 0.22).replace("<path", '<path transform="translate(2 4)"') + P("M-42-20Q-42-44-14-44Q8-44 12-22Q18-10 44-10V22H-42z", "#2f2a33") + L("M-36-20Q-36-38-14-38Q4-38 7-20Q14-5 38-4", "#5c5366", 2.2) + L("M-24 2V-32M-14 2V-34M-4 2V-28M6 2V-12", BR, 1.3, 0.8) + B(-42, 8, 86, 15, "#f7f3e8", 2, 1.8) + Array.from({ length: 13 }, (_, i) => L(`M${f1(-42 + (i + 1) * 6.15)} 9V22`, "#a9a292", 0.9)).join("") + [0, 1, 3, 4, 5, 7, 8, 10, 11, 12].map((i) => b(-38.2 + i * 6.15, 8.5, 4, 8, "#1f1b22", 0.6)).join("") + B(-22, 32, 44, 15, "#8f2d35", 5, 2), { box: [90, 94] }],
-  harp: ["ฮาร์ป", 11, P("M-28 42L-34-38Q-20-48-6-34Q12-16 32-30L36-22Q16-2-10-22Q-22-32-26-26L-16 34L30-14L34-8L-12 46z", BR) + [-20, -14, -6, 2, 11, 20].map((x, i) => L(`M${x}-${[22, 18, 14, 10, 11, 14][i]}L${f1(-15 + (x + 20) * 0.9)} ${f1(30 - (x + 20) * 0.9)}`, "#f7efd9", 1.3)).join("")],
-  globe: ["ลูกโลก", 9, shR(38) + `<circle r="38" fill="none" stroke="${K}" stroke-width="9"/><circle r="38" fill="none" stroke="${BR}" stroke-width="5"/>` + R2(29, "#5fa3bd", 0, 0, 2) + p_("M-18-14q10-10 20-4t4 14t-14 4t-10-14zM4 8q10-6 16 0t-6 14q-10 2-10-14z", "#8fbd74") + L("M-16-18q6-6 14-6", "#fff", 3, 0.6) + L("M-30-30L30 30", BD, 2.6)],
-  books: ["กองหนังสือ", 7, G2("rotate(-12)", shB(-34, -24, 68, 48) + B(-34, -24, 68, 48, "#3f6690", 3) + b(-30, 14, 60, 7, "#f4ecd6")) + G2("translate(-2 -3) rotate(14)", B(-28, -21, 56, 42, "#a8404a", 3) + b(-24, 12, 48, 6, "#f4ecd6") + L("M-14-10H14M-10-3H10", BR, 2.4))],
-  trophy: ["หัวสัตว์สตัฟฟ์", 10, P("M-22-28H22V-6Q22 14 0 22Q-22 14-22-6z", W.d) + E(0, 6, 12, 20, "#a87a50") + E(0, 22, 7, 7, "#6b4a30", 1.8) + r_(2, K, -6, 2) + r_(2, K, 6, 2) + L("M-8-10Q-20-16-22-34M-16-20L-34-28M-19-28L-32-42M8-10Q20-16 22-34M16-20L34-28M19-28L32-42", K, 7) + L("M-8-10Q-20-16-22-34M-16-20L-34-28M-19-28L-32-42M8-10Q20-16 22-34M16-20L34-28M19-28L32-42", "#e6d8b8", 4)],
+  pelt: ["พรมหนังสัตว์", 22, P("M-6-46Q0-50 6-46L10-34Q24-36 38-46L46-38Q36-24 28-18Q32 4 28 18Q38 28 46 40L36 46Q24 36 14 34Q6 42 0 48Q-6 42-14 34Q-24 36-36 46L-46 40Q-38 28-28 18Q-32 4-28-18Q-36-24-46-38L-38-46Q-24-36-10-34z", "#8a5f3c", 2) + p_("M-12-26Q0-34 12-26Q20 0 12 24Q0 32-12 24Q-20 0-12-26z", "#a87a50") + E(0, -38, 9, 10, "#7a5230", 1.8) + r_(1.8, K, -3.5, -40) + r_(1.8, K, 3.5, -40) + L2("M-4 0l4 4l4-4M-8 12l4 4M8 12l-4 4", "#7a5230", 2), { flat: 1 }],
+  plant: ["ไม้กระถาง", 10, pot(24) + spin(7, P("M0-4C-12-16-10-36 0-46C10-36 12-16 0-4z", LF[1], 1.8) + L2("M0-8V-36", LF[2], 1.8)) + spin(5, P("M0 0C-7-8-6-20 0-27C6-20 7-8 0 0z", LF[2], 1.5), 20)],
+  fern: ["เฟิร์นกระถาง", 11, pot(18) + spin(9, L2("M0 0Q6-24 0-46", LF[0], 3) + [12, 20, 28, 36].map((y) => L2(`M${f12(y < 30 ? 2.5 : 1.5)}-${y}l-8-6M${f12(y < 30 ? 2.5 : 1.5)}-${y}l8-4`, LF[1], 3)).join(""))],
+  vase: ["แจกันดอกไม้", 8, shR(22) + R2(22, "#4f8ea8") + R2(15, "#2c4f60", 0, 0, 1.6) + spin(6, L2("M0 0V-26", LF[1], 3) + [0, 72, 144, 216, 288].map((a) => `<circle cx="${f12(Math.sin(a / 57.3) * 6)}" cy="${f12(-32 - Math.cos(a / 57.3) * 6)}" r="5" fill="${a % 144 ? "#e58aa4" : "#f0a5b9"}"/>`).join("") + r_(3.6, "#f7dc83", 0, -32)) + R2(7, "#f7efd9", 0, 0, 1.5)],
+  painting: ["ภาพแขวนผนัง", 11, shB(-46, -26, 92, 50) + B(-46, -26, 92, 50, BR, 2) + b(-38, -18, 76, 34, "#a9d3df") + p_("M-38 16V4L-20-10L-4 4L10-6L38 8V16z", "#6a9a58") + p_("M-38 16V10Q0 2 38 12V16z", "#4d7c4b") + r_(5, "#fff3c0", 24, -9) + L2("M-43-23H43", "#fff", 1.8, 0.5), { box: [94, 54] }],
+  mirror: ["กระจก", 9, shB(-26, -44, 52, 88, 24) + B(-26, -44, 52, 88, BR, 25) + B(-19, -37, 38, 74, "#cfe8ef", 19, 1.6) + L2("M-9-18L7-30M-11-4L11-20", "#fff", 4, 0.9), { box: [56, 92] }],
+  clock: ["นาฬิกาตั้งพื้น", 9, wood(-26, -40, 52, 78, W.x, 5, 1) + R2(19, BR, 0, -16, 2) + R2(15, "#f7efd9", 0, -16, 1.5) + spin(12, "").replace(/.*/, "") + [0, 90, 180, 270].map((a) => G2(`translate(0 -16) rotate(${a})`, L2("M0-12V-9", K, 1.8))).join("") + L2("M0-16V-25M0-16L6-13", K, 2.2) + b(-10, 9, 20, 23, "#2a1c12", 2) + L2("M0 9V22", BR, 2) + R2(5, BR, 0, 24, 1.4), { box: [56, 82] }],
+  piano: ["เปียโน", 18, p_("M-42-20Q-42-42-14-42Q8-42 12-20Q18-8 44-8V26H-42z", "#1b1410", 0.22).replace("<path", '<path transform="translate(2 4)"') + P("M-42-20Q-42-44-14-44Q8-44 12-22Q18-10 44-10V22H-42z", "#2f2a33") + L2("M-36-20Q-36-38-14-38Q4-38 7-20Q14-5 38-4", "#5c5366", 2.2) + L2("M-24 2V-32M-14 2V-34M-4 2V-28M6 2V-12", BR, 1.3, 0.8) + B(-42, 8, 86, 15, "#f7f3e8", 2, 1.8) + Array.from({ length: 13 }, (_, i) => L2(`M${f12(-42 + (i + 1) * 6.15)} 9V22`, "#a9a292", 0.9)).join("") + [0, 1, 3, 4, 5, 7, 8, 10, 11, 12].map((i) => b(-38.2 + i * 6.15, 8.5, 4, 8, "#1f1b22", 0.6)).join("") + B(-22, 32, 44, 15, "#8f2d35", 5, 2), { box: [90, 94] }],
+  harp: ["ฮาร์ป", 11, P("M-28 42L-34-38Q-20-48-6-34Q12-16 32-30L36-22Q16-2-10-22Q-22-32-26-26L-16 34L30-14L34-8L-12 46z", BR) + [-20, -14, -6, 2, 11, 20].map((x, i) => L2(`M${x}-${[22, 18, 14, 10, 11, 14][i]}L${f12(-15 + (x + 20) * 0.9)} ${f12(30 - (x + 20) * 0.9)}`, "#f7efd9", 1.3)).join("")],
+  globe: ["ลูกโลก", 9, shR(38) + `<circle r="38" fill="none" stroke="${K}" stroke-width="9"/><circle r="38" fill="none" stroke="${BR}" stroke-width="5"/>` + R2(29, "#5fa3bd", 0, 0, 2) + p_("M-18-14q10-10 20-4t4 14t-14 4t-10-14zM4 8q10-6 16 0t-6 14q-10 2-10-14z", "#8fbd74") + L2("M-16-18q6-6 14-6", "#fff", 3, 0.6) + L2("M-30-30L30 30", BD, 2.6)],
+  books: ["กองหนังสือ", 7, G2("rotate(-12)", shB(-34, -24, 68, 48) + B(-34, -24, 68, 48, "#3f6690", 3) + b(-30, 14, 60, 7, "#f4ecd6")) + G2("translate(-2 -3) rotate(14)", B(-28, -21, 56, 42, "#a8404a", 3) + b(-24, 12, 48, 6, "#f4ecd6") + L2("M-14-10H14M-10-3H10", BR, 2.4))],
+  trophy: ["หัวสัตว์สตัฟฟ์", 10, P("M-22-28H22V-6Q22 14 0 22Q-22 14-22-6z", W.d) + E(0, 6, 12, 20, "#a87a50") + E(0, 22, 7, 7, "#6b4a30", 1.8) + r_(2, K, -6, 2) + r_(2, K, 6, 2) + L2("M-8-10Q-20-16-22-34M-16-20L-34-28M-19-28L-32-42M8-10Q20-16 22-34M16-20L34-28M19-28L32-42", K, 7) + L2("M-8-10Q-20-16-22-34M-16-20L-34-28M-19-28L-32-42M8-10Q20-16 22-34M16-20L34-28M19-28L32-42", "#e6d8b8", 4)],
   banner: ["ธงประดับ", 11, shB(-26, -38, 52, 74) + P("M-26-38H26V36L0 22L-26 36z", "#8f2d35") + `<path d="M-20-32H20V25L0 14L-20 25z" fill="none" stroke="#e0b45a" stroke-width="2.200"/>` + S(8, 13, 7, "#e0b45a", 1.2).replace("<polygon", '<polygon transform="translate(0 -10)"') + B(-32, -44, 64, 8, W.d, 4) + R2(5, BR, -32, -40, 1.6) + R2(5, BR, 32, -40, 1.6), { box: [68, 88] }],
-  screen: ["ฉากกั้น", 17, L("M-48 8L-18-8L14 8L46-8", K, 13) + L("M-48 8L-18-8L14 8L46-8", "#e9dcc0", 8.5) + [[-48, 8], [-18, -8], [14, 8], [46, -8]].map(([x, y]) => R2(5.5, W.x, x, y, 1.8)).join("") + L("M-38 3l6-3M-6-2l6 3M24 3l6-3", "#a8404a", 3), { box: [100, 34] }],
-  statue: ["รูปปั้น", 12, shB(-38, -38, 76, 76) + B(-38, -38, 76, 76, ST.m, 4) + B(-30, -30, 60, 60, ST.l, 3, 1.6) + P("M-24-4q24-16 48 0l-4 15q-20 11-40 0z", "#e3e7e4") + R2(11, "#f1f3f0", 0, -4) + L("M-6-10q6-5 12 0", ST.d, 2.2) + L("M18 2L30-22", K, 6.5) + L("M18 2L30-22", "#e3e7e4", 3.6)],
+  screen: ["ฉากกั้น", 17, L2("M-48 8L-18-8L14 8L46-8", K, 13) + L2("M-48 8L-18-8L14 8L46-8", "#e9dcc0", 8.5) + [[-48, 8], [-18, -8], [14, 8], [46, -8]].map(([x, y]) => R2(5.5, W.x, x, y, 1.8)).join("") + L2("M-38 3l6-3M-6-2l6 3M24 3l6-3", "#a8404a", 3), { box: [100, 34] }],
+  statue: ["รูปปั้น", 12, shB(-38, -38, 76, 76) + B(-38, -38, 76, 76, ST.m, 4) + B(-30, -30, 60, 60, ST.l, 3, 1.6) + P("M-24-4q24-16 48 0l-4 15q-20 11-40 0z", "#e3e7e4") + R2(11, "#f1f3f0", 0, -4) + L2("M-6-10q6-5 12 0", ST.d, 2.2) + L2("M18 2L30-22", K, 6.5) + L2("M18 2L30-22", "#e3e7e4", 3.6)],
   /* ---------- ช่าง เวทมนตร์ ความรู้ ---------- */
-  workbench: ["โต๊ะช่าง", 17, wood(-48, -28, 96, 52, W.l, 3, 4) + L("M-34-16L-14 2", K, 7) + L("M-34-16L-14 2", W.d, 4.4) + G2("translate(-36 -18) rotate(42)", B(-9, -6, 18, 11, MT.m, 2, 1.8)) + P("M0-16h34l-4 8H0z", MT.l, 1.8) + L("M2-8l3 3l3-3l3 3l3-3l3 3l3-3l3 3l3-3l3 3", MT.d, 1.5) + B(-6, -17, 9, 10, W.d, 3, 1.6) + G2("translate(20 9)", S(8, 9, 6.5, BR, 1.5) + r_(3, W.x)) + p_("M-6 14q5-6 10 0t8-2q-3 7-9 6z", "#efd9a7") + B(38, 12, 14, 16, MT.d, 2), { box: [98, 58] }],
-  anvil: ["ทั่ง", 10, shR(38) + R2(40, W.d) + R2(34, W.m, 0, 0, 1.6) + P("M-44-12Q-26-14-22-15H24V13H-22Q-26 12-44 4z", MT.m) + b(-20, -12, 42, 6, MT.l, 1) + r_(2.6, K, 16, 6) + L("M-4 30L24 14", K, 7) + L("M-4 30L24 14", W.l, 4) + G2("translate(26 13) rotate(-30)", B(-7, -10, 14, 20, MT.d, 2, 1.8))],
-  forge: ["เตาหลอม", 17, glow(46, 0.22, "#ffb14d") + shB(-46, -36, 92, 70) + stoneRow(-46, -36, 92, 16, 5) + stoneRow(-46, 18, 92, 16, 5, [ST.l, ST.m]) + B(-46, -20, 16, 38, ST.m) + B(14, -20, 32, 38, ST.l) + b(-30, -20, 44, 38, "#3a1c12") + [[-20, -8], [-8, 4], [2, -10], [-18, 9], [6, 8], [-6, -10]].map(([x, y], i) => R2(6.5, i % 2 ? "#e8682c" : "#f7a13c", x, y, 1.2)).join("") + P("M18-8L40-16V14L18 6z", "#8a5a2e") + L("M24-9V7M30-11V9", W.x, 2) + L("M-8 0L-30 30", K, 7) + L("M-8 0L-20 16", "#ffd873", 4) + L("M-20 16L-30 30", MT.m, 4), { box: [94, 72] }],
-  grindstone: ["หินลับมีด", 9, wood(-20, -38, 40, 76, W.d, 3, 2) + B(-9, -42, 18, 84, ST.l, 8) + L("M-4-34V34M3-30V30", ST.d, 1.8) + L("M-36 0H36", K, 7) + L("M-36 0H36", MT.m, 4) + R2(5, W.m, 38, 0), { box: [84, 88] }],
-  loom: ["กี่ทอผ้า", 14, wood(-44, -40, 88, 12, W.d, 3, 1) + wood(-44, 28, 88, 12, W.d, 3, 1) + B(-42, -30, 9, 60, W.m, 2) + B(33, -30, 9, 60, W.m, 2) + Array.from({ length: 13 }, (_, i) => L(`M${-30 + i * 5}-28V28`, "#efe4cc", 1.7)).join("") + b(-32, 2, 64, 26, "#a8404a") + L("M-32 9H32M-32 21H32", "#e0b45a", 3) + p_("M-20 15l5-4l5 4l-5 4zM0 15l5-4l5 4l-5 4z", "#efe4cc") + B(-40, -10, 80, 7, W.l, 2, 1.8), { box: [92, 84] }],
-  alchemy: ["โต๊ะแปรธาตุ", 16, wood(-48, -28, 96, 54, W.d, 4, 3) + R2(12, "#cfe8ef", -28, -4, 1.8) + r_(9, "#7ac46f", -28, -3) + r_(2.6, "#fff", -32, -8, 0.8) + L("M-19-11Q-6-24 8-15", K, 5) + L("M-19-11Q-6-24 8-15", "#cfe8ef", 2.6) + R2(9, "#cfe8ef", 12, -9, 1.6) + r_(6.5, "#c86f93", 12, -8) + bottle(30, -17, "#4f8ea8") + bottle(40, -14, "#d1a53d") + bottle(33, -6, "#a8404a") + paper(-4, 12, -10, 18, 14) + R2(7, ST.l, 24, 12, 1.6) + L("M24 12L34 4", ST.d, 4) + candle(-40, 15, 0.65), { box: [98, 58] }],
-  orb: ["ลูกแก้ววิเศษ", 8, glow(48, 0.35, "#b79bf0") + R2(27, BR) + S(8, 27, 20, BD, 1.6) + R2(20, "#a98be6", 0, 0, 2) + r_(13, "#cdbcf5", -3, -3) + r_(4.6, "#fff", -7, -8) + L("M-6 8q8 2 11-6", "#7c5cc4", 2.2)],
-  circle: ["วงเวท", 40, r_(48, "#7ad3e6", 0, 0, 0.16) + `<g fill="none" stroke="#1f8fb0" stroke-width="2.200"><circle r="47"/><circle r="39"/><circle r="17"/><polygon points="${star(3, 39, 19.5)}"/><polygon points="${star(3, 39, 19.5)}" transform="rotate(180)"/></g>` + spin(12, L("M-3-45L0-41L3-45M0-41V-42", "#1f8fb0", 1.8)) + spin(6, R2(4, "#bff0fa", 0, -28, 1).replace(K, "#1f8fb0")) + S(6, 11, 5, "#bff0fa", 1.4).replace(K, "#1f8fb0"), { flat: 1 }],
-  altar: ["แท่นบูชา", 16, shB(-46, -28, 92, 56) + B(-46, -28, 92, 56, ST.m, 4) + B(-40, -22, 80, 44, ST.l, 3, 1.6) + b(-14, -22, 28, 44, "#8f2d35") + L("M-12-20V20M12-20V20", BR, 2) + S(8, 12, 7, BR, 1.6) + r_(4, "#fff3c0") + candle(-29, -10, 1) + candle(29, -10, 1) + candle(-29, 11, 1) + candle(29, 11, 1), { box: [94, 60] }],
-  lectern: ["แท่นอ่านหนังสือ", 9, wood(-36, -28, 72, 56, W.d, 5, 2) + P("M0-18Q-14-26-30-19V15Q-14 9 0 17Q14 9 30 15V-19Q14-26 0-18z", "#f7efd9") + L("M0-18V17", "#b59f78", 2) + [-12, -5, 2].map((y) => L(`M-24 ${y}q9-4 18 0M6 ${y}q9-4 18 0`, "#8d8068", 1.6)).join("") + p_("M4 12h6v16l-3-4l-3 4z", "#a8404a"), { box: [76, 62] }],
-  telescope: ["กล้องดูดาว", 14, spin(3, L("M0 0V36", K, 8) + L("M0 0V36", W.d, 5) + R2(4, W.x, 0, 38, 1.6), 40) + G2("rotate(-35)", shB(-9, -46, 18, 78) + B(-9, -14, 18, 44, BR, 3) + B(-12, -46, 24, 34, BD, 3) + b(-9, -44, 18, 6, "#cfe8ef") + B(-6, 28, 12, 13, MT.d, 3) + L("M-5-12V26", "#fff", 2.4, 0.45))],
-  crystal: ["ผลึกมานา", 11, glow(48, 0.25, "#7ad3e6") + P("M-24 40L-38 10L-28-8L-12 6L-10 40z", "#4fb0c9") + P("M10 40L14-8L28-20L40 6L30 40z", "#66c4da") + P("M-15 42L-18-22L0-48L18-22L14 42z", "#8fe0f0") + p_("M0-46L-16-21L-6-14L0 40z", "#c9f4fb") + L("M-6-14L0-46M-6-14L16-21M-6-14L0 40", "#3f96ad", 1.8), { p: 1 }],
-  dummy: ["หุ่นฝึก", 10, shR(20) + L("M-40 0H40", K, 13) + L("M-40 0H40", W.d, 9.5) + R2(20, "#cdb083") + L("M-14-10q14 8 28 0M-16 4q16 8 32 0", "#9d8052", 2.2) + R2(10, "#e0c89a", 0, 0, 1.8) + `<circle r="5" fill="none" stroke="#a8404a" stroke-width="2.600"/>` + R2(5, W.m, -42, 0, 1.8) + R2(5, W.m, 42, 0, 1.8)],
-  target: ["เป้าธนู", 10, shR(42) + R2(42, "#efe4cc") + r_(33, "#a8404a") + r_(24, "#efe4cc") + r_(15, "#3f6690") + r_(7, BR) + L("M3-2L30-26", K, 3.6) + p_("M27-29l9-3l-3 9z", "#a8404a") + L("M-10 14L-34 32", K, 3.6)],
+  workbench: ["โต๊ะช่าง", 17, wood(-48, -28, 96, 52, W.l, 3, 4) + L2("M-34-16L-14 2", K, 7) + L2("M-34-16L-14 2", W.d, 4.4) + G2("translate(-36 -18) rotate(42)", B(-9, -6, 18, 11, MT.m, 2, 1.8)) + P("M0-16h34l-4 8H0z", MT.l, 1.8) + L2("M2-8l3 3l3-3l3 3l3-3l3 3l3-3l3 3l3-3l3 3", MT.d, 1.5) + B(-6, -17, 9, 10, W.d, 3, 1.6) + G2("translate(20 9)", S(8, 9, 6.5, BR, 1.5) + r_(3, W.x)) + p_("M-6 14q5-6 10 0t8-2q-3 7-9 6z", "#efd9a7") + B(38, 12, 14, 16, MT.d, 2), { box: [98, 58] }],
+  anvil: ["ทั่ง", 10, shR(38) + R2(40, W.d) + R2(34, W.m, 0, 0, 1.6) + P("M-44-12Q-26-14-22-15H24V13H-22Q-26 12-44 4z", MT.m) + b(-20, -12, 42, 6, MT.l, 1) + r_(2.6, K, 16, 6) + L2("M-4 30L24 14", K, 7) + L2("M-4 30L24 14", W.l, 4) + G2("translate(26 13) rotate(-30)", B(-7, -10, 14, 20, MT.d, 2, 1.8))],
+  forge: ["เตาหลอม", 17, glow(46, 0.22, "#ffb14d") + shB(-46, -36, 92, 70) + stoneRow(-46, -36, 92, 16, 5) + stoneRow(-46, 18, 92, 16, 5, [ST.l, ST.m]) + B(-46, -20, 16, 38, ST.m) + B(14, -20, 32, 38, ST.l) + b(-30, -20, 44, 38, "#3a1c12") + [[-20, -8], [-8, 4], [2, -10], [-18, 9], [6, 8], [-6, -10]].map(([x, y], i) => R2(6.5, i % 2 ? "#e8682c" : "#f7a13c", x, y, 1.2)).join("") + P("M18-8L40-16V14L18 6z", "#8a5a2e") + L2("M24-9V7M30-11V9", W.x, 2) + L2("M-8 0L-30 30", K, 7) + L2("M-8 0L-20 16", "#ffd873", 4) + L2("M-20 16L-30 30", MT.m, 4), { box: [94, 72] }],
+  grindstone: ["หินลับมีด", 9, wood(-20, -38, 40, 76, W.d, 3, 2) + B(-9, -42, 18, 84, ST.l, 8) + L2("M-4-34V34M3-30V30", ST.d, 1.8) + L2("M-36 0H36", K, 7) + L2("M-36 0H36", MT.m, 4) + R2(5, W.m, 38, 0), { box: [84, 88] }],
+  loom: ["กี่ทอผ้า", 14, wood(-44, -40, 88, 12, W.d, 3, 1) + wood(-44, 28, 88, 12, W.d, 3, 1) + B(-42, -30, 9, 60, W.m, 2) + B(33, -30, 9, 60, W.m, 2) + Array.from({ length: 13 }, (_, i) => L2(`M${-30 + i * 5}-28V28`, "#efe4cc", 1.7)).join("") + b(-32, 2, 64, 26, "#a8404a") + L2("M-32 9H32M-32 21H32", "#e0b45a", 3) + p_("M-20 15l5-4l5 4l-5 4zM0 15l5-4l5 4l-5 4z", "#efe4cc") + B(-40, -10, 80, 7, W.l, 2, 1.8), { box: [92, 84] }],
+  alchemy: ["โต๊ะแปรธาตุ", 16, wood(-48, -28, 96, 54, W.d, 4, 3) + R2(12, "#cfe8ef", -28, -4, 1.8) + r_(9, "#7ac46f", -28, -3) + r_(2.6, "#fff", -32, -8, 0.8) + L2("M-19-11Q-6-24 8-15", K, 5) + L2("M-19-11Q-6-24 8-15", "#cfe8ef", 2.6) + R2(9, "#cfe8ef", 12, -9, 1.6) + r_(6.5, "#c86f93", 12, -8) + bottle(30, -17, "#4f8ea8") + bottle(40, -14, "#d1a53d") + bottle(33, -6, "#a8404a") + paper(-4, 12, -10, 18, 14) + R2(7, ST.l, 24, 12, 1.6) + L2("M24 12L34 4", ST.d, 4) + candle(-40, 15, 0.65), { box: [98, 58] }],
+  orb: ["ลูกแก้ววิเศษ", 8, glow(48, 0.35, "#b79bf0") + R2(27, BR) + S(8, 27, 20, BD, 1.6) + R2(20, "#a98be6", 0, 0, 2) + r_(13, "#cdbcf5", -3, -3) + r_(4.6, "#fff", -7, -8) + L2("M-6 8q8 2 11-6", "#7c5cc4", 2.2)],
+  circle: ["วงเวท", 40, r_(48, "#7ad3e6", 0, 0, 0.16) + `<g fill="none" stroke="#1f8fb0" stroke-width="2.200"><circle r="47"/><circle r="39"/><circle r="17"/><polygon points="${star(3, 39, 19.5)}"/><polygon points="${star(3, 39, 19.5)}" transform="rotate(180)"/></g>` + spin(12, L2("M-3-45L0-41L3-45M0-41V-42", "#1f8fb0", 1.8)) + spin(6, R2(4, "#bff0fa", 0, -28, 1).replace(K, "#1f8fb0")) + S(6, 11, 5, "#bff0fa", 1.4).replace(K, "#1f8fb0"), { flat: 1 }],
+  altar: ["แท่นบูชา", 16, shB(-46, -28, 92, 56) + B(-46, -28, 92, 56, ST.m, 4) + B(-40, -22, 80, 44, ST.l, 3, 1.6) + b(-14, -22, 28, 44, "#8f2d35") + L2("M-12-20V20M12-20V20", BR, 2) + S(8, 12, 7, BR, 1.6) + r_(4, "#fff3c0") + candle(-29, -10, 1) + candle(29, -10, 1) + candle(-29, 11, 1) + candle(29, 11, 1), { box: [94, 60] }],
+  lectern: ["แท่นอ่านหนังสือ", 9, wood(-36, -28, 72, 56, W.d, 5, 2) + P("M0-18Q-14-26-30-19V15Q-14 9 0 17Q14 9 30 15V-19Q14-26 0-18z", "#f7efd9") + L2("M0-18V17", "#b59f78", 2) + [-12, -5, 2].map((y) => L2(`M-24 ${y}q9-4 18 0M6 ${y}q9-4 18 0`, "#8d8068", 1.6)).join("") + p_("M4 12h6v16l-3-4l-3 4z", "#a8404a"), { box: [76, 62] }],
+  telescope: ["กล้องดูดาว", 14, spin(3, L2("M0 0V36", K, 8) + L2("M0 0V36", W.d, 5) + R2(4, W.x, 0, 38, 1.6), 40) + G2("rotate(-35)", shB(-9, -46, 18, 78) + B(-9, -14, 18, 44, BR, 3) + B(-12, -46, 24, 34, BD, 3) + b(-9, -44, 18, 6, "#cfe8ef") + B(-6, 28, 12, 13, MT.d, 3) + L2("M-5-12V26", "#fff", 2.4, 0.45))],
+  crystal: ["ผลึกมานา", 11, glow(48, 0.25, "#7ad3e6") + P("M-24 40L-38 10L-28-8L-12 6L-10 40z", "#4fb0c9") + P("M10 40L14-8L28-20L40 6L30 40z", "#66c4da") + P("M-15 42L-18-22L0-48L18-22L14 42z", "#8fe0f0") + p_("M0-46L-16-21L-6-14L0 40z", "#c9f4fb") + L2("M-6-14L0-46M-6-14L16-21M-6-14L0 40", "#3f96ad", 1.8), { p: 1 }],
+  dummy: ["หุ่นฝึก", 10, shR(20) + L2("M-40 0H40", K, 13) + L2("M-40 0H40", W.d, 9.5) + R2(20, "#cdb083") + L2("M-14-10q14 8 28 0M-16 4q16 8 32 0", "#9d8052", 2.2) + R2(10, "#e0c89a", 0, 0, 1.8) + `<circle r="5" fill="none" stroke="#a8404a" stroke-width="2.600"/>` + R2(5, W.m, -42, 0, 1.8) + R2(5, W.m, 42, 0, 1.8)],
+  target: ["เป้าธนู", 10, shR(42) + R2(42, "#efe4cc") + r_(33, "#a8404a") + r_(24, "#efe4cc") + r_(15, "#3f6690") + r_(7, BR) + L2("M3-2L30-26", K, 3.6) + p_("M27-29l9-3l-3 9z", "#a8404a") + L2("M-10 14L-34 32", K, 3.6)],
   /* ---------- เครื่องกลและเรือ ---------- */
   gear: ["เฟือง", 12, p_(`M${star(12, 48, 38).replace(/ /g, "L")}z`, "#1b1410", 0.22).replace("<path", '<path transform="translate(2 4)"') + S(12, 48, 38, BR) + `<circle r="30" fill="none" stroke="${BD}" stroke-width="3"/>` + spin(5, R2(7, "#e4ebe6", 0, -20, 1.8)) + R2(9, BD) + r_(4, K)],
   gears: ["ชุดเฟือง", 17, G2("translate(-18 10) scale(.62)", S(12, 48, 38, BR, 3.6) + spin(5, R2(8, "#6b4a1a", 0, -20, 2)) + R2(9, BD)) + G2("translate(23 -14) scale(.46) rotate(12)", S(10, 48, 36, MT.m, 4.6) + R2(17, MT.d) + r_(7, MT.l)) + G2("translate(20 27) scale(.3)", S(9, 48, 34, "#b5653a", 6) + R2(14, "#7a3d20"))],
-  boiler: ["หม้อไอน้ำ", 18, shB(-30, -46, 60, 92, 22) + B(-30, -46, 60, 92, "#b5653a", 24) + L("M-18-30V28", "#e8a57a", 5, 0.8) + [-24, 0, 24].map((y) => L(`M-30 ${y}H30`, K, 7) + L(`M-30 ${y}H30`, BR, 4)).join("") + [-24, 0, 24].flatMap((y) => [-22, -8, 8, 22].map((x) => r_(1.8, "#6d4d16", x, y))).join("") + R2(9, "#f7efd9", 10, -11, 2) + L("M10-11L15-15", "#a8404a", 2.2) + L("M30 12H44V-20", K, 9) + L("M30 12H44V-20", MT.m, 5.5) + R2(7, MT.d, 44, -24), { box: [100, 96] }],
-  pipes: ["ท่อไอน้ำ", 17, ["M-48-18H0V18H48", "M-48-2H-16V34H48"].map((d, i) => L(d, K, 12) + L(d, i ? BR : "#b5653a", 8.5) + L(d.replace(/18H|34H/, (m) => m), "#fff", 1.8, 0.3)).join("") + [[-30, -18], [24, 18], [-34, -2], [20, 34]].map(([x, y]) => B(x - 4, y - 8, 8, 16, MT.m, 2, 1.8)).join("") + G2("translate(0 0)", spin(4, L("M0 0V-9", "#a8404a", 3.6)) + `<circle r="9" fill="none" stroke="#a8404a" stroke-width="3.600"/>`)],
-  coil: ["ขดลวดสายฟ้า", 12, glow(48, 0.3, "#8fd8ff") + shR(30) + R2(32, MT.d) + [25, 19, 13].map((r) => `<circle r="${r}" fill="none" stroke="#c97a45" stroke-width="4"/>`).join("") + R2(8, MT.l) + L("M6-6L18-16L16-26L32-38M-7 5L-20 12L-18 24L-34 32M8 6L22 12L34 8", "#e6fbff", 5) + L("M6-6L18-16L16-26L32-38M-7 5L-20 12L-18 24L-34 32M8 6L22 12L34 8", "#3aa7d8", 2.2)],
-  console: ["แผงควบคุม", 15, shB(-46, -24, 92, 44) + P("M-46-24H46L40 20H-40z", "#5b4634") + b(-40, -19, 80, 4, "#8a6b4c") + R2(9, "#f7efd9", -26, -4, 1.8) + L("M-26-4L-21-9", "#a8404a", 2) + R2(9, "#f7efd9", -5, -4, 1.8) + L("M-5-4V-10", "#a8404a", 2) + [12, 21, 30].map((x, i) => L(`M${x} 4V${-8 + i * 3}`, MT.l, 3) + R2(3.6, ["#a8404a", "#d1a53d", "#5b8a5a"][i], x, -10 + i * 3, 1.3)).join("") + [-28, -18, -8, 2].map((x, i) => R2(2.8, i % 2 ? "#7ad3e6" : "#f7b13c", x, 13, 1.1)).join(""), { box: [94, 48] }],
-  helm: ["พังงาเรือ", 13, spin(8, L("M0 0V-46", K, 7.5) + L("M0 0V-46", W.m, 4.6) + B(-3.6, -49, 7.2, 13, W.d, 3.5, 1.6)) + `<circle r="28" fill="none" stroke="${K}" stroke-width="13"/><circle r="28" fill="none" stroke="${W.d}" stroke-width="9"/><circle r="28" fill="none" stroke="${BR}" stroke-width="1.800"/>` + R2(10, BR) + r_(4, BD)],
-  mast: ["เสากระโดง", 26, wood(-6, -49, 12, 98, W.d, 5, 1) + p_("M8-42Q24 0 8 42z", "#1b1410", 0.18) + P("M4-42Q20 0 4 42z", "#f1e6cd", 1.8) + R2(13, W.m) + R2(7, W.l, 0, 0, 1.6) + L("M-6-44L-20-20M-6 44L-20 20", "#a88753", 1.8), { box: [44, 100] }],
-  prop: ["ใบพัด", 18, spin(3, p_("M-4-4C-22-14-20-42-2-48C10-40 10-16 4-4z", "#1b1410", 0.2).replace("<path", '<path transform="translate(2 3)"') + P("M-4-4C-22-14-20-42-2-48C10-40 10-16 4-4z", BR) + L("M-2-10Q-10-26-3-42", "#f3d58c", 2.6)) + R2(11, MT.m) + R2(5, MT.d, 0, 0, 1.6)],
-  cannon: ["ปืนใหญ่", 15, shB(-34, -20, 52, 40) + B(-34, -18, 48, 36, W.d, 4) + [[-24, -21], [6, -21], [-24, 21], [6, 21]].map(([x, y]) => B(x - 8, y - 5, 16, 10, W.x, 4, 1.8)).join("") + P("M-36-11Q-44 0-36 11L42 8V-8z", "#4a555b") + B(38, -10, 9, 20, "#37424a", 2) + L("M-28-6L36-4", "#8b9ca7", 2.6) + B(-14, -12, 6, 24, "#37424a", 2, 1.6) + R2(3.6, "#37424a", -44, 0, 1.6), { box: [98, 56] }],
+  boiler: ["หม้อไอน้ำ", 18, shB(-30, -46, 60, 92, 22) + B(-30, -46, 60, 92, "#b5653a", 24) + L2("M-18-30V28", "#e8a57a", 5, 0.8) + [-24, 0, 24].map((y) => L2(`M-30 ${y}H30`, K, 7) + L2(`M-30 ${y}H30`, BR, 4)).join("") + [-24, 0, 24].flatMap((y) => [-22, -8, 8, 22].map((x) => r_(1.8, "#6d4d16", x, y))).join("") + R2(9, "#f7efd9", 10, -11, 2) + L2("M10-11L15-15", "#a8404a", 2.2) + L2("M30 12H44V-20", K, 9) + L2("M30 12H44V-20", MT.m, 5.5) + R2(7, MT.d, 44, -24), { box: [100, 96] }],
+  pipes: ["ท่อไอน้ำ", 17, ["M-48-18H0V18H48", "M-48-2H-16V34H48"].map((d, i) => L2(d, K, 12) + L2(d, i ? BR : "#b5653a", 8.5) + L2(d.replace(/18H|34H/, (m) => m), "#fff", 1.8, 0.3)).join("") + [[-30, -18], [24, 18], [-34, -2], [20, 34]].map(([x, y]) => B(x - 4, y - 8, 8, 16, MT.m, 2, 1.8)).join("") + G2("translate(0 0)", spin(4, L2("M0 0V-9", "#a8404a", 3.6)) + `<circle r="9" fill="none" stroke="#a8404a" stroke-width="3.600"/>`)],
+  coil: ["ขดลวดสายฟ้า", 12, glow(48, 0.3, "#8fd8ff") + shR(30) + R2(32, MT.d) + [25, 19, 13].map((r) => `<circle r="${r}" fill="none" stroke="#c97a45" stroke-width="4"/>`).join("") + R2(8, MT.l) + L2("M6-6L18-16L16-26L32-38M-7 5L-20 12L-18 24L-34 32M8 6L22 12L34 8", "#e6fbff", 5) + L2("M6-6L18-16L16-26L32-38M-7 5L-20 12L-18 24L-34 32M8 6L22 12L34 8", "#3aa7d8", 2.2)],
+  console: ["แผงควบคุม", 15, shB(-46, -24, 92, 44) + P("M-46-24H46L40 20H-40z", "#5b4634") + b(-40, -19, 80, 4, "#8a6b4c") + R2(9, "#f7efd9", -26, -4, 1.8) + L2("M-26-4L-21-9", "#a8404a", 2) + R2(9, "#f7efd9", -5, -4, 1.8) + L2("M-5-4V-10", "#a8404a", 2) + [12, 21, 30].map((x, i) => L2(`M${x} 4V${-8 + i * 3}`, MT.l, 3) + R2(3.6, ["#a8404a", "#d1a53d", "#5b8a5a"][i], x, -10 + i * 3, 1.3)).join("") + [-28, -18, -8, 2].map((x, i) => R2(2.8, i % 2 ? "#7ad3e6" : "#f7b13c", x, 13, 1.1)).join(""), { box: [94, 48] }],
+  helm: ["พังงาเรือ", 13, spin(8, L2("M0 0V-46", K, 7.5) + L2("M0 0V-46", W.m, 4.6) + B(-3.6, -49, 7.2, 13, W.d, 3.5, 1.6)) + `<circle r="28" fill="none" stroke="${K}" stroke-width="13"/><circle r="28" fill="none" stroke="${W.d}" stroke-width="9"/><circle r="28" fill="none" stroke="${BR}" stroke-width="1.800"/>` + R2(10, BR) + r_(4, BD)],
+  mast: ["เสากระโดง", 26, wood(-6, -49, 12, 98, W.d, 5, 1) + p_("M8-42Q24 0 8 42z", "#1b1410", 0.18) + P("M4-42Q20 0 4 42z", "#f1e6cd", 1.8) + R2(13, W.m) + R2(7, W.l, 0, 0, 1.6) + L2("M-6-44L-20-20M-6 44L-20 20", "#a88753", 1.8), { box: [44, 100] }],
+  prop: ["ใบพัด", 18, spin(3, p_("M-4-4C-22-14-20-42-2-48C10-40 10-16 4-4z", "#1b1410", 0.2).replace("<path", '<path transform="translate(2 3)"') + P("M-4-4C-22-14-20-42-2-48C10-40 10-16 4-4z", BR) + L2("M-2-10Q-10-26-3-42", "#f3d58c", 2.6)) + R2(11, MT.m) + R2(5, MT.d, 0, 0, 1.6)],
+  cannon: ["ปืนใหญ่", 15, shB(-34, -20, 52, 40) + B(-34, -18, 48, 36, W.d, 4) + [[-24, -21], [6, -21], [-24, 21], [6, 21]].map(([x, y]) => B(x - 8, y - 5, 16, 10, W.x, 4, 1.8)).join("") + P("M-36-11Q-44 0-36 11L42 8V-8z", "#4a555b") + B(38, -10, 9, 20, "#37424a", 2) + L2("M-28-6L36-4", "#8b9ca7", 2.6) + B(-14, -12, 6, 24, "#37424a", 2, 1.6) + R2(3.6, "#37424a", -44, 0, 1.6), { box: [98, 56] }],
   cannonballs: ["กองกระสุนปืน", 7, [[-16, 12], [16, 12], [0, -15], [0, 3]].map(([x, y]) => shR(16, x, y) + R2(16, "#4a555b", x, y) + r_(4.6, "#9fb0b8", x - 5, y - 6, 0.8)).join("")],
   anchor: ["สมอเรือ", 13, ["K", "M"].map((c, i) => `<g fill="none" stroke="${i ? MT.m : K}" stroke-width="${i ? 6 : 10.5}" stroke-linecap="round" stroke-linejoin="round"><circle cy="-36" r="8"/><path d="M0-27V40M-18-15H18M-36 10c2 20 18 30 36 30s34-10 36-30M-43 18l7-9l8 7M43 18l-7-9l-8 7"/></g>`).join("")],
-  boat: ["เรือพาย", 30, p_("M-47 4C-34-14 12-16 48 4C12 24-34 24-47 4z", "#1b1410", 0.2) + P("M-47 0C-36-20 10-20 48 0C10 20-36 20-47 0z", W.d) + P("M-41 0C-32-14 8-14 40 0C8 14-32 14-41 0z", W.l, 1.6) + L("M-36-4C-20-9 10-8 32-1M-36 5C-20 9 10 8 32 2", W.m, 1.5) + [-22, 2].map((x) => B(x, -13, 7, 26, W.m, 1, 1.8)).join("") + L("M-14-24L16 10", K, 4) + L("M-14-24L16 10", W.l, 2.2) + P("M14 7l9 5l-3 5l-9-5z", W.l, 1.5), { box: [98, 48] }],
+  boat: ["เรือพาย", 30, p_("M-47 4C-34-14 12-16 48 4C12 24-34 24-47 4z", "#1b1410", 0.2) + P("M-47 0C-36-20 10-20 48 0C10 20-36 20-47 0z", W.d) + P("M-41 0C-32-14 8-14 40 0C8 14-32 14-41 0z", W.l, 1.6) + L2("M-36-4C-20-9 10-8 32-1M-36 5C-20 9 10 8 32 2", W.m, 1.5) + [-22, 2].map((x) => B(x, -13, 7, 26, W.m, 1, 1.8)).join("") + L2("M-14-24L16 10", K, 4) + L2("M-14-24L16 10", W.l, 2.2) + P("M14 7l9 5l-3 5l-9-5z", W.l, 1.5), { box: [98, 48] }],
   ropecoil: ["ขดเชือก", 7, shR(38) + [34, 24, 14].map((r) => rope(`M${r} 0A${r} ${r} 0 1 1 ${-r} 0A${r} ${r} 0 1 1 ${r} 0`, 7)).join("") + rope("M32 14Q42 30 48 28", 6)],
-  net: ["แหจับปลา", 14, P(blob(9, 40, 4, 0, 3), "none", 2.4).replace('fill="none"', 'fill="#c9b78a" fill-opacity=".25"') + L("M-34-16L20 34M-22-30L34 20M-4-38L40 4M-38 2L4 38M34-16L-20 34M22-30L-34 20M4-38L-40 4M38 2L-4 38", "#8d7543", 1.8) + spin(8, R2(4, "#c9703a", 41, 0, 1.5))],
-  hatch: ["ช่องลงใต้ท้อง", 11, wood(-42, -42, 84, 84, W.d, 4, 1) + b(-32, -32, 64, 64, "#241a13") + L("M-32-11H32M-32 11H32M-11-32V32M11-32V32", K, 8) + L("M-32-11H32M-32 11H32M-11-32V32M11-32V32", W.m, 5)],
+  net: ["แหจับปลา", 14, P(blob(9, 40, 4, 0, 3), "none", 2.4).replace('fill="none"', 'fill="#c9b78a" fill-opacity=".25"') + L2("M-34-16L20 34M-22-30L34 20M-4-38L40 4M-38 2L4 38M34-16L-20 34M22-30L-34 20M4-38L-40 4M38 2L-4 38", "#8d7543", 1.8) + spin(8, R2(4, "#c9703a", 41, 0, 1.5))],
+  hatch: ["ช่องลงใต้ท้อง", 11, wood(-42, -42, 84, 84, W.d, 4, 1) + b(-32, -32, 64, 64, "#241a13") + L2("M-32-11H32M-32 11H32M-11-32V32M11-32V32", K, 8) + L2("M-32-11H32M-32 11H32M-11-32V32M11-32V32", W.m, 5)],
   chimney: ["ปล่องไฟ", 10, r_(44, "#8c9296", 6, -8, 0.22) + shR(37) + R2(37, "#64757f") + `<circle r="31" fill="none" stroke="${BR}" stroke-width="4"/>` + R2(24, "#262c30") + r_(17, "#15191b") + r_(9, "#a5abad", 8, -10, 0.55) + r_(13, "#c1c6c7", 20, -24, 0.4)],
   /* ---------- สวนและกลางแจ้ง ---------- */
   tree: ["ต้นไม้ใหญ่", 20, crown(LF, 1), { p: 1 }],
   pine: ["ต้นสน", 17, p_(`M${star(11, 47, 33).replace(/ /g, "L")}z`, "#1b1410", 0.22).replace("<path", '<path transform="translate(3 5)"') + S(11, 47, 33, "#34614a") + S(11, 36, 24, "#437558", 1.2) + S(9, 25, 16, "#578c68", 1.1) + S(7, 13, 7, "#7aae82", 1), { p: 1 }],
   autumn: ["ต้นไม้ใบส้ม", 20, crown(["#a8512a", "#cf7434", "#e89b4a", "#f7c878"], 4), { p: 1 }],
   blossom: ["ต้นซากุระ", 20, crown(["#c56d8b", "#e397ad", "#f3bccb", "#fde4ea"], 6) + [[-12, 6], [14, -16], [6, 12], [-20, -14], [20, 4]].map(([x, y]) => r_(3, "#fff", x, y, 0.9)).join(""), { p: 1 }],
-  palm: ["ต้นปาล์ม", 20, spin(9, p_("M0 0Q-12-26 2-48Q14-26 0 0z", "#1b1410", 0.18).replace("<path", '<path transform="translate(2 4)"')) + spin(9, P("M0 0Q-12-26 2-48Q12-26 0 0z", "#5c9250", 1.8) + L("M0-4Q-2-26 2-44", "#a3cf83", 1.8)) + spin(3, R2(5, "#8a5a2e", 0, -6, 1.6))],
-  deadtree: ["ต้นไม้แห้ง", 18, spin(5, L("M0 0Q4-20-2-34M0-20L12-34M-1-28L-12-40", K, 7) + L("M0 0Q4-20-2-34M0-20L12-34M-1-28L-12-40", "#8b7a68", 4)) + R2(9, "#a39180"), { p: 1 }],
+  palm: ["ต้นปาล์ม", 20, spin(9, p_("M0 0Q-12-26 2-48Q14-26 0 0z", "#1b1410", 0.18).replace("<path", '<path transform="translate(2 4)"')) + spin(9, P("M0 0Q-12-26 2-48Q12-26 0 0z", "#5c9250", 1.8) + L2("M0-4Q-2-26 2-44", "#a3cf83", 1.8)) + spin(3, R2(5, "#8a5a2e", 0, -6, 1.6))],
+  deadtree: ["ต้นไม้แห้ง", 18, spin(5, L2("M0 0Q4-20-2-34M0-20L12-34M-1-28L-12-40", K, 7) + L2("M0 0Q4-20-2-34M0-20L12-34M-1-28L-12-40", "#8b7a68", 4)) + R2(9, "#a39180"), { p: 1 }],
   bush: ["พุ่มไม้", 10, G2("scale(1.080 .92)", crown(["#5c8a4f", "#7eae68", "#a4cf85", "#cbe8ac"], 9)), { p: 1 }],
-  hedge: ["แนวพุ่มไม้", 18, shB(-48, -14, 96, 28, 13) + B(-48, -14, 96, 28, LF[0], 13) + b(-45, -12, 90, 18, LF[1], 9) + Array.from({ length: 11 }, (_, i) => L(`M${-40 + i * 8} ${i % 2 ? -5 : 2}q3-4 6 0`, i % 3 ? LF[2] : LF[3], 2.2)).join(""), { box: [98, 30] }],
-  flower: ["ดอกไม้", 7, spin(3, P("M0 8Q-10 30 0 44Q10 30 0 8z", LF[1], 2), 30) + spin(6, E(0, -23, 12, 17, "#e58aa4", 2) + L("M0-14V-30", "#f6c0cf", 2.6)) + R2(11, "#f2cf5b") + r_(4, "#d99a2b"), { p: 1 }],
+  hedge: ["แนวพุ่มไม้", 18, shB(-48, -14, 96, 28, 13) + B(-48, -14, 96, 28, LF[0], 13) + b(-45, -12, 90, 18, LF[1], 9) + Array.from({ length: 11 }, (_, i) => L2(`M${-40 + i * 8} ${i % 2 ? -5 : 2}q3-4 6 0`, i % 3 ? LF[2] : LF[3], 2.2)).join(""), { box: [98, 30] }],
+  flower: ["ดอกไม้", 7, spin(3, P("M0 8Q-10 30 0 44Q10 30 0 8z", LF[1], 2), 30) + spin(6, E(0, -23, 12, 17, "#e58aa4", 2) + L2("M0-14V-30", "#f6c0cf", 2.6)) + R2(11, "#f2cf5b") + r_(4, "#d99a2b"), { p: 1 }],
   bluebell: ["ดอกไม้สีม่วง", 7, spin(4, P("M0 6Q-10 28 0 42Q10 28 0 6z", LF[1], 2), 45) + [[-15, -14], [15, -12], [0, 14], [-2, -32]].map(([x, y]) => G2(`translate(${x} ${y})`, spin(5, r_(6.5, "#8f7fd6", 0, -8)) + spin(5, r_(3, "#bdb2ee", 0, -8)) + R2(4.4, "#f7dc83", 0, 0, 1.4))).join(""), { p: 1 }],
   flowerbed: ["แปลงดอกไม้", 17, shB(-47, -22, 94, 44, 6) + B(-47, -22, 94, 44, ST.m, 6) + b(-41, -16, 82, 32, "#6b4a30", 3) + Array.from({ length: 14 }, (_, i) => {
     const x = -34 + i % 7 * 11.4, y = i < 7 ? -7 : 8, c = ["#e58aa4", "#f2cf5b", "#8f7fd6", "#e8682c"][i % 4];
-    return r_(6, LF[1], x, y) + spin(5, r_(2.4, c, 0, -3.2)).replace(/rotate/g, `translate(${f1(x)} ${y}) rotate`) + r_(1.6, "#fff3c0", x, y);
+    return r_(6, LF[1], x, y) + spin(5, r_(2.4, c, 0, -3.2)).replace(/rotate/g, `translate(${f12(x)} ${y}) rotate`) + r_(1.6, "#fff3c0", x, y);
   }).join(""), { box: [96, 46] }],
-  veggie: ["แปลงผัก", 17, shB(-47, -26, 94, 52, 4) + B(-47, -26, 94, 52, W.d, 4) + b(-42, -21, 84, 42, "#5d402b", 2) + [-12, 1, 14].map((y) => L(`M-40 ${y}H40`, "#4a311f", 2)).join("") + [-31, -10, 11, 32].map((x) => G2(`translate(${x} -10)`, spin(6, P("M0 0Q-5-5 0-9Q5-5 0 0z", LF[2], 1))) + G2(`translate(${x} 11)`, r_(5.5, LF[1]) + R2(3.6, x % 2 ? "#d8603b" : "#e8a13c", 0, 0, 1.1))).join(""), { box: [96, 54] }],
+  veggie: ["แปลงผัก", 17, shB(-47, -26, 94, 52, 4) + B(-47, -26, 94, 52, W.d, 4) + b(-42, -21, 84, 42, "#5d402b", 2) + [-12, 1, 14].map((y) => L2(`M-40 ${y}H40`, "#4a311f", 2)).join("") + [-31, -10, 11, 32].map((x) => G2(`translate(${x} -10)`, spin(6, P("M0 0Q-5-5 0-9Q5-5 0 0z", LF[2], 1))) + G2(`translate(${x} 11)`, r_(5.5, LF[1]) + R2(3.6, x % 2 ? "#d8603b" : "#e8a13c", 0, 0, 1.1))).join(""), { box: [96, 54] }],
   mushroom: ["เห็ดเรืองแสง", 9, glow(48, 0.28, "#8fa5ff") + G2("translate(17 17) scale(.6)", shR(30) + R2(30, "#6d80d6") + r_(20, "#93a4ee", -4, -5) + [[-10, -8, 5], [9, -4, 4], [0, 12, 4]].map(([x, y, r]) => r_(r, "#e6ecff", x, y)).join("")) + G2("translate(-10 -8)", shR(28) + R2(28, "#5f73d0") + r_(19, "#8798ea", -4, -5) + [[-10, -10, 6], [9, -8, 5], [2, 10, 5], [-14, 6, 3]].map(([x, y, r]) => r_(r, "#e6ecff", x, y)).join("")), { p: 1 }],
-  rock: ["ก้อนหิน", 11, p_("M-40 18L-34-20L-8-38L26-30L42-4L34 26L-4 40z", "#1b1410", 0.22).replace("<path", '<path transform="translate(2 4)"') + P("M-40 14L-34-20L-8-38L26-30L42-4L34 24L-4 36z", ST.m) + p_("M-33-19L-8-37L25-29L8-10L-18-6z", ST.l) + p_("M8-10L25-29L41-4L20 6z", "#b6bcb9") + L("M-18-6L8-10L20 6M-18-6L-26 18M20 6L14 30", ST.d, 2), { p: 1 }],
+  rock: ["ก้อนหิน", 11, p_("M-40 18L-34-20L-8-38L26-30L42-4L34 26L-4 40z", "#1b1410", 0.22).replace("<path", '<path transform="translate(2 4)"') + P("M-40 14L-34-20L-8-38L26-30L42-4L34 24L-4 36z", ST.m) + p_("M-33-19L-8-37L25-29L8-10L-18-6z", ST.l) + p_("M8-10L25-29L41-4L20 6z", "#b6bcb9") + L2("M-18-6L8-10L20 6M-18-6L-26 18M20 6L14 30", ST.d, 2), { p: 1 }],
   stump: ["ตอไม้", 9, spin(5, P("M-8 28Q0 48 8 28z", W.d, 2), 15) + bark(34)],
-  log: ["ขอนไม้", 16, shB(-46, -13, 86, 28, 12) + B(-46, -14, 88, 28, W.d, 9) + L("M-38-6H20M-30 2H28M-40 8H8", W.x, 2) + E(40, 0, 8, 14, W.l) + `<ellipse cx="40" rx="4" ry="8" fill="none" stroke="${W.m}" stroke-width="2"/>` + r_(6, LF[1], -20, -11) + r_(4, LF[2], -12, -12), { box: [98, 34] }],
-  lily: ["ใบบัว", 11, [[-16, -10, 24, 20], [18, 12, 20, 200], [16, -24, 13, 100]].map(([x, y, r, a]) => G2(`translate(${x} ${y}) rotate(${a})`, P(`M0 0L${r} -4A${r} ${r} 0 1 0 ${r} 5z`, "#6a9a58", 2) + spin(5, L(`M-2 0L${-r + 4} 0`, "#9cc983", 1.4), -90))).join("") + G2("translate(-16 -10)", spin(8, P("M0 0Q-5-8 0-14Q5-8 0 0z", "#f6c0d2", 1.3)) + r_(3, "#f2cf5b")), { p: 1 }],
-  reeds: ["ต้นอ้อ", 10, [[-22, 14, -14], [-8, 20, -4], [6, 20, 6], [20, 14, 16], [-2, 10, 0]].map(([x, y, a], i) => G2(`translate(${x} ${y}) rotate(${a})`, L("M0 18V-34", LF[0], 3.6) + L("M0 10Q10-6 12-22", LF[2], 3.6) + (i % 2 ? "" : B(-3.6, -44, 7.2, 17, "#7a4d28", 3.6, 1.6)))).join(""), { p: 1 }],
-  well: ["บ่อน้ำ", 15, shR(44) + spin(12, P("M-11-44A45 45 0 0 1 11-44L7.500-30A31 31 0 0 0-7.500-30z", ST.m, 1.8)) + R2(29, "#3f7f97", 0, 0, 2) + r_(20, "#5fa3bd", -3, -3) + L("M-14-6q7-5 14 0", "#fff", 2.4, 0.7) + L("M-46 0H46", K, 9) + L("M-46 0H46", W.m, 5.5) + R2(9, W.l, 0, 0, 1.8) + L("M-6 0H6", "#a88753", 3)],
-  fountain: ["น้ำพุ", 30, shR(47) + S(8, 50, 46, ST.m) + R2(39, "#5fb2ca", 0, 0, 1.8) + `<circle r="30" fill="none" stroke="#a5dcea" stroke-width="2"/>` + R2(18, ST.l, 0, 0, 1.8) + R2(13, "#7cc8dc", 0, 0, 1.5) + spin(8, L("M0-8Q2-20 0-29", "#fff", 2.4, 0.85) + r_(2, "#fff", 0, -33, 0.9)) + R2(5, "#e3e7e4", 0, 0, 1.5)],
+  log: ["ขอนไม้", 16, shB(-46, -13, 86, 28, 12) + B(-46, -14, 88, 28, W.d, 9) + L2("M-38-6H20M-30 2H28M-40 8H8", W.x, 2) + E(40, 0, 8, 14, W.l) + `<ellipse cx="40" rx="4" ry="8" fill="none" stroke="${W.m}" stroke-width="2"/>` + r_(6, LF[1], -20, -11) + r_(4, LF[2], -12, -12), { box: [98, 34] }],
+  lily: ["ใบบัว", 11, [[-16, -10, 24, 20], [18, 12, 20, 200], [16, -24, 13, 100]].map(([x, y, r, a]) => G2(`translate(${x} ${y}) rotate(${a})`, P(`M0 0L${r} -4A${r} ${r} 0 1 0 ${r} 5z`, "#6a9a58", 2) + spin(5, L2(`M-2 0L${-r + 4} 0`, "#9cc983", 1.4), -90))).join("") + G2("translate(-16 -10)", spin(8, P("M0 0Q-5-8 0-14Q5-8 0 0z", "#f6c0d2", 1.3)) + r_(3, "#f2cf5b")), { p: 1 }],
+  reeds: ["ต้นอ้อ", 10, [[-22, 14, -14], [-8, 20, -4], [6, 20, 6], [20, 14, 16], [-2, 10, 0]].map(([x, y, a], i) => G2(`translate(${x} ${y}) rotate(${a})`, L2("M0 18V-34", LF[0], 3.6) + L2("M0 10Q10-6 12-22", LF[2], 3.6) + (i % 2 ? "" : B(-3.6, -44, 7.2, 17, "#7a4d28", 3.6, 1.6)))).join(""), { p: 1 }],
+  well: ["บ่อน้ำ", 15, shR(44) + spin(12, P("M-11-44A45 45 0 0 1 11-44L7.500-30A31 31 0 0 0-7.500-30z", ST.m, 1.8)) + R2(29, "#3f7f97", 0, 0, 2) + r_(20, "#5fa3bd", -3, -3) + L2("M-14-6q7-5 14 0", "#fff", 2.4, 0.7) + L2("M-46 0H46", K, 9) + L2("M-46 0H46", W.m, 5.5) + R2(9, W.l, 0, 0, 1.8) + L2("M-6 0H6", "#a88753", 3)],
+  fountain: ["น้ำพุ", 30, shR(47) + S(8, 50, 46, ST.m) + R2(39, "#5fb2ca", 0, 0, 1.8) + `<circle r="30" fill="none" stroke="#a5dcea" stroke-width="2"/>` + R2(18, ST.l, 0, 0, 1.8) + R2(13, "#7cc8dc", 0, 0, 1.5) + spin(8, L2("M0-8Q2-20 0-29", "#fff", 2.4, 0.85) + r_(2, "#fff", 0, -33, 0.9)) + R2(5, "#e3e7e4", 0, 0, 1.5)],
   pond: ["สระปลา", 34, P(blob(10, 40, 4, 0, 5), "#4f94ab") + p_(blob(9, 31, 4, 0, 6), "#6fb6cc") + [[-14, -8, 20, "#e8682c"], [12, 8, 200, "#f4efe2"], [4, -18, 100, "#e8682c"]].map(([x, y, a, c]) => G2(`translate(${x} ${y}) rotate(${a})`, P("M-9 0Q0-6 8 0L14-4V4L8 0Q0 6-9 0z", c, 1.2))).join("") + spin(9, R2(5.5, ST.m, 42, 0, 1.5), 10) + G2("translate(-18 16) scale(.3)", P("M0 0L30-5A30 30 0 1 0 30 6z", "#6a9a58", 4))],
-  birdbath: ["อ่างน้ำนก", 9, shR(38) + S(8, 41, 37, ST.l) + R2(28, "#7cc8dc", 0, 0, 1.8) + L("M-12 4q6-4 12 0t12 0", "#fff", 2.2, 0.8) + G2("translate(20 -20) rotate(35)", E(0, 0, 8, 12, "#b5533a", 1.8) + R2(5.5, "#b5533a", 0, -12, 1.6) + p_("M-2-17h4l-2-6z", "#f2cf5b"))],
+  birdbath: ["อ่างน้ำนก", 9, shR(38) + S(8, 41, 37, ST.l) + R2(28, "#7cc8dc", 0, 0, 1.8) + L2("M-12 4q6-4 12 0t12 0", "#fff", 2.2, 0.8) + G2("translate(20 -20) rotate(35)", E(0, 0, 8, 12, "#b5533a", 1.8) + R2(5.5, "#b5533a", 0, -12, 1.6) + p_("M-2-17h4l-2-6z", "#f2cf5b"))],
   parasol: ["ร่มสนาม", 18, spin(8, P("M0 0L-18-43Q0-52 18-43z", "#efe4cc", 1.6)).replace(/#efe4cc/g, /* @__PURE__ */ ((m) => {
     let i = 0;
     return () => i++ % 2 ? "#efe4cc" : "#b5533a";
   })()) + R2(4, BR, 0, 0, 1.6)],
-  tent: ["เต็นท์", 26, shB(-40, -44, 80, 88) + P("M-40-44L0-36L40-44V44L0 36L-40 44z", "#d8b880") + p_("M0-36L40-44V44L0 36z", "#1b1410", 0.14) + L("M0-36V36", W.x, 3.6) + P("M-14 41L0 8L14 41L0 36z", "#4a3526", 1.8) + L("M-40-44L-49-49M40-44L49-49M-40 44L-49 49M40 44L49 49", "#8d6a38", 2.4), { box: [90, 96] }],
-  hay: ["กองฟาง", 13, shB(-42, -28, 84, 56, 8) + B(-42, -28, 84, 56, "#e0bb5a", 8) + Array.from({ length: 16 }, (_, i) => L(`M${f1(-36 + i * 23 % 66)} ${f1(-20 + i * 17 % 42)}l${i % 2 ? 11 : 9} ${i % 3 ? -3 : 4}`, i % 2 ? "#b98f35" : "#f4dc93", 2.2)).join("") + L("M-16-28V28M16-28V28", "#8d6a38", 3.6), { box: [88, 60] }],
-  trough: ["รางน้ำสัตว์", 15, wood(-47, -18, 94, 36, W.d, 4, 1) + b(-40, -11, 80, 22, "#6fb6cc", 3) + L("M-28 0q8-5 16 0t16 0t16 0", "#fff", 2.2, 0.8), { box: [96, 38] }],
-  coop: ["เล้าไก่", 15, wood(-40, -34, 80, 60, "#b5653a", 3, 5) + L("M-40-4H40", K, 2.6) + B(-10, 20, 20, 13, W.x, 2) + G2("translate(-28 38) scale(.8)", E(0, 0, 9, 7, "#fff", 1.6) + r_(3, "#c8414b", 9, -3)) + G2("translate(26 40) scale(.8)", E(0, 0, 9, 7, "#d8a05a", 1.6) + r_(3, "#c8414b", -9, -3))],
-  wagon: ["เกวียน", 24, [[-26, -24], [26, -24], [-26, 24], [26, 24]].map(([x, y]) => B(x - 14, y - 4, 28, 8, W.x, 4)).join("") + wood(-42, -20, 76, 40, W.m, 3, 4) + `<rect x="-42" y="-20" width="76" height="40" rx="3" fill="none" stroke="${W.x}" stroke-width="4"/>` + L("M34-10H50M34 10H50", W.d, 4) + G2("translate(-22 -2) scale(.3)", P(blob(8, 34, 3, 0, 2), "#cdb083", 5)) + G2("translate(8 1) scale(.28)", B(-42, -42, 84, 84, W.l, 3, 5) + L("M-40-40L40 40", W.d, 9)), { box: [100, 60] }],
-  sign: ["ป้ายบอกทาง", 9, R2(8, W.x) + G2("rotate(-14)", P("M-6-15H34L46-6L34 3H-6z", W.l)) + G2("rotate(12)", P("M6 1H-34L-46 10L-34 19H6z", W.m)) + L("M4-10L30-14M-30 6L-4 11", W.x, 2.4)],
-  scarecrow: ["หุ่นไล่กา", 11, L("M-44 0H44", K, 9) + L("M-44 0H44", W.m, 5.5) + P("M-30-9H30V9H16V24H-16V9H-30z", "#3f6690") + R2(17, "#e0bb5a", 0, -4) + `<circle cy="-4" r="9" fill="${W.d}" ${O(1.8)}/>` + spin(3, L("M-44 0l-5-4M-44 0l-6 0M-44 0l-5 4", "#e0bb5a", 2.2)).split("</g>")[0] + "</g>" + L("M44 0l5-4M44 0h6M44 0l5 4", "#e0bb5a", 2.2)],
-  grave: ["หลุมศพ", 13, B(-20, -18, 40, 62, "#7a6248", 5) + L("M-12 0h10M2 14h12M-10 28h14", "#5e4a35", 2.4) + tomb(-20, -44, 40, 32) + L("M-10-28H10M-8-22H8", ST.d, 2.6) + r_(4, "#e58aa4", -13, -9) + r_(4, "#f2cf5b", 12, -8), { box: [46, 92] }],
-  beehive: ["รังผึ้ง", 9, shB(-32, -32, 64, 64) + wood(-32, -32, 64, 64, "#e6c67a", 4, 2) + b(-12, 24, 24, 6, K) + [[-22, 38], [18, 42], [30, -30]].map(([x, y]) => E(x, y, 5, 3.6, "#f2b92e", 1.3) + L(`M${x}-3.600V3.600`.replace("V3.600", `V${y + 3}`).replace("-3.600", ` ${y - 3}`), K, 1.6)).join("")],
+  tent: ["เต็นท์", 26, shB(-40, -44, 80, 88) + P("M-40-44L0-36L40-44V44L0 36L-40 44z", "#d8b880") + p_("M0-36L40-44V44L0 36z", "#1b1410", 0.14) + L2("M0-36V36", W.x, 3.6) + P("M-14 41L0 8L14 41L0 36z", "#4a3526", 1.8) + L2("M-40-44L-49-49M40-44L49-49M-40 44L-49 49M40 44L49 49", "#8d6a38", 2.4), { box: [90, 96] }],
+  hay: ["กองฟาง", 13, shB(-42, -28, 84, 56, 8) + B(-42, -28, 84, 56, "#e0bb5a", 8) + Array.from({ length: 16 }, (_, i) => L2(`M${f12(-36 + i * 23 % 66)} ${f12(-20 + i * 17 % 42)}l${i % 2 ? 11 : 9} ${i % 3 ? -3 : 4}`, i % 2 ? "#b98f35" : "#f4dc93", 2.2)).join("") + L2("M-16-28V28M16-28V28", "#8d6a38", 3.6), { box: [88, 60] }],
+  trough: ["รางน้ำสัตว์", 15, wood(-47, -18, 94, 36, W.d, 4, 1) + b(-40, -11, 80, 22, "#6fb6cc", 3) + L2("M-28 0q8-5 16 0t16 0t16 0", "#fff", 2.2, 0.8), { box: [96, 38] }],
+  coop: ["เล้าไก่", 15, wood(-40, -34, 80, 60, "#b5653a", 3, 5) + L2("M-40-4H40", K, 2.6) + B(-10, 20, 20, 13, W.x, 2) + G2("translate(-28 38) scale(.8)", E(0, 0, 9, 7, "#fff", 1.6) + r_(3, "#c8414b", 9, -3)) + G2("translate(26 40) scale(.8)", E(0, 0, 9, 7, "#d8a05a", 1.6) + r_(3, "#c8414b", -9, -3))],
+  wagon: ["เกวียน", 24, [[-26, -24], [26, -24], [-26, 24], [26, 24]].map(([x, y]) => B(x - 14, y - 4, 28, 8, W.x, 4)).join("") + wood(-42, -20, 76, 40, W.m, 3, 4) + `<rect x="-42" y="-20" width="76" height="40" rx="3" fill="none" stroke="${W.x}" stroke-width="4"/>` + L2("M34-10H50M34 10H50", W.d, 4) + G2("translate(-22 -2) scale(.3)", P(blob(8, 34, 3, 0, 2), "#cdb083", 5)) + G2("translate(8 1) scale(.28)", B(-42, -42, 84, 84, W.l, 3, 5) + L2("M-40-40L40 40", W.d, 9)), { box: [100, 60] }],
+  sign: ["ป้ายบอกทาง", 9, R2(8, W.x) + G2("rotate(-14)", P("M-6-15H34L46-6L34 3H-6z", W.l)) + G2("rotate(12)", P("M6 1H-34L-46 10L-34 19H6z", W.m)) + L2("M4-10L30-14M-30 6L-4 11", W.x, 2.4)],
+  scarecrow: ["หุ่นไล่กา", 11, L2("M-44 0H44", K, 9) + L2("M-44 0H44", W.m, 5.5) + P("M-30-9H30V9H16V24H-16V9H-30z", "#3f6690") + R2(17, "#e0bb5a", 0, -4) + `<circle cy="-4" r="9" fill="${W.d}" ${O(1.8)}/>` + spin(3, L2("M-44 0l-5-4M-44 0l-6 0M-44 0l-5 4", "#e0bb5a", 2.2)).split("</g>")[0] + "</g>" + L2("M44 0l5-4M44 0h6M44 0l5 4", "#e0bb5a", 2.2)],
+  grave: ["หลุมศพ", 13, B(-20, -18, 40, 62, "#7a6248", 5) + L2("M-12 0h10M2 14h12M-10 28h14", "#5e4a35", 2.4) + tomb(-20, -44, 40, 32) + L2("M-10-28H10M-8-22H8", ST.d, 2.6) + r_(4, "#e58aa4", -13, -9) + r_(4, "#f2cf5b", 12, -8), { box: [46, 92] }],
+  beehive: ["รังผึ้ง", 9, shB(-32, -32, 64, 64) + wood(-32, -32, 64, 64, "#e6c67a", 4, 2) + b(-12, 24, 24, 6, K) + [[-22, 38], [18, 42], [30, -30]].map(([x, y]) => E(x, y, 5, 3.6, "#f2b92e", 1.3) + L2(`M${x}-3.600V3.600`.replace("V3.600", `V${y + 3}`).replace("-3.600", ` ${y - 3}`), K, 1.6)).join("")],
   /* ---------- ใต้ดินและน่ากลัว ---------- */
-  stalag: ["หินงอก", 12, [[-18, 10, 22, "#9b8f80"], [18, 16, 18, "#ab9f90"], [4, -16, 26, "#b7ab9b"]].map(([x, y, r, c]) => shR(r, x, y) + R2(r, c, x, y) + p_(`M${x} ${y}L${f1(x - r * 0.9)} ${f1(y - r * 0.4)}A${r} ${r} 0 0 1 ${f1(x + r * 0.4)} ${f1(y - r * 0.9)}z`, "#fff", 0.28) + r_(r * 0.24, "#e2d9cb", x - 2, y - 2)).join(""), { p: 1 }],
+  stalag: ["หินงอก", 12, [[-18, 10, 22, "#9b8f80"], [18, 16, 18, "#ab9f90"], [4, -16, 26, "#b7ab9b"]].map(([x, y, r, c]) => shR(r, x, y) + R2(r, c, x, y) + p_(`M${x} ${y}L${f12(x - r * 0.9)} ${f12(y - r * 0.4)}A${r} ${r} 0 0 1 ${f12(x + r * 0.4)} ${f12(y - r * 0.9)}z`, "#fff", 0.28) + r_(r * 0.24, "#e2d9cb", x - 2, y - 2)).join(""), { p: 1 }],
   ore: ["สายแร่", 13, P("M-44 12L-34-22L-4-40L30-30L44-4L30 28L-10 40z", "#746a5e") + p_("M-33-21L-4-39L29-29L10-12L-16-8z", "#8d8274") + [[-18, -18], [14, -12], [-6, 14], [22, 14], [-28, 8]].map(([x, y], i) => G2(`translate(${x} ${y}) rotate(${i * 40})`, P("M-7-4L1-9L9-2L5 7L-5 6z", i % 2 ? "#f2c55a" : BR, 1.6) + p_("M-4-3L1-6L3-1z", "#fff3c0", 0.8))).join(""), { p: 1 }],
   beam: ["คานค้ำยัน", 20, wood(-48, -9, 96, 18, W.m, 2, 2) + [-40, 40].map((x) => wood(x - 9, -18, 18, 36, W.d, 3, 1) + r_(2.4, MT.l, x, -9) + r_(2.4, MT.l, x, 9)).join(""), { box: [98, 40] }],
-  cart: ["รถรางเหมือง", 14, L("M-48-20H48M-48 20H48", MT.d, 4) + shB(-38, -28, 76, 56) + B(-38, -28, 76, 56, MT.m, 6) + b(-30, -20, 60, 40, "#33291f", 3) + [[-18, -8, 10], [2, -10, 11], [19, -4, 9], [-10, 9, 10], [11, 9, 10]].map(([x, y, r], i) => R2(r, i % 2 ? "#7d7468" : BR, x, y, 1.8) + r_(2.6, "#fff", x - 3, y - 3, 0.5)).join(""), { box: [98, 60] }],
-  ladder: ["บันไดลิง/ช่องลง", 10, wood(-40, -45, 80, 90, W.d, 4, 1) + b(-32, -37, 64, 74, "#1f1712", 2) + L("M-18-36V36M18-36V36", K, 8) + L("M-18-36V36M18-36V36", W.l, 5) + [-26, -9, 8, 25].map((y) => L(`M-18 ${y}H18`, K, 7.5) + L(`M-18 ${y}H18`, W.m, 4.6)).join(""), { box: [84, 94] }],
+  cart: ["รถรางเหมือง", 14, L2("M-48-20H48M-48 20H48", MT.d, 4) + shB(-38, -28, 76, 56) + B(-38, -28, 76, 56, MT.m, 6) + b(-30, -20, 60, 40, "#33291f", 3) + [[-18, -8, 10], [2, -10, 11], [19, -4, 9], [-10, 9, 10], [11, 9, 10]].map(([x, y, r], i) => R2(r, i % 2 ? "#7d7468" : BR, x, y, 1.8) + r_(2.6, "#fff", x - 3, y - 3, 0.5)).join(""), { box: [98, 60] }],
+  ladder: ["บันไดลิง/ช่องลง", 10, wood(-40, -45, 80, 90, W.d, 4, 1) + b(-32, -37, 64, 74, "#1f1712", 2) + L2("M-18-36V36M18-36V36", K, 8) + L2("M-18-36V36M18-36V36", W.l, 5) + [-26, -9, 8, 25].map((y) => L2(`M-18 ${y}H18`, K, 7.5) + L2(`M-18 ${y}H18`, W.m, 4.6)).join(""), { box: [84, 94] }],
   bars: ["ลูกกรง", 14, shB(-48, -7, 96, 14) + B(-48, -7, 96, 14, "#4a555b", 3) + [-39, -23.5, -8, 8, 23.5, 39].map((x) => R2(5.5, MT.l, x, 0, 1.6) + r_(1.8, "#fff", x - 1.6, -1.6, 0.8)).join(""), { box: [98, 18] }],
   coffin: ["โลงศพ", 18, p_("M-16-46L16-46L28-20L14 50L-14 50L-28-20z", "#1b1410", 0.22).replace("<path", '<path transform="translate(2 3)"') + P("M-16-48H16L28-22L14 48H-14L-28-22z", W.d) + `<path d="M-13-42H13L22-21L10 42H-10L-22-21z" fill="none" stroke="${W.x}" stroke-width="2.200"/>` + G2("translate(0 -14)", S(8, 13, 7, BR, 1.8) + r_(4, "#fff3c0")) + [[-20, -8], [20, -8], [-14, 26], [14, 26]].map(([x, y]) => R2(2.6, BR, x, y, 1.2)).join(""), { box: [60, 98] }],
   web: ["ใยแมงมุม", 11, `<g fill="none" stroke="#f4f4ef" stroke-width="1.800" stroke-opacity=".95">${spin(8, '<path d="M0 0V-47"/>')}${[14, 26, 38].map((r) => `<path d="${Array.from({ length: 9 }, (_, i) => {
     const a = i * Math.PI / 4, m = a - Math.PI / 8;
-    return i ? `Q${f1(Math.sin(m) * r * 0.78)} ${f1(-Math.cos(m) * r * 0.78)} ${f1(Math.sin(a) * r)} ${f1(-Math.cos(a) * r)}` : `M0 ${-r}`;
-  }).join("")}"/>`).join("")}</g>` + G2("translate(12 8)", spin(2, L("M0 0L-9-6M0 0L-10 0M0 0L-9 6", K, 1.6)) + R2(4.6, "#3a2f33", 0, 0, 1))],
-  bones: ["กองกระดูก", 10, [[-10, 14, 30], [12, 16, -40]].map(([x, y, a]) => G2(`translate(${x} ${y}) rotate(${a})`, L("M-20 0H20", K, 9) + L("M-20 0H20", "#efe6d2", 5.5) + [-22, 22].map((q) => R2(4.6, "#efe6d2", q, -3.6, 1.6) + R2(4.6, "#efe6d2", q, 3.6, 1.6)).join(""))).join("") + P("M-17-14Q-17-36 0-36Q17-36 17-14Q17-6 10-3V5H-10V-3Q-17-6-17-14z", "#f7f0de") + r_(5, K, -7, -15) + r_(5, K, 7, -15) + p_("M0-9l3 5h-6z", K) + L("M-4 0V5M0 0V5M4 0V5", K, 1.4)],
+    return i ? `Q${f12(Math.sin(m) * r * 0.78)} ${f12(-Math.cos(m) * r * 0.78)} ${f12(Math.sin(a) * r)} ${f12(-Math.cos(a) * r)}` : `M0 ${-r}`;
+  }).join("")}"/>`).join("")}</g>` + G2("translate(12 8)", spin(2, L2("M0 0L-9-6M0 0L-10 0M0 0L-9 6", K, 1.6)) + R2(4.6, "#3a2f33", 0, 0, 1))],
+  bones: ["กองกระดูก", 10, [[-10, 14, 30], [12, 16, -40]].map(([x, y, a]) => G2(`translate(${x} ${y}) rotate(${a})`, L2("M-20 0H20", K, 9) + L2("M-20 0H20", "#efe6d2", 5.5) + [-22, 22].map((q) => R2(4.6, "#efe6d2", q, -3.6, 1.6) + R2(4.6, "#efe6d2", q, 3.6, 1.6)).join(""))).join("") + P("M-17-14Q-17-36 0-36Q17-36 17-14Q17-6 10-3V5H-10V-3Q-17-6-17-14z", "#f7f0de") + r_(5, K, -7, -15) + r_(5, K, 7, -15) + p_("M0-9l3 5h-6z", K) + L2("M-4 0V5M0 0V5M4 0V5", K, 1.4)],
   chains: ["โซ่ตรวน", 10, [-30, -16, -2, 12].map((y, i) => G2(`translate(${i % 2 ? 2 : -2} ${y})`, `<ellipse rx="${i % 2 ? 4 : 8}" ry="9" fill="none" stroke="${K}" stroke-width="7"/><ellipse rx="${i % 2 ? 4 : 8}" ry="9" fill="none" stroke="${MT.l}" stroke-width="3.600"/>`)).join("") + B(-14, -46, 28, 10, MT.d, 3) + `<circle cy="33" r="12" fill="none" stroke="${K}" stroke-width="9"/><circle cy="33" r="12" fill="none" stroke="${MT.m}" stroke-width="5"/>`],
   /* ---------- ชุดเพิ่ม ---------- */
   nightstand: ["โต๊ะหัวเตียง", 8, wood(-38, -38, 76, 72, W.m, 5, 2) + B(-32, 24, 64, 14, W.d, 3, 1.8) + R2(3.6, BR, 0, 31, 1.2) + r_(26, "#ffd873", -12, -12, 0.4) + R2(16, "#f4e3b4", -12, -12) + R2(7, "#f7b13c", -12, -12, 1.5) + G2("translate(20 6) rotate(12) scale(.36)", B(-28, -21, 56, 42, "#3f6690", 3, 4) + b(-24, 12, 48, 6, "#f4ecd6")), { box: [80, 80] }],
-  sidetable: ["โต๊ะข้าง", 7, shR(40) + R2(40, W.m) + `<circle r="33" fill="none" stroke="${W.x}" stroke-width="1.600" opacity=".5"/>` + R2(17, "#4f8ea8", -6, -7, 2) + spin(5, G2("translate(-1 0)", L("M0 0V-15", LF[1], 3) + r_(6, "#f0a5b9", 0, -18))).replace("<g", "<g") + R2(9, "#f4efe2", 19, 17, 1.8) + r_(5, "#b5733a", 19, 17)],
-  coffee: ["โต๊ะกลางโซฟา", 14, shB(-46, -26, 92, 52, 10) + B(-46, -26, 92, 52, W.d, 10) + b(-39, -19, 78, 38, "#cfe8ef", 6, 0.9) + L("M-32-10l12-7M-28 0l20-12", "#fff", 2.6, 0.8) + G2("translate(-14 4) rotate(-10) scale(.34)", B(-28, -21, 56, 42, "#a8404a", 3, 4)) + R2(8, "#f4efe2", 18, 5, 1.8) + r_(5, "#b5733a", 18, 5) + R2(5, "#5b8a5a", 30, -9, 1.5), { box: [94, 54] }],
-  bunk: ["เตียงสองชั้น", 18, shB(-26, -48, 58, 96) + B(-20, -44, 50, 92, W.x, 4) + B(-28, -48, 50, 96, W.d, 4) + b(-24, -42, 42, 86, "#efe6d2", 3) + pillow(-21, -40, 36, 18) + quilt(-25, -16, 44, 60, "#5b8a5a", "#3f6440", "#e6dcc0") + L("M24-8V34M36-8V34", K, 6) + L("M24-8V34M36-8V34", W.l, 3.4) + [-2, 10, 22].map((y) => L(`M24 ${y}H36`, W.l, 3.4)).join(""), { box: [72, 98] }],
+  sidetable: ["โต๊ะข้าง", 7, shR(40) + R2(40, W.m) + `<circle r="33" fill="none" stroke="${W.x}" stroke-width="1.600" opacity=".5"/>` + R2(17, "#4f8ea8", -6, -7, 2) + spin(5, G2("translate(-1 0)", L2("M0 0V-15", LF[1], 3) + r_(6, "#f0a5b9", 0, -18))).replace("<g", "<g") + R2(9, "#f4efe2", 19, 17, 1.8) + r_(5, "#b5733a", 19, 17)],
+  coffee: ["โต๊ะกลางโซฟา", 14, shB(-46, -26, 92, 52, 10) + B(-46, -26, 92, 52, W.d, 10) + b(-39, -19, 78, 38, "#cfe8ef", 6, 0.9) + L2("M-32-10l12-7M-28 0l20-12", "#fff", 2.6, 0.8) + G2("translate(-14 4) rotate(-10) scale(.34)", B(-28, -21, 56, 42, "#a8404a", 3, 4)) + R2(8, "#f4efe2", 18, 5, 1.8) + r_(5, "#b5733a", 18, 5) + R2(5, "#5b8a5a", 30, -9, 1.5), { box: [94, 54] }],
+  bunk: ["เตียงสองชั้น", 18, shB(-26, -48, 58, 96) + B(-20, -44, 50, 92, W.x, 4) + B(-28, -48, 50, 96, W.d, 4) + b(-24, -42, 42, 86, "#efe6d2", 3) + pillow(-21, -40, 36, 18) + quilt(-25, -16, 44, 60, "#5b8a5a", "#3f6440", "#e6dcc0") + L2("M24-8V34M36-8V34", K, 6) + L2("M24-8V34M36-8V34", W.l, 3.4) + [-2, 10, 22].map((y) => L2(`M24 ${y}H36`, W.l, 3.4)).join(""), { box: [72, 98] }],
   chaise: ["เก้าอี้เอนนอน", 18, shB(-26, -46, 52, 92, 14) + B(-26, -46, 52, 92, "#7d3530", 16) + cush(-20, -18, 40, 58, "#b25a50", 12) + cush(-22, -42, 44, 25, "#c77468", 10), { box: [54, 94] }],
   ottoman: ["ที่วางเท้า", 7, shB(-38, -30, 76, 60, 14) + B(-38, -30, 76, 60, "#2f5447", 14) + cush(-32, -25, 64, 48, "#4f7f6b", 12) + [[-14, -6], [14, -6], [0, 9]].map(([x, y]) => r_(2.6, "#2f5447", x, y)).join(""), { box: [80, 64] }],
   sofacorner: ["โซฟาเข้ามุม", 24, p_("M-46-46H46V-8H-8V46H-46z", "#1b1410", 0.22).replace("<path", '<path transform="translate(2 4)"') + P("M-46-46H46V-6H-6V46H-46z", "#27435e") + cush(-44, -44, 88, 12, "#4d7aa3", 5) + cush(-44, -32, 12, 76, "#4d7aa3", 5) + cush(-31, -31, 25, 25, "#5f8db6", 4) + cush(-5, -31, 24, 25, "#5f8db6", 4) + cush(19, -31, 24, 25, "#5f8db6", 4) + cush(-31, -5, 25, 24, "#5f8db6", 4) + cush(-31, 19, 25, 24, "#5f8db6", 4) + G2("translate(32 -24) rotate(20)", B(-7, -7, 14, 14, "#e0b45a", 3, 1.6))],
-  footlocker: ["หีบปลายเตียง", 13, wood(-47, -18, 94, 36, W.m, 4, 2) + [-32, 26].map((x) => B(x, -19, 6, 38, MT.m, 1, 1.6)).join("") + B(-7, 6, 14, 13, BR, 2, 1.8) + G2("translate(0 -8)", b(-22, -4, 44, 9, "#a8404a", 2) + L("M-22-1H22", "#e0b45a", 1.6)), { box: [96, 40] }],
-  cupboard: ["ตู้ลิ้นชัก", 13, wood(-45, -24, 90, 38, W.m, 4, 2) + B(-46, 10, 92, 14, W.d, 2) + L("M-15 11V23M15 11V23", K, 1.8) + [-30, 0, 30].map((x) => R2(3, BR, x, 17, 1.2)).join("") + candle(-32, -8, 0.8) + G2("translate(4 -7)", B(-13, -8, 26, 14, BR, 2, 1.6) + b(-9, -5, 18, 8, "#a9d3df")) + R2(6, "#4f8ea8", 32, -8, 1.6), { box: [94, 50] }],
-  coatrack: ["ราวแขวนเสื้อ", 9, spin(4, L("M0 0V-24", K, 7) + L("M0 0V-24", W.d, 4), 45) + G2("translate(-18 -14) rotate(-30)", P("M-13-9H13L18 12H-18z", "#3f6690") + L("M0-9V12", "#2b4a6c", 2)) + G2("translate(20 -8) rotate(50)", P("M-13-9H13L18 12H-18z", "#8a5f3c") + L("M0-9V12", "#6b4222", 2)) + G2("translate(2 24)", E(0, 0, 17, 13, "#4a3b34") + E(0, 0, 8, 7, "#6a564c", 1.5) + L("M-8 2q8 6 16 0", "#a8404a", 2)) + R2(6, W.x)],
-  curtain: ["ผ้าม่าน", 18, L("M-49-6H49", K, 6) + L("M-49-6H49", BR, 3.4) + [-1, 1].map((s2) => G2(`scale(${s2} 1)`, P("M-46-8Q-42 10-38-2Q-34 12-30 0Q-26 12-22-1Q-18 10-14-8z", "#a8404a") + L("M-40-6V2M-32-6V4M-24-6V3", "#7c2a34", 2))).join("") + R2(4, BR, -49, -6, 1.6) + R2(4, BR, 49, -6, 1.6), { box: [100, 26] }],
-  sconce: ["โคมติดผนัง", 6, glow(48, 0.45) + B(-16, -40, 32, 10, BD, 3) + L("M0-32V-14", K, 7) + L("M0-32V-14", BR, 4) + R2(17, BR, 0, 0) + R2(11, "#fff3c0", 0, 0, 1.6) + r_(5, "#f7b13c"), { box: [44, 80] }],
-  easel: ["ขาตั้งวาดรูป", 10, L("M0-30L-24 44M0-30L24 44M0-20V40", K, 7) + L("M0-30L-24 44M0-30L24 44M0-20V40", W.m, 4) + shB(-32, -40, 64, 54) + B(-32, -40, 64, 54, "#f7f1e2", 2) + p_("M-28 10V-6L-12-20L2-6L14-16L28-4V10z", "#8fbd74") + r_(6, "#f2cf5b", 16, -28) + p_("M-28 10V4Q0-4 28 4V10z", "#4f8ea8") + G2("translate(26 30)", E(0, 0, 14, 10, W.l, 1.8) + r_(2.6, "#a8404a", -6, -2) + r_(2.6, "#3f6690", 0, -5) + r_(2.6, "#f2cf5b", 6, -2)), { box: [80, 90] }],
+  footlocker: ["หีบปลายเตียง", 13, wood(-47, -18, 94, 36, W.m, 4, 2) + [-32, 26].map((x) => B(x, -19, 6, 38, MT.m, 1, 1.6)).join("") + B(-7, 6, 14, 13, BR, 2, 1.8) + G2("translate(0 -8)", b(-22, -4, 44, 9, "#a8404a", 2) + L2("M-22-1H22", "#e0b45a", 1.6)), { box: [96, 40] }],
+  cupboard: ["ตู้ลิ้นชัก", 13, wood(-45, -24, 90, 38, W.m, 4, 2) + B(-46, 10, 92, 14, W.d, 2) + L2("M-15 11V23M15 11V23", K, 1.8) + [-30, 0, 30].map((x) => R2(3, BR, x, 17, 1.2)).join("") + candle(-32, -8, 0.8) + G2("translate(4 -7)", B(-13, -8, 26, 14, BR, 2, 1.6) + b(-9, -5, 18, 8, "#a9d3df")) + R2(6, "#4f8ea8", 32, -8, 1.6), { box: [94, 50] }],
+  coatrack: ["ราวแขวนเสื้อ", 9, spin(4, L2("M0 0V-24", K, 7) + L2("M0 0V-24", W.d, 4), 45) + G2("translate(-18 -14) rotate(-30)", P("M-13-9H13L18 12H-18z", "#3f6690") + L2("M0-9V12", "#2b4a6c", 2)) + G2("translate(20 -8) rotate(50)", P("M-13-9H13L18 12H-18z", "#8a5f3c") + L2("M0-9V12", "#6b4222", 2)) + G2("translate(2 24)", E(0, 0, 17, 13, "#4a3b34") + E(0, 0, 8, 7, "#6a564c", 1.5) + L2("M-8 2q8 6 16 0", "#a8404a", 2)) + R2(6, W.x)],
+  curtain: ["ผ้าม่าน", 18, L2("M-49-6H49", K, 6) + L2("M-49-6H49", BR, 3.4) + [-1, 1].map((s2) => G2(`scale(${s2} 1)`, P("M-46-8Q-42 10-38-2Q-34 12-30 0Q-26 12-22-1Q-18 10-14-8z", "#a8404a") + L2("M-40-6V2M-32-6V4M-24-6V3", "#7c2a34", 2))).join("") + R2(4, BR, -49, -6, 1.6) + R2(4, BR, 49, -6, 1.6), { box: [100, 26] }],
+  sconce: ["โคมติดผนัง", 6, glow(48, 0.45) + B(-16, -40, 32, 10, BD, 3) + L2("M0-32V-14", K, 7) + L2("M0-32V-14", BR, 4) + R2(17, BR, 0, 0) + R2(11, "#fff3c0", 0, 0, 1.6) + r_(5, "#f7b13c"), { box: [44, 80] }],
+  easel: ["ขาตั้งวาดรูป", 10, L2("M0-30L-24 44M0-30L24 44M0-20V40", K, 7) + L2("M0-30L-24 44M0-30L24 44M0-20V40", W.m, 4) + shB(-32, -40, 64, 54) + B(-32, -40, 64, 54, "#f7f1e2", 2) + p_("M-28 10V-6L-12-20L2-6L14-16L28-4V10z", "#8fbd74") + r_(6, "#f2cf5b", 16, -28) + p_("M-28 10V4Q0-4 28 4V10z", "#4f8ea8") + G2("translate(26 30)", E(0, 0, 14, 10, W.l, 1.8) + r_(2.6, "#a8404a", -6, -2) + r_(2.6, "#3f6690", 0, -5) + r_(2.6, "#f2cf5b", 6, -2)), { box: [80, 90] }],
   chess: ["โต๊ะหมากรุก", 9, wood(-42, -42, 84, 84, W.d, 5, 2) + B(-32, -32, 64, 64, "#efe4cc", 1, 1.8) + Array.from({ length: 32 }, (_, i) => {
     const y = Math.floor(i / 4), x = i % 4 * 2 + (y + 1) % 2;
     return b(-32 + x * 8, -32 + y * 8, 8, 8, "#7a4d28", 0);
   }).join("") + [[-28, -28], [-12, -28], [4, -28], [20, -20], [-4, -12]].map(([x, y]) => R2(3.2, "#2f2a33", x, y, 1)).join("") + [[-28, 28], [-4, 28], [12, 28], [-20, 20], [4, 4]].map(([x, y]) => R2(3.2, "#fff", x, y, 1)).join(""), { box: [86, 86] }],
-  billiard: ["โต๊ะบิลเลียด", 26, shB(-48, -28, 96, 56, 7) + B(-48, -28, 96, 56, W.x, 7) + B(-40, -20, 80, 40, "#3f7d5a", 2, 1.8) + [[-40, -20], [0, -21], [40, -20], [-40, 20], [0, 21], [40, 20]].map(([x, y]) => R2(4, "#1d1916", x, y, 1.2)).join("") + [[14, 0, "#a8404a"], [19, -3, "#f2cf5b"], [19, 3, "#3f6690"], [24, -6, "#6a4a86"], [24, 0, "#2f2a33"], [24, 6, "#e8682c"], [-20, 0, "#fff"]].map(([x, y, c]) => R2(2.7, c, x, y, 0.8)).join("") + L("M-46 14L-24 2", K, 3) + L("M-46 14L-24 2", W.l, 1.6), { box: [98, 58] }],
+  billiard: ["โต๊ะบิลเลียด", 26, shB(-48, -28, 96, 56, 7) + B(-48, -28, 96, 56, W.x, 7) + B(-40, -20, 80, 40, "#3f7d5a", 2, 1.8) + [[-40, -20], [0, -21], [40, -20], [-40, 20], [0, 21], [40, 20]].map(([x, y]) => R2(4, "#1d1916", x, y, 1.2)).join("") + [[14, 0, "#a8404a"], [19, -3, "#f2cf5b"], [19, 3, "#3f6690"], [24, -6, "#6a4a86"], [24, 0, "#2f2a33"], [24, 6, "#e8682c"], [-20, 0, "#fff"]].map(([x, y, c]) => R2(2.7, c, x, y, 0.8)).join("") + L2("M-46 14L-24 2", K, 3) + L2("M-46 14L-24 2", W.l, 1.6), { box: [98, 58] }],
   cards: ["โต๊ะไพ่", 13, shR(42) + R2(42, W.d) + R2(34, "#3f7d5a", 0, 0, 1.8) + spin(4, G2("translate(0 -23)", [-1, 0, 1].map((i) => G2(`rotate(${i * 16}) translate(${i * 4} 0)`, B(-4, -6, 8, 12, "#f7f1e2", 1, 1) + r_(1.5, i % 2 ? "#a8404a" : K))).join("")), 45) + R2(5, "#d1a53d", -7, 2, 1.3) + R2(5, "#a8404a", 1, -5, 1.3) + R2(5, "#3f6690", 6, 5, 1.3)],
-  dartboard: ["กระดานปาเป้า", 7, shR(44) + R2(44, "#2f2a33") + Array.from({ length: 12 }, (_, i) => G2(`rotate(${i * 30})`, p_("M0 0L-9.600-36A37 37 0 0 1 9.600-36z", i % 2 ? "#efe4cc" : "#3f3a42"))).join("") + `<circle r="33" fill="none" stroke="#a8404a" stroke-width="4"/><circle r="19" fill="none" stroke="#5b8a5a" stroke-width="4"/>` + R2(6, "#a8404a", 0, 0, 1.5) + L("M4-8L14-22", K, 3) + p_("M12-20l7-7l1 6l-5 4z", "#3f6690")],
-  aquarium: ["ตู้ปลา", 13, shB(-46, -22, 92, 44) + B(-46, -22, 92, 44, MT.d, 4) + b(-40, -16, 80, 32, "#5fb2ca", 2) + b(-40, 7, 80, 9, "#d8c094", 2) + L("M-30 12q-5-9 0-17M-24 12q5-7 1-14M28 12q-4-8 1-16", LF[1], 3) + [[-6, -6, "#e8682c", 1], [14, 1, "#f2cf5b", -1], [2, 6, "#c86f93", 1]].map(([x, y, c, s2]) => G2(`translate(${x} ${y}) scale(${s2} 1)`, P("M-8 0Q0-6 7 0L12-4V4L7 0Q0 6-8 0z", c, 1.2))).join("") + L("M-36-12H20", "#fff", 2.4, 0.6), { box: [94, 48] }],
-  birdcage: ["กรงนก", 8, shR(38) + R2(38, "#efe4cc") + spin(10, L("M0 0V-37", BR, 2.4)) + `<circle r="38" fill="none" stroke="${K}" stroke-width="7"/><circle r="38" fill="none" stroke="${BR}" stroke-width="3.600"/><circle r="20" fill="none" stroke="${BR}" stroke-width="2.400"/>` + G2("translate(8 7) rotate(30)", E(0, 0, 9, 13, "#4f8ea8", 1.8) + R2(6, "#7ab4c4", 0, -12, 1.5) + p_("M-2-17h4l-2-6z", "#f2cf5b")) + R2(5, BR, 0, 0, 1.5)],
-  cat: ["แมว", 7, L("M22 18Q46 20 38-6", K, 12) + L("M22 18Q46 20 38-6", "#d8903f", 8) + E(4, 12, 27, 22, "#e0a050") + L("M2-4v9M12-4v9M22 0v8", "#b56a28", 3) + P("M-30-26L-26-8L-6-20z", "#e0a050") + P("M4-30L2-12L-10-20z", "#e0a050") + R2(17, "#e8ad60", -13, -8) + L("M-22-8q3-3 6 0M-10-8q3-3 6 0", K, 2) + p_("M-15-3h4l-2 3z", "#a8404a") + L("M-18 1l-10 2M-8 1l10 2", "#7a4a1c", 1.4)],
-  dog: ["สุนัข", 10, L("M26 10Q40 4 42-10", K, 11) + L("M26 10Q40 4 42-10", "#8a5f3c", 7) + [[-10, 28], [18, 28], [-10, -14], [18, -10]].map(([x, y]) => E(x, y, 8, 6, "#8a5f3c", 1.8)).join("") + E(6, 8, 27, 20, "#a87a50") + p_("M2-6q14 2 18 12q-10 6-20 0z", "#7a5230") + E(-26, 14, 6, 13, "#6b4222", 1.8) + E(-26, -14, 6, 13, "#6b4222", 1.8) + E(-28, 0, 16, 14, "#a87a50") + E(-40, 0, 8, 7, "#e6cfa8", 1.8) + r_(3, K, -46, 0) + r_(2.2, K, -30, -6) + r_(2.2, K, -30, 6), { box: [96, 72] }],
-  petbed: ["ที่นอนสัตว์เลี้ยง", 9, shR(42) + R2(42, "#3f6690") + `<circle r="35" fill="none" stroke="#5f8db6" stroke-width="7"/>` + R2(26, "#efe4cc", 0, 0, 1.8) + L("M-12-8q12 6 24 0M-14 6q14 6 28 0", "#cbbd9d", 2) + G2("translate(14 12) rotate(35) scale(.5)", L("M-12 0H12", K, 9) + L("M-12 0H12", "#fff", 5) + [-13, 13].map((q) => R2(5, "#fff", q, -4, 2) + R2(5, "#fff", q, 4, 2)).join(""))],
-  mannequin: ["หุ่นลองเสื้อ", 8, `<ellipse cx="2" cy="5" rx="32" ry="19" fill="#1b1410" opacity=".22"/>` + spin(3, L("M0 0V38", K, 7) + L("M0 0V38", W.d, 4)) + E(0, 0, 32, 18, "#6a4a86") + E(0, 0, 21, 11, "#83629f", 1.5) + R2(8, "#e8d8b8", 0, 0, 1.8) + L("M-24 6Q0 16 24 6", "#e0b45a", 2.4)],
-  spinwheel: ["เครื่องปั่นด้าย", 10, wood(-40, 14, 80, 16, W.d, 3, 1) + `<circle cx="-10" cy="-8" r="29" fill="none" stroke="${K}" stroke-width="9"/><circle cx="-10" cy="-8" r="29" fill="none" stroke="${W.m}" stroke-width="5.500"/>` + G2("translate(-10 -8)", spin(8, L("M0 0V-27", W.d, 2.6)) + R2(5, BR, 0, 0, 1.6)) + L("M-10-37L32-10M-10 21L32-10", "#efe4cc", 1.6) + R2(9, "#efe4cc", 32, -10) + L("M26-13l12 6M26-8l12 6", "#cbb98f", 1.6)],
-  lute: ["ลูต", 9, G2("rotate(35)", shB(-5, -48, 10, 50) + B(-5, -48, 10, 54, W.x, 2) + P("M0-10C22-6 28 18 20 34C12 46-12 46-20 34C-28 18-22-6 0-10z", W.l) + R2(8, "#3a2a1d", 0, 16, 1.8) + B(-12, 31, 24, 5, W.x, 2, 1.5) + L("M-2.500-44V32M2.500-44V32", "#fff", 1.2) + [-42, -36].map((y) => L(`M-10 ${y}H10`, BR, 2.6)).join(""))],
-  drum: ["กลอง", 8, shR(40) + R2(40, "#a8404a") + `<circle r="36" fill="none" stroke="${BR}" stroke-width="3"/>` + R2(30, "#f1e6cd", 0, 0, 1.8) + r_(18, "#fff", -4, -4, 0.5) + L("M-26 24L10-4M34 14L4 4", K, 6) + L("M-26 24L10-4M34 14L4 4", W.l, 3.4) + R2(4, W.l, 10, -4, 1.4)],
-  gramophone: ["เครื่องเล่นแผ่นเสียง", 9, wood(-36, -14, 72, 56, W.d, 5, 2) + R2(21, "#2f2a33", 4, 14) + `<circle cx="4" cy="14" r="14" fill="none" stroke="#57505c" stroke-width="1.600"/>` + r_(5, "#a8404a", 4, 14) + P("M-8-10L-40-30Q-44-46-22-46Q4-48 6-26z", BR) + E(-24, -34, 17, 10, BD, 1.8) + L("M-6-12L12 6", MT.l, 3.6), { box: [88, 92] }],
+  dartboard: ["กระดานปาเป้า", 7, shR(44) + R2(44, "#2f2a33") + Array.from({ length: 12 }, (_, i) => G2(`rotate(${i * 30})`, p_("M0 0L-9.600-36A37 37 0 0 1 9.600-36z", i % 2 ? "#efe4cc" : "#3f3a42"))).join("") + `<circle r="33" fill="none" stroke="#a8404a" stroke-width="4"/><circle r="19" fill="none" stroke="#5b8a5a" stroke-width="4"/>` + R2(6, "#a8404a", 0, 0, 1.5) + L2("M4-8L14-22", K, 3) + p_("M12-20l7-7l1 6l-5 4z", "#3f6690")],
+  aquarium: ["ตู้ปลา", 13, shB(-46, -22, 92, 44) + B(-46, -22, 92, 44, MT.d, 4) + b(-40, -16, 80, 32, "#5fb2ca", 2) + b(-40, 7, 80, 9, "#d8c094", 2) + L2("M-30 12q-5-9 0-17M-24 12q5-7 1-14M28 12q-4-8 1-16", LF[1], 3) + [[-6, -6, "#e8682c", 1], [14, 1, "#f2cf5b", -1], [2, 6, "#c86f93", 1]].map(([x, y, c, s2]) => G2(`translate(${x} ${y}) scale(${s2} 1)`, P("M-8 0Q0-6 7 0L12-4V4L7 0Q0 6-8 0z", c, 1.2))).join("") + L2("M-36-12H20", "#fff", 2.4, 0.6), { box: [94, 48] }],
+  birdcage: ["กรงนก", 8, shR(38) + R2(38, "#efe4cc") + spin(10, L2("M0 0V-37", BR, 2.4)) + `<circle r="38" fill="none" stroke="${K}" stroke-width="7"/><circle r="38" fill="none" stroke="${BR}" stroke-width="3.600"/><circle r="20" fill="none" stroke="${BR}" stroke-width="2.400"/>` + G2("translate(8 7) rotate(30)", E(0, 0, 9, 13, "#4f8ea8", 1.8) + R2(6, "#7ab4c4", 0, -12, 1.5) + p_("M-2-17h4l-2-6z", "#f2cf5b")) + R2(5, BR, 0, 0, 1.5)],
+  cat: ["แมว", 7, L2("M22 18Q46 20 38-6", K, 12) + L2("M22 18Q46 20 38-6", "#d8903f", 8) + E(4, 12, 27, 22, "#e0a050") + L2("M2-4v9M12-4v9M22 0v8", "#b56a28", 3) + P("M-30-26L-26-8L-6-20z", "#e0a050") + P("M4-30L2-12L-10-20z", "#e0a050") + R2(17, "#e8ad60", -13, -8) + L2("M-22-8q3-3 6 0M-10-8q3-3 6 0", K, 2) + p_("M-15-3h4l-2 3z", "#a8404a") + L2("M-18 1l-10 2M-8 1l10 2", "#7a4a1c", 1.4)],
+  dog: ["สุนัข", 10, L2("M26 10Q40 4 42-10", K, 11) + L2("M26 10Q40 4 42-10", "#8a5f3c", 7) + [[-10, 28], [18, 28], [-10, -14], [18, -10]].map(([x, y]) => E(x, y, 8, 6, "#8a5f3c", 1.8)).join("") + E(6, 8, 27, 20, "#a87a50") + p_("M2-6q14 2 18 12q-10 6-20 0z", "#7a5230") + E(-26, 14, 6, 13, "#6b4222", 1.8) + E(-26, -14, 6, 13, "#6b4222", 1.8) + E(-28, 0, 16, 14, "#a87a50") + E(-40, 0, 8, 7, "#e6cfa8", 1.8) + r_(3, K, -46, 0) + r_(2.2, K, -30, -6) + r_(2.2, K, -30, 6), { box: [96, 72] }],
+  petbed: ["ที่นอนสัตว์เลี้ยง", 9, shR(42) + R2(42, "#3f6690") + `<circle r="35" fill="none" stroke="#5f8db6" stroke-width="7"/>` + R2(26, "#efe4cc", 0, 0, 1.8) + L2("M-12-8q12 6 24 0M-14 6q14 6 28 0", "#cbbd9d", 2) + G2("translate(14 12) rotate(35) scale(.5)", L2("M-12 0H12", K, 9) + L2("M-12 0H12", "#fff", 5) + [-13, 13].map((q) => R2(5, "#fff", q, -4, 2) + R2(5, "#fff", q, 4, 2)).join(""))],
+  mannequin: ["หุ่นลองเสื้อ", 8, `<ellipse cx="2" cy="5" rx="32" ry="19" fill="#1b1410" opacity=".22"/>` + spin(3, L2("M0 0V38", K, 7) + L2("M0 0V38", W.d, 4)) + E(0, 0, 32, 18, "#6a4a86") + E(0, 0, 21, 11, "#83629f", 1.5) + R2(8, "#e8d8b8", 0, 0, 1.8) + L2("M-24 6Q0 16 24 6", "#e0b45a", 2.4)],
+  spinwheel: ["เครื่องปั่นด้าย", 10, wood(-40, 14, 80, 16, W.d, 3, 1) + `<circle cx="-10" cy="-8" r="29" fill="none" stroke="${K}" stroke-width="9"/><circle cx="-10" cy="-8" r="29" fill="none" stroke="${W.m}" stroke-width="5.500"/>` + G2("translate(-10 -8)", spin(8, L2("M0 0V-27", W.d, 2.6)) + R2(5, BR, 0, 0, 1.6)) + L2("M-10-37L32-10M-10 21L32-10", "#efe4cc", 1.6) + R2(9, "#efe4cc", 32, -10) + L2("M26-13l12 6M26-8l12 6", "#cbb98f", 1.6)],
+  lute: ["ลูต", 9, G2("rotate(35)", shB(-5, -48, 10, 50) + B(-5, -48, 10, 54, W.x, 2) + P("M0-10C22-6 28 18 20 34C12 46-12 46-20 34C-28 18-22-6 0-10z", W.l) + R2(8, "#3a2a1d", 0, 16, 1.8) + B(-12, 31, 24, 5, W.x, 2, 1.5) + L2("M-2.500-44V32M2.500-44V32", "#fff", 1.2) + [-42, -36].map((y) => L2(`M-10 ${y}H10`, BR, 2.6)).join(""))],
+  drum: ["กลอง", 8, shR(40) + R2(40, "#a8404a") + `<circle r="36" fill="none" stroke="${BR}" stroke-width="3"/>` + R2(30, "#f1e6cd", 0, 0, 1.8) + r_(18, "#fff", -4, -4, 0.5) + L2("M-26 24L10-4M34 14L4 4", K, 6) + L2("M-26 24L10-4M34 14L4 4", W.l, 3.4) + R2(4, W.l, 10, -4, 1.4)],
+  gramophone: ["เครื่องเล่นแผ่นเสียง", 9, wood(-36, -14, 72, 56, W.d, 5, 2) + R2(21, "#2f2a33", 4, 14) + `<circle cx="4" cy="14" r="14" fill="none" stroke="#57505c" stroke-width="1.600"/>` + r_(5, "#a8404a", 4, 14) + P("M-8-10L-40-30Q-44-46-22-46Q4-48 6-26z", BR) + E(-24, -34, 17, 10, BD, 1.8) + L2("M-6-12L12 6", MT.l, 3.6), { box: [88, 92] }],
   winerack: ["ชั้นไวน์", 13, shB(-46, -20, 92, 40) + B(-46, -20, 92, 40, W.x, 3) + Array.from({ length: 10 }, (_, i) => R2(7, i % 3 === 1 ? "#3f6440" : "#6d2430", -36 + i % 5 * 18, i < 5 ? -9 : 9, 1.5) + r_(2.6, "#c9a86a", -36 + i % 5 * 18, i < 5 ? -9 : 9)).join(""), { box: [94, 42] }],
-  pantry: ["ชั้นเก็บอาหาร", 15, wood(-47, -18, 94, 36, W.d, 3, 1) + b(-42, -13, 84, 26, W.x, 1) + [[-33, "#c9703a"], [-19, "#8fbd74"], [-5, "#d1a53d"]].map(([x, c]) => R2(6.5, "#cfe8ef", x, -3, 1.6) + r_(4.4, c, x, -3)).join("") + B(6, -10, 17, 13, "#d7aa6e", 5, 1.6) + L("M10-8l3 8M16-8l3 8", W.d, 1.6) + R2(8, "#f2cf5b", 33, -2, 1.6) + r_(2, "#d99a2b", 31, -4) + r_(1.6, "#d99a2b", 36, 0), { box: [96, 38] }],
-  icebox: ["ตู้เย็นน้ำแข็ง", 10, shB(-36, -34, 72, 66) + B(-36, -34, 72, 58, "#dfe6e4", 5) + B(-36, 18, 72, 14, "#b9c7ce", 4) + L("M-30-28H30", "#fff", 3) + B(8, 21, 18, 6, BR, 3, 1.6) + G2("translate(0 -6)", spin(6, L("M0 0V-16M0-10l-5-4M0-10l5-4", "#5fa3bd", 2.6))), { box: [76, 70] }],
+  pantry: ["ชั้นเก็บอาหาร", 15, wood(-47, -18, 94, 36, W.d, 3, 1) + b(-42, -13, 84, 26, W.x, 1) + [[-33, "#c9703a"], [-19, "#8fbd74"], [-5, "#d1a53d"]].map(([x, c]) => R2(6.5, "#cfe8ef", x, -3, 1.6) + r_(4.4, c, x, -3)).join("") + B(6, -10, 17, 13, "#d7aa6e", 5, 1.6) + L2("M10-8l3 8M16-8l3 8", W.d, 1.6) + R2(8, "#f2cf5b", 33, -2, 1.6) + r_(2, "#d99a2b", 31, -4) + r_(1.6, "#d99a2b", 36, 0), { box: [96, 38] }],
+  icebox: ["ตู้เย็นน้ำแข็ง", 10, shB(-36, -34, 72, 66) + B(-36, -34, 72, 58, "#dfe6e4", 5) + B(-36, 18, 72, 14, "#b9c7ce", 4) + L2("M-30-28H30", "#fff", 3) + B(8, 21, 18, 6, BR, 3, 1.6) + G2("translate(0 -6)", spin(6, L2("M0 0V-16M0-10l-5-4M0-10l5-4", "#5fa3bd", 2.6))), { box: [76, 70] }],
   butcher: ["เขียงแล่เนื้อ", 9, wood(-40, -34, 80, 68, W.l, 6, 5) + P("M-22 0Q-28-18-8-18Q14-20 16-4Q16 12-2 12Q-18 14-22 0z", "#c8545a") + p_("M-14-2Q-16-12-4-12Q8-12 8-3Q6 6-4 6Q-12 6-14-2z", "#e99a98") + R2(3.6, "#fff", -4, -3, 1.2) + G2("translate(22 16) rotate(-25)", B(-11, -13, 20, 18, MT.l, 2, 1.8) + B(-2, 5, 6, 17, W.x, 2, 1.5)), { box: [84, 72] }],
-  feast: ["สำรับอาหาร", 10, `<ellipse cx="2" cy="5" rx="45" ry="32" fill="#1b1410" opacity=".22"/>` + E(0, 0, 45, 32, MT.l) + E(0, 0, 37, 25, "#dfe8ec", 1.5) + spin(9, p_("M0-20Q-6-26 0-31Q6-26 0-20z", LF[1])).replace(/rotate/g, "scale(1 .74) rotate") + E(-2, 0, 20, 13, "#b5682f") + L("M-14-5q12-7 24 0", "#e8a867", 3) + E(19, -5, 9, 5, "#c97c3d", 1.6) + R2(3, "#f7efd9", 28, -8, 1.3) + r_(4, "#c8414b", -24, 8) + r_(4, "#f2cf5b", 14, 13), { box: [94, 68] }],
-  washstand: ["อ่างล้างหน้า", 8, wood(-38, -30, 76, 60, W.m, 5, 2) + R2(24, "#f4efe2") + R2(17, "#9fd3e2", 0, 0, 1.6) + L("M-8-2q5-4 9 0t8 0", "#fff", 2.2) + B(-33, -26, 13, 17, "#e58aa4", 3, 1.6) + R2(6, "#f4efe2", 27, -20, 1.6), { box: [80, 64] }],
-  towels: ["ราวผ้าขนหนู", 10, L("M-46-8H46", K, 7) + L("M-46-8H46", BR, 4) + B(-34, -11, 28, 34, "#f4efe2", 3) + b(-32, 12, 24, 5, "#5f8db6") + B(4, -11, 28, 28, "#c86f93", 3) + b(6, 7, 24, 4, "#f4d3df") + R2(4.6, BD, -46, -8, 1.6) + R2(4.6, BD, 46, -8, 1.6), { box: [100, 48] }],
+  feast: ["สำรับอาหาร", 10, `<ellipse cx="2" cy="5" rx="45" ry="32" fill="#1b1410" opacity=".22"/>` + E(0, 0, 45, 32, MT.l) + E(0, 0, 37, 25, "#dfe8ec", 1.5) + spin(9, p_("M0-20Q-6-26 0-31Q6-26 0-20z", LF[1])).replace(/rotate/g, "scale(1 .74) rotate") + E(-2, 0, 20, 13, "#b5682f") + L2("M-14-5q12-7 24 0", "#e8a867", 3) + E(19, -5, 9, 5, "#c97c3d", 1.6) + R2(3, "#f7efd9", 28, -8, 1.3) + r_(4, "#c8414b", -24, 8) + r_(4, "#f2cf5b", 14, 13), { box: [94, 68] }],
+  washstand: ["อ่างล้างหน้า", 8, wood(-38, -30, 76, 60, W.m, 5, 2) + R2(24, "#f4efe2") + R2(17, "#9fd3e2", 0, 0, 1.6) + L2("M-8-2q5-4 9 0t8 0", "#fff", 2.2) + B(-33, -26, 13, 17, "#e58aa4", 3, 1.6) + R2(6, "#f4efe2", 27, -20, 1.6), { box: [80, 64] }],
+  towels: ["ราวผ้าขนหนู", 10, L2("M-46-8H46", K, 7) + L2("M-46-8H46", BR, 4) + B(-34, -11, 28, 34, "#f4efe2", 3) + b(-32, 12, 24, 5, "#5f8db6") + B(4, -11, 28, 28, "#c86f93", 3) + b(6, 7, 24, 4, "#f4d3df") + R2(4.6, BD, -46, -8, 1.6) + R2(4.6, BD, 46, -8, 1.6), { box: [100, 48] }],
   laundry: ["ตะกร้าผ้า", 8, shR(38) + R2(38, "#c79b62") + `<circle r="33" fill="none" stroke="#8a5a2e" stroke-width="5" stroke-dasharray="5 4"/>` + r_(27, "#5a3d28") + P("M-22-4Q-14-22 2-16Q4 0-8 10Q-20 10-22-4z", "#f4efe2", 1.8) + P("M0-20Q22-20 24 0Q16 12 6 4Q-2-6 0-20z", "#3f6690", 1.8) + P("M-12 12Q2-2 20 8Q14 26-2 24z", "#a8404a", 1.8)],
-  clothesline: ["ราวตากผ้า", 24, L("M-46 0Q0 6 46 0", "#efe4cc", 2.4) + [-46, 46].map((x) => R2(5, W.d, x, 0, 1.8)).join("") + [[-32, "#f4efe2", 16], [-10, "#3f6690", 14], [10, "#a8404a", 12], [29, "#f2cf5b", 14]].map(([x, c, w]) => B(x - w / 2, -4, w, 13, c, 1, 1.5) + b(x - w / 2 + 2, -5, 2, 4, W.x) + b(x + w / 2 - 4, -5, 2, 4, W.x)).join(""), { box: [100, 26] }],
-  safe: ["ตู้เซฟ", 9, shB(-40, -36, 80, 72) + B(-40, -36, 80, 72, MT.d, 4) + B(-31, -27, 62, 54, MT.m, 3, 1.8) + R2(17, MT.l) + spin(12, L("M0-16V-12", K, 1.5)) + spin(3, L("M-11 0H11", K, 6) + L("M-11 0H11", BR, 3.4)) + R2(5, BR, 0, 0, 1.5) + [[-26, -22], [26, -22], [-26, 22], [26, 22]].map(([x, y]) => r_(2.4, "#39444b", x, y)).join(""), { box: [84, 76] }],
+  clothesline: ["ราวตากผ้า", 24, L2("M-46 0Q0 6 46 0", "#efe4cc", 2.4) + [-46, 46].map((x) => R2(5, W.d, x, 0, 1.8)).join("") + [[-32, "#f4efe2", 16], [-10, "#3f6690", 14], [10, "#a8404a", 12], [29, "#f2cf5b", 14]].map(([x, c, w]) => B(x - w / 2, -4, w, 13, c, 1, 1.5) + b(x - w / 2 + 2, -5, 2, 4, W.x) + b(x + w / 2 - 4, -5, 2, 4, W.x)).join(""), { box: [100, 26] }],
+  safe: ["ตู้เซฟ", 9, shB(-40, -36, 80, 72) + B(-40, -36, 80, 72, MT.d, 4) + B(-31, -27, 62, 54, MT.m, 3, 1.8) + R2(17, MT.l) + spin(12, L2("M0-16V-12", K, 1.5)) + spin(3, L2("M-11 0H11", K, 6) + L2("M-11 0H11", BR, 3.4)) + R2(5, BR, 0, 0, 1.5) + [[-26, -22], [26, -22], [-26, 22], [26, 22]].map(([x, y]) => r_(2.4, "#39444b", x, y)).join(""), { box: [84, 76] }],
   board: ["กระดานภารกิจ", 15, wood(-47, -28, 94, 54, W.d, 3, 1) + b(-41, -22, 82, 42, "#c79b62", 1) + paper(-27, -4, -5, 19, 25) + paper(-3, -8, 4, 17, 20) + paper(23, -3, -3, 22, 27) + B(-8, 6, 13, 11, "#f2cf5b", 1, 1.2) + [[-27, -14, "#a8404a"], [-3, -16, "#3f6690"], [23, -14, "#a8404a"]].map(([x, y, c]) => R2(2.6, c, x, y, 1)).join(""), { box: [96, 56] }],
   blackboard: ["กระดานดำ", 16, shB(-48, -26, 96, 50) + B(-48, -26, 96, 50, W.d, 3) + b(-43, -21, 86, 40, "#2f4a40", 1) + `<g fill="none" stroke="#e9f0ea" stroke-width="1.800" stroke-linecap="round" stroke-linejoin="round"><circle cx="-24" cy="-3" r="11"/><path d="M-24-14L-14 3H-34zM0-13h30M0-5h22M0 3h28M4 11h12"/></g>` + b(-20, 20, 14, 4, "#fff", 1) + b(8, 19, 16, 5, "#8f5a3a", 1), { box: [98, 54] }],
-  typewriter: ["เครื่องพิมพ์ดีด", 7, shB(-36, -30, 72, 66, 8) + B(-20, -46, 40, 24, "#f7efd9", 1, 1.8) + L("M-13-40H13M-13-35H8", "#8d8068", 1.6) + B(-40, -28, 80, 11, MT.m, 5) + P("M-34-17H34L38 34H-38z", "#2f3a40") + Array.from({ length: 18 }, (_, i) => R2(3.7, "#f1e6cd", -26 + i % 6 * 10.4, -4 + Math.floor(i / 6) * 11, 1.1)).join("") + b(-18, 28, 36, 4, "#f1e6cd"), { box: [84, 90] }],
-  telegraph: ["เครื่องส่งโทรเลข", 8, wood(-42, -28, 84, 56, W.d, 4, 2) + B(-34, -8, 44, 9, BR, 3, 1.8) + R2(9, "#2f3a40", -30, -3, 1.8) + [18, 32].map((x) => B(x - 6, -18, 12, 26, "#b5653a", 5, 1.8) + L(`M${x - 5}-10H${x + 5}M${x - 5}-4H${x + 5}M${x - 5} 2H${x + 5}`, "#7a3d20", 1.5)).join("") + P("M-34 14H20Q30 10 38 18", "none", 1).replace('fill="none"', 'fill="none"') + b(-34, 12, 58, 8, "#f7efd9") + L("M-30 16h3M-24 16h8M-13 16h3M-7 16h3M0 16h8M12 16h3", K, 2), { box: [88, 60] }],
-  press: ["แท่นพิมพ์", 17, wood(-44, -36, 88, 72, W.d, 4, 3) + B(-30, -26, 60, 44, MT.m, 3) + b(-24, -20, 48, 32, "#f7efd9", 1) + [0, 1, 2, 3, 4].map((i) => L(`M-20 ${-15 + i * 6}H${20 - i % 2 * 8}`, "#6b6255", 1.8)).join("") + B(-48, -8, 96, 9, MT.d, 3) + R2(11, MT.l, 0, -4) + L("M0-4L34 26", K, 8) + L("M0-4L34 26", W.l, 5) + R2(6, "#a8404a", 34, 26, 1.8), { box: [98, 78] }],
+  typewriter: ["เครื่องพิมพ์ดีด", 7, shB(-36, -30, 72, 66, 8) + B(-20, -46, 40, 24, "#f7efd9", 1, 1.8) + L2("M-13-40H13M-13-35H8", "#8d8068", 1.6) + B(-40, -28, 80, 11, MT.m, 5) + P("M-34-17H34L38 34H-38z", "#2f3a40") + Array.from({ length: 18 }, (_, i) => R2(3.7, "#f1e6cd", -26 + i % 6 * 10.4, -4 + Math.floor(i / 6) * 11, 1.1)).join("") + b(-18, 28, 36, 4, "#f1e6cd"), { box: [84, 90] }],
+  telegraph: ["เครื่องส่งโทรเลข", 8, wood(-42, -28, 84, 56, W.d, 4, 2) + B(-34, -8, 44, 9, BR, 3, 1.8) + R2(9, "#2f3a40", -30, -3, 1.8) + [18, 32].map((x) => B(x - 6, -18, 12, 26, "#b5653a", 5, 1.8) + L2(`M${x - 5}-10H${x + 5}M${x - 5}-4H${x + 5}M${x - 5} 2H${x + 5}`, "#7a3d20", 1.5)).join("") + P("M-34 14H20Q30 10 38 18", "none", 1).replace('fill="none"', 'fill="none"') + b(-34, 12, 58, 8, "#f7efd9") + L2("M-30 16h3M-24 16h8M-13 16h3M-7 16h3M0 16h8M12 16h3", K, 2), { box: [88, 60] }],
+  press: ["แท่นพิมพ์", 17, wood(-44, -36, 88, 72, W.d, 4, 3) + B(-30, -26, 60, 44, MT.m, 3) + b(-24, -20, 48, 32, "#f7efd9", 1) + [0, 1, 2, 3, 4].map((i) => L2(`M-20 ${-15 + i * 6}H${20 - i % 2 * 8}`, "#6b6255", 1.8)).join("") + B(-48, -8, 96, 9, MT.d, 3) + R2(11, MT.l, 0, -4) + L2("M0-4L34 26", K, 8) + L2("M0-4L34 26", W.l, 5) + R2(6, "#a8404a", 34, 26, 1.8), { box: [98, 78] }],
   medicine: ["ตู้ยา", 11, shB(-42, -20, 84, 40) + B(-42, -20, 84, 40, "#e9e5da", 3) + b(-37, -15, 74, 28, "#c9d9dc", 1) + ["#5b8a5a", "#a8404a", "#d1a53d", "#4f8ea8", "#7a5590"].map((c, i) => bottle(-29 + i * 14.5, -6 + i % 2 * 7, c)).join("") + B(-9, 14, 18, 8, "#5b8a5a", 2, 1.5), { box: [88, 44] }],
-  scrolls: ["กองม้วนกระดาษ", 7, [[-4, 16, 6], [2, 0, -14], [-2, -16, 10]].map(([x, y, a], i) => G2(`translate(${x} ${y}) rotate(${a})`, B(-36, -8, 72, 16, "#ecdcb0", 7) + L("M-30-4H28", "#fff", 1.8, 0.6) + E(36, 0, 4, 7.5, "#c9b078", 1.8) + b(-5, -7, 9, 14, ["#a8404a", "#3f6690", "#5b8a5a"][i], 0))).join("")],
+  scrolls: ["กองม้วนกระดาษ", 7, [[-4, 16, 6], [2, 0, -14], [-2, -16, 10]].map(([x, y, a], i) => G2(`translate(${x} ${y}) rotate(${a})`, B(-36, -8, 72, 16, "#ecdcb0", 7) + L2("M-30-4H28", "#fff", 1.8, 0.6) + E(36, 0, 4, 7.5, "#c9b078", 1.8) + b(-5, -7, 9, 14, ["#a8404a", "#3f6690", "#5b8a5a"][i], 0))).join("")],
   potions: ["ชั้นขวดยา", 13, wood(-46, -16, 92, 32, W.x, 3, 1) + ["#a8404a", "#7ac46f", "#4f8ea8", "#d1a53d", "#a98be6", "#e8682c"].map((c, i) => G2(`translate(${-36 + i * 14.4} ${i % 2 ? 2 : -3})`, r_(9, c, 0, 0, 0.35) + R2(6, "#dcebef", 0, 0, 1.5) + r_(4.3, c) + r_(1.5, "#fff", -2, -2))).join(""), { box: [94, 34] }],
-  rune: ["หินรูน", 11, glow(48, 0.25, "#7ad3e6") + shR(30) + P("M-24 36L-32-6L-16-40L14-42L32-14L26 34z", ST.m) + p_("M-15-39L13-41L20-28L-20-26z", ST.l) + L("M0-26L13-11L0 4L-13-11zM-13 8L0 22L13 8", "#1f8fb0", 7) + L("M0-26L13-11L0 4L-13-11zM-13 8L0 22L13 8", "#c4f3fb", 3.4)],
+  rune: ["หินรูน", 11, glow(48, 0.25, "#7ad3e6") + shR(30) + P("M-24 36L-32-6L-16-40L14-42L32-14L26 34z", ST.m) + p_("M-15-39L13-41L20-28L-20-26z", ST.l) + L2("M0-26L13-11L0 4L-13-11zM-13 8L0 22L13 8", "#1f8fb0", 7) + L2("M0-26L13-11L0 4L-13-11zM-13 8L0 22L13 8", "#c4f3fb", 3.4)],
   portal: ["ประตูมิติ", 26, glow(49, 0.3, "#a98be6") + spin(12, B(-9, -49, 18, 13, ST.m, 2, 1.8)) + R2(35, "#4a3163") + `<g fill="none" stroke-linecap="round"><path d="M0 0C10-14 26-4 20 12C12 30-18 28-26 6C-32-18-8-34 12-28" stroke="#a98be6" stroke-width="7"/><path d="M0 0C-8 10-18 2-13-9C-6-20 14-18 19-3" stroke="#d9cbfa" stroke-width="4"/></g>` + r_(5, "#fff") + spin(6, r_(2, "#e6d9ff", 0, -29))],
-  sarcophagus: ["โลงหิน", 19, shB(-26, -48, 52, 96) + B(-26, -48, 52, 96, ST.m, 6) + B(-19, -42, 38, 84, ST.l, 5, 1.8) + R2(9, "#e3e7e4", 0, -26, 1.8) + P("M-11-14H11L8 30H-8z", "#d3d9d6", 1.8) + L("M-11-4L6 6M11-4L-6 6", ST.d, 3.6) + L("M0 10V28", ST.d, 2), { box: [56, 98] }],
-  cage: ["กรงขัง", 15, shB(-40, -40, 80, 80) + B(-40, -40, 80, 80, "#6b655c", 3) + [-26, -13, 0, 13, 26].map((x) => L(`M${x}-38V38`, K, 6) + L(`M${x}-38V38`, MT.l, 3)).join("") + `<rect x="-40" y="-40" width="80" height="80" rx="3" fill="none" stroke="${K}" stroke-width="10"/><rect x="-40" y="-40" width="80" height="80" rx="3" fill="none" stroke="${MT.d}" stroke-width="6"/>` + B(-8, 32, 16, 14, BR, 2, 1.8) + r_(2.6, K, 0, 38)],
+  sarcophagus: ["โลงหิน", 19, shB(-26, -48, 52, 96) + B(-26, -48, 52, 96, ST.m, 6) + B(-19, -42, 38, 84, ST.l, 5, 1.8) + R2(9, "#e3e7e4", 0, -26, 1.8) + P("M-11-14H11L8 30H-8z", "#d3d9d6", 1.8) + L2("M-11-4L6 6M11-4L-6 6", ST.d, 3.6) + L2("M0 10V28", ST.d, 2), { box: [56, 98] }],
+  cage: ["กรงขัง", 15, shB(-40, -40, 80, 80) + B(-40, -40, 80, 80, "#6b655c", 3) + [-26, -13, 0, 13, 26].map((x) => L2(`M${x}-38V38`, K, 6) + L2(`M${x}-38V38`, MT.l, 3)).join("") + `<rect x="-40" y="-40" width="80" height="80" rx="3" fill="none" stroke="${K}" stroke-width="10"/><rect x="-40" y="-40" width="80" height="80" rx="3" fill="none" stroke="${MT.d}" stroke-width="6"/>` + B(-8, 32, 16, 14, BR, 2, 1.8) + r_(2.6, K, 0, 38)],
   goldpile: ["กองทอง", 11, shR(38) + P(blob(9, 38, 4, 0, 1), BD) + Array.from({ length: 22 }, (_, i) => {
     const a = i * 2.4, r = 7.2 * Math.sqrt(i);
     return R2(5.6, i % 3 ? BR : "#f2cf5b", Math.cos(a) * r, Math.sin(a) * r, 1.2);
   }).join("") + G2("translate(-10 -9)", P("M0-8L8 0L0 8L-8 0z", "#7ad3e6", 1.5)) + G2("translate(14 8)", P("M0-7L7 0L0 7L-7 0z", "#c8414b", 1.5))],
   ingots: ["แท่งโลหะ", 9, [[-22, 14], [6, 14], [-8, -6], [20, -6], [6, -26]].map(([x, y], i) => G2(`translate(${x} ${y})`, B(-15, -9, 30, 18, i % 2 ? MT.m : BR, 2, 2) + b(-10, -5, 20, 7, "#fff", 1, 0.4))).join("")],
-  lumber: ["กองไม้", 15, [-20, -7, 6, 19].map((y, i) => G2(`translate(${i % 2 ? 3 : -2} ${y})`, B(-42, -6, 80, 13, W.d, 6, 2) + L("M-34-1H16", W.x, 1.5) + E(38, 0.5, 5, 6.5, W.l, 1.6) + r_(1.8, W.m, 38, 0.5))).join(""), { box: [94, 58] }],
-  coal: ["กองถ่านหิน", 11, shR(38) + P(blob(10, 38, 4, 0, 7), "#33302f") + [[-18, -12, 11], [8, -20, 10], [20, 2, 12], [-4, 4, 13], [-22, 14, 9], [6, 22, 10]].map(([x, y, r], i) => G2(`translate(${x} ${y}) rotate(${i * 50})`, `<polygon points="${star(3, r, r * 0.86)}" fill="#4b4745" ${O(1.6)}/>` + L(`M${-r * 0.4} ${-r * 0.4}L${r * 0.3} ${-r * 0.5}`, "#8d8783", 2))).join("")],
-  toolbox: ["กล่องเครื่องมือ", 7, shB(-40, -24, 80, 50) + B(-40, -24, 80, 50, "#a8404a", 4) + b(-34, -18, 68, 38, "#3a2a28", 2) + L("M-26 10L-4-10", K, 8) + L("M-26 10L-4-10", MT.l, 5) + L("M4 12L20-12", K, 8) + L("M4 12L20-12", W.l, 5) + B(14, -18, 14, 9, MT.m, 2, 1.6) + L("M-40 1H40", K, 7) + L("M-40 1H40", BR, 4), { box: [84, 54] }],
-  valve: ["วาล์วไอน้ำ", 8, L("M-48 0H48", K, 22) + L("M-48 0H48", "#b5653a", 17) + L("M-44-5H44", "#e8a57a", 3, 0.7) + B(-32, -14, 9, 28, BR, 2, 1.8) + B(23, -14, 9, 28, BR, 2, 1.8) + spin(5, L("M0 0V-25", K, 7) + L("M0 0V-25", "#a8404a", 4)) + `<circle r="27" fill="none" stroke="${K}" stroke-width="9"/><circle r="27" fill="none" stroke="#a8404a" stroke-width="5.500"/>` + R2(6, BR), { box: [100, 64] }],
-  lever: ["คันโยก", 7, shB(-22, -36, 44, 72) + B(-22, -36, 44, 72, MT.d, 5) + b(-5, -28, 10, 56, "#23292d", 4) + L("M0 8L0-22", K, 11) + L("M0 8L0-22", MT.l, 7) + R2(11, "#a8404a", 0, -24) + r_(3.6, "#fff", -3, -27, 0.6) + r_(3, "#7ac46f", 14, -28) + r_(3, "#e8682c", 14, 28), { box: [48, 78] }],
-  crane: ["เครนยกของ", 22, B(-34, 4, 40, 36, W.d, 4) + spin(4, "").slice(0, 0) + L("M-14 22L36-34", K, 13) + L("M-14 22L36-34", W.m, 9) + L("M-14 22L36-34", W.x, 1.8) + R2(12, MT.m, -14, 22) + R2(5, BR, -14, 22, 1.6) + R2(6, MT.d, 36, -34) + L("M36-34V-8", "#8d6a38", 2.6) + G2("translate(36 6) scale(.3)", B(-42, -42, 84, 84, W.l, 3, 6) + L("M-40-40L40 40M40-40L-40 40", W.d, 8))],
+  lumber: ["กองไม้", 15, [-20, -7, 6, 19].map((y, i) => G2(`translate(${i % 2 ? 3 : -2} ${y})`, B(-42, -6, 80, 13, W.d, 6, 2) + L2("M-34-1H16", W.x, 1.5) + E(38, 0.5, 5, 6.5, W.l, 1.6) + r_(1.8, W.m, 38, 0.5))).join(""), { box: [94, 58] }],
+  coal: ["กองถ่านหิน", 11, shR(38) + P(blob(10, 38, 4, 0, 7), "#33302f") + [[-18, -12, 11], [8, -20, 10], [20, 2, 12], [-4, 4, 13], [-22, 14, 9], [6, 22, 10]].map(([x, y, r], i) => G2(`translate(${x} ${y}) rotate(${i * 50})`, `<polygon points="${star(3, r, r * 0.86)}" fill="#4b4745" ${O(1.6)}/>` + L2(`M${-r * 0.4} ${-r * 0.4}L${r * 0.3} ${-r * 0.5}`, "#8d8783", 2))).join("")],
+  toolbox: ["กล่องเครื่องมือ", 7, shB(-40, -24, 80, 50) + B(-40, -24, 80, 50, "#a8404a", 4) + b(-34, -18, 68, 38, "#3a2a28", 2) + L2("M-26 10L-4-10", K, 8) + L2("M-26 10L-4-10", MT.l, 5) + L2("M4 12L20-12", K, 8) + L2("M4 12L20-12", W.l, 5) + B(14, -18, 14, 9, MT.m, 2, 1.6) + L2("M-40 1H40", K, 7) + L2("M-40 1H40", BR, 4), { box: [84, 54] }],
+  valve: ["วาล์วไอน้ำ", 8, L2("M-48 0H48", K, 22) + L2("M-48 0H48", "#b5653a", 17) + L2("M-44-5H44", "#e8a57a", 3, 0.7) + B(-32, -14, 9, 28, BR, 2, 1.8) + B(23, -14, 9, 28, BR, 2, 1.8) + spin(5, L2("M0 0V-25", K, 7) + L2("M0 0V-25", "#a8404a", 4)) + `<circle r="27" fill="none" stroke="${K}" stroke-width="9"/><circle r="27" fill="none" stroke="#a8404a" stroke-width="5.500"/>` + R2(6, BR), { box: [100, 64] }],
+  lever: ["คันโยก", 7, shB(-22, -36, 44, 72) + B(-22, -36, 44, 72, MT.d, 5) + b(-5, -28, 10, 56, "#23292d", 4) + L2("M0 8L0-22", K, 11) + L2("M0 8L0-22", MT.l, 7) + R2(11, "#a8404a", 0, -24) + r_(3.6, "#fff", -3, -27, 0.6) + r_(3, "#7ac46f", 14, -28) + r_(3, "#e8682c", 14, 28), { box: [48, 78] }],
+  crane: ["เครนยกของ", 22, B(-34, 4, 40, 36, W.d, 4) + spin(4, "").slice(0, 0) + L2("M-14 22L36-34", K, 13) + L2("M-14 22L36-34", W.m, 9) + L2("M-14 22L36-34", W.x, 1.8) + R2(12, MT.m, -14, 22) + R2(5, BR, -14, 22, 1.6) + R2(6, MT.d, 36, -34) + L2("M36-34V-8", "#8d6a38", 2.6) + G2("translate(36 6) scale(.3)", B(-42, -42, 84, 84, W.l, 3, 6) + L2("M-40-40L40 40M40-40L-40 40", W.d, 8))],
   lifering: ["ห่วงชูชีพ", 8, shR(42) + `<circle r="31" fill="none" stroke="${K}" stroke-width="25"/><circle r="31" fill="none" stroke="#f4efe2" stroke-width="20"/><circle r="31" fill="none" stroke="#c8414b" stroke-width="20" stroke-dasharray="24.350 24.350"/><circle r="43" fill="none" stroke="#d3b077" stroke-width="2.600" stroke-dasharray="26 7"/>`],
-  bell: ["ระฆังเรือ", 7, shR(36) + B(-40, -7, 80, 14, W.d, 4) + R2(33, BR) + `<circle r="25" fill="none" stroke="${BD}" stroke-width="3.600"/>` + R2(14, "#f2cf5b", 0, 0, 1.8) + R2(5, BD, 0, 0, 1.6) + L("M-20-14q6-10 16-12", "#fff", 3.6, 0.6) + rope("M0 6V38", 4)],
-  ballista: ["หน้าไม้ใหญ่", 18, wood(-9, -30, 18, 74, W.d, 3, 1) + L("M-44 4Q-30-32 0-30Q30-32 44 4", K, 11) + L("M-44 4Q-30-32 0-30Q30-32 44 4", W.m, 7) + L("M-44 4L0 24L44 4", "#efe4cc", 2.4) + L("M0 28V-42", K, 6) + L("M0 28V-42", W.l, 3.4) + P("M0-50L7-36H-7z", MT.l, 1.8) + R2(6, MT.d, 0, 36)],
-  wheelbarrow: ["รถเข็นดิน", 11, L("M-20 10L-26 48M20 10L26 48", K, 8) + L("M-20 10L-26 48M20 10L26 48", W.l, 5) + B(-5, -48, 10, 20, W.x, 4) + shB(-28, -32, 56, 50) + P("M-20-32H20L29 18H-29z", "#5b8a5a") + P("M-15-26H15L22 12H-22z", "#6b4a30", 1.6) + r_(4, "#8a6544", -6, -10) + r_(4, "#8a6544", 8, 0) + G2("translate(-6 2)", spin(5, p_("M0 0Q-5-6 0-12Q5-6 0 0z", LF[2]))), { box: [62, 98] }],
-  wateringcan: ["บัวรดน้ำ", 6, L("M22 0L42-18", K, 11) + L("M22 0L42-18", MT.m, 7) + G2("translate(42-18) rotate(48)".replace("42-18", "42 -18"), B(-9, -4, 18, 8, BR, 2, 1.8)) + L("M-20-14Q-48 0-20 16", K, 10) + L("M-20-14Q-48 0-20 16", MT.d, 6) + shR(24) + R2(25, MT.m) + R2(17, "#5fa3bd", 0, 0, 1.8) + L("M-7-3q4-4 8 0t7 0", "#fff", 2.2)],
-  swing: ["ชิงช้า", 15, L("M-46-24H46M-46-32V24M46-32V24", K, 9) + L("M-46-24H46M-46-32V24M46-32V24", W.d, 5.5) + rope("M-22-22V8", 3) + rope("M22-22V8", 3) + wood(-30, 6, 60, 17, W.l, 4, 2), { box: [100, 62] }],
+  bell: ["ระฆังเรือ", 7, shR(36) + B(-40, -7, 80, 14, W.d, 4) + R2(33, BR) + `<circle r="25" fill="none" stroke="${BD}" stroke-width="3.600"/>` + R2(14, "#f2cf5b", 0, 0, 1.8) + R2(5, BD, 0, 0, 1.6) + L2("M-20-14q6-10 16-12", "#fff", 3.6, 0.6) + rope("M0 6V38", 4)],
+  ballista: ["หน้าไม้ใหญ่", 18, wood(-9, -30, 18, 74, W.d, 3, 1) + L2("M-44 4Q-30-32 0-30Q30-32 44 4", K, 11) + L2("M-44 4Q-30-32 0-30Q30-32 44 4", W.m, 7) + L2("M-44 4L0 24L44 4", "#efe4cc", 2.4) + L2("M0 28V-42", K, 6) + L2("M0 28V-42", W.l, 3.4) + P("M0-50L7-36H-7z", MT.l, 1.8) + R2(6, MT.d, 0, 36)],
+  wheelbarrow: ["รถเข็นดิน", 11, L2("M-20 10L-26 48M20 10L26 48", K, 8) + L2("M-20 10L-26 48M20 10L26 48", W.l, 5) + B(-5, -48, 10, 20, W.x, 4) + shB(-28, -32, 56, 50) + P("M-20-32H20L29 18H-29z", "#5b8a5a") + P("M-15-26H15L22 12H-22z", "#6b4a30", 1.6) + r_(4, "#8a6544", -6, -10) + r_(4, "#8a6544", 8, 0) + G2("translate(-6 2)", spin(5, p_("M0 0Q-5-6 0-12Q5-6 0 0z", LF[2]))), { box: [62, 98] }],
+  wateringcan: ["บัวรดน้ำ", 6, L2("M22 0L42-18", K, 11) + L2("M22 0L42-18", MT.m, 7) + G2("translate(42-18) rotate(48)".replace("42-18", "42 -18"), B(-9, -4, 18, 8, BR, 2, 1.8)) + L2("M-20-14Q-48 0-20 16", K, 10) + L2("M-20-14Q-48 0-20 16", MT.d, 6) + shR(24) + R2(25, MT.m) + R2(17, "#5fa3bd", 0, 0, 1.8) + L2("M-7-3q4-4 8 0t7 0", "#fff", 2.2)],
+  swing: ["ชิงช้า", 15, L2("M-46-24H46M-46-32V24M46-32V24", K, 9) + L2("M-46-24H46M-46-32V24M46-32V24", W.d, 5.5) + rope("M-22-22V8", 3) + rope("M22-22V8", 3) + wood(-30, 6, 60, 17, W.l, 4, 2), { box: [100, 62] }],
   picnic: ["ผ้าปิกนิก", 20, G2("rotate(-6)", B(-42, -34, 84, 68, "#f4efe2", 2, 2) + Array.from({ length: 24 }, (_, i) => {
     const x = i % 6, y = Math.floor(i / 6);
     return b(-42 + x * 14, -34 + y * 17, (x + y) % 2 ? 0.1 : 14, 17, "#c8414b", 0, 0.75);
   }).join("") + G2("translate(-16 -8) scale(.36)", R2(38, "#b98550", 0, 0, 5) + r_(26, "#5a3d28") + R2(12, "#c8414b", -9, -4, 3) + R2(12, "#7fa64f", 10, 6, 3)) + plate2(16, -8, 1.1) + plate2(12, 16, 1.1) + bottle(-18, 18, "#6d2430")), { flat: 1, box: [94, 80] }],
-  steps: ["แผ่นหินทางเดิน", 18, [[-36, 8, 11, 0], [-14, -6, 12, 20], [10, 7, 11, 50], [33, -5, 12, 80]].map(([x, y, r, a]) => G2(`translate(${x} ${y}) rotate(${a})`, shR(r) + P(blob(7, r - 1, 1.5, 0, a), ST.m, 2) + L("M-4-4q4-3 8 0", "#fff", 1.8, 0.5))).join(""), { flat: 1, box: [98, 44] }],
+  steps: ["แผ่นหินทางเดิน", 18, [[-36, 8, 11, 0], [-14, -6, 12, 20], [10, 7, 11, 50], [33, -5, 12, 80]].map(([x, y, r, a]) => G2(`translate(${x} ${y}) rotate(${a})`, shR(r) + P(blob(7, r - 1, 1.5, 0, a), ST.m, 2) + L2("M-4-4q4-3 8 0", "#fff", 1.8, 0.5))).join(""), { flat: 1, box: [98, 44] }],
   arbor: ["ซุ้มไม้เลื้อย", 18, [-34, 34].map((y) => wood(-46, y - 5, 92, 10, W.m, 2, 1)).join("") + [-34, -17, 0, 17, 34].map((x) => wood(x - 4, -44, 8, 88, W.l, 2, 1)).join("") + [[-38, -30], [-22, 26], [-6, -34], [12, 34], [28, -26], [40, 18], [-40, 8], [20, 2]].map(([x, y], i) => G2(`translate(${x} ${y}) scale(${i % 2 ? 0.28 : 0.23})`, P(blob(8, 36, 5, 0, i), LF[1], 4) + p_(blob(7, 22, 4, 0, i + 2), LF[2])) + r_(2.6, i % 2 ? "#e58aa4" : "#fff", x + 3, y - 3)).join("")],
   sunflower: ["ทานตะวัน", 8, spin(14, P("M0-14Q-8-30 0-46Q8-30 0-14z", "#f2b92e", 1.6)) + R2(17, "#6b4222") + r_(12, "#8a5a2e") + [[-5, -5], [5, -4], [0, 4], [-6, 5], [6, 6]].map(([x, y]) => r_(1.8, "#4a2c14", x, y)).join(""), { p: 1 }],
-  cactus: ["กระบองเพชร", 9, shR(30) + R2(30, "#4d8a5c") + spin(10, L("M0-8V-28", "#2f6442", 2.6)) + spin(10, L("M-2-31l2-6l2 6", "#f4efe2", 1.6), 18) + G2("translate(18 -18)", spin(6, P("M0 0Q-5-7 0-13Q5-7 0 0z", "#e58aa4", 1.3)) + r_(3, "#f2cf5b")), { p: 1 }],
-  pumpkin: ["ฟักทอง", 8, shR(40) + R2(40, "#b85f1c") + [-1, 1].map((s2) => G2(`scale(${s2} 1)`, E(24, 0, 15, 33, "#d97a2b", 1.8) + E(13, 0, 14, 38, "#e0852f", 1.8))).join("") + E(0, 0, 12, 40, "#ee9a4c", 1.8) + L("M-6-24Q-9 0-6 20M18-22Q23 0 18 18", "#fbc98c", 2.6, 0.8) + P("M-5 4L-3-9Q0-15 8-15L9-9Q4-8 5 4z", LF[0], 1.8) + P("M5 2Q18-8 28 2Q18 12 5 2z", LF[1], 1.8) + L("M8 2H22", LF[3], 1.5), { p: 1 }],
+  cactus: ["กระบองเพชร", 9, shR(30) + R2(30, "#4d8a5c") + spin(10, L2("M0-8V-28", "#2f6442", 2.6)) + spin(10, L2("M-2-31l2-6l2 6", "#f4efe2", 1.6), 18) + G2("translate(18 -18)", spin(6, P("M0 0Q-5-7 0-13Q5-7 0 0z", "#e58aa4", 1.3)) + r_(3, "#f2cf5b")), { p: 1 }],
+  pumpkin: ["ฟักทอง", 8, shR(40) + R2(40, "#b85f1c") + [-1, 1].map((s2) => G2(`scale(${s2} 1)`, E(24, 0, 15, 33, "#d97a2b", 1.8) + E(13, 0, 14, 38, "#e0852f", 1.8))).join("") + E(0, 0, 12, 40, "#ee9a4c", 1.8) + L2("M-6-24Q-9 0-6 20M18-22Q23 0 18 18", "#fbc98c", 2.6, 0.8) + P("M-5 4L-3-9Q0-15 8-15L9-9Q4-8 5 4z", LF[0], 1.8) + P("M5 2Q18-8 28 2Q18 12 5 2z", LF[1], 1.8) + L2("M8 2H22", LF[3], 1.5), { p: 1 }],
   bamboo: ["กอไผ่", 13, [[-18, -8, 9], [8, -20, 10], [20, 8, 9], [-6, 16, 10], [0, -2, 8]].map(([x, y, r]) => shR(r, x, y) + R2(r, "#7fae5a", x, y, 2) + R2(r * 0.5, "#4d7c3b", x, y, 1.3)).join("") + [[-26, -22, 30], [28, -26, 120], [32, 26, 200], [-28, 28, 290], [0, -38, 80], [4, 38, 250]].map(([x, y, a]) => G2(`translate(${x} ${y}) rotate(${a})`, P("M-14 0Q0-6 14 0Q0 6-14 0z", LF[2], 1.5) + G2("rotate(55)", P("M-12 0Q0-5 12 0Q0 5-12 0z", LF[1], 1.5)))).join(""), { p: 1 }],
   fruittree: ["ต้นผลไม้", 20, crown(LF, 7) + [[-18, -10], [8, -24], [20, 0], [-4, 8], [-22, 14], [12, 22]].map(([x, y]) => R2(4.6, "#c8414b", x, y, 1.5) + r_(1.5, "#fff", x - 1.5, y - 1.5)).join(""), { p: 1 }],
   leaves: ["กองใบไม้", 12, Array.from({ length: 20 }, (_, i) => {
     const a = i * 2.4, r = 8.5 * Math.sqrt(i);
-    return G2(`translate(${f1(Math.cos(a) * r)} ${f1(Math.sin(a) * r)}) rotate(${i * 67})`, P("M-10 0Q0-8 10 0Q0 8-10 0z", ["#cf7434", "#e89b4a", "#a8512a", "#d1a53d"][i % 4], 1.3) + L("M-7 0H7", "#7a3d20", 1, 0.6));
+    return G2(`translate(${f12(Math.cos(a) * r)} ${f12(Math.sin(a) * r)}) rotate(${i * 67})`, P("M-10 0Q0-8 10 0Q0 8-10 0z", ["#cf7434", "#e89b4a", "#a8512a", "#d1a53d"][i % 4], 1.3) + L2("M-7 0H7", "#7a3d20", 1, 0.6));
   }).join(""), { p: 1, flat: 1 }],
-  horse: ["ม้า", 22, [[-12, -15, -12], [-12, 15, 12], [26, -16, 14], [26, 16, -14]].map(([x, y, a]) => G2(`translate(${x} ${y}) rotate(${a})`, B(-5, -5, 10, 11, "#6b4222", 4, 1.8))).join("") + P("M36-3Q50-8 48 8Q46 22 40 24Q42 10 34 4z", "#33241b") + p_("M-16-15Q8-22 32-15Q42 0 32 15Q8 22-16 15z", "#1b1410", 0.2).replace("<path", '<path transform="translate(2 4)"') + P("M-16-14Q8-20 30-15Q42-8 40 0Q42 8 30 15Q8 20-16 14Q-24 0-16-14z", "#9a6540") + P("M-14-10Q-28-9-33-6V6Q-28 9-14 10z", "#9a6540") + P("M-31-8Q-38-9-46-5Q-50 0-46 5Q-38 9-31 8Q-27 0-31-8z", "#a8744d") + p_("M-44-4Q-49 0-44 4Q-41 0-44-4z", "#5a3a26") + P("M-30-8l-1-8l8 6zM-30 8l-1 8l8-6z", "#7a4d30", 1.6) + r_(1.8, K, -37, -5.5) + r_(1.8, K, -37, 5.5) + P("M-34-2L-26-4L-20-2L-12-4L-6 0L-12 4L-20 2L-26 4L-34 2z", "#33241b", 1.5) + B(2, -17, 22, 34, "#a8404a", 5, 1.8) + L("M5-14V14M21-14V14", "#e0b45a", 1.6) + E(12, 0, 8, 11, W.d, 1.8) + L("M8-5Q12-8 16-5", "#fff", 1.8, 0.45), { box: [100, 44] }],
-  doghouse: ["บ้านหมา", 13, shB(-36, -40, 72, 76) + wood(-36, -40, 36, 72, "#b5533a", 2, 3) + wood(0, -40, 36, 72, "#c96a4e", 2, 3) + L("M0-42V33", K, 4) + B(-14, 30, 28, 9, "#2c211d", 3) + G2("translate(26 42)", R2(7, "#5f8db6", 0, 0, 1.6) + r_(4, "#9fd3e2")), { box: [76, 88] }],
+  horse: ["ม้า", 22, [[-12, -15, -12], [-12, 15, 12], [26, -16, 14], [26, 16, -14]].map(([x, y, a]) => G2(`translate(${x} ${y}) rotate(${a})`, B(-5, -5, 10, 11, "#6b4222", 4, 1.8))).join("") + P("M36-3Q50-8 48 8Q46 22 40 24Q42 10 34 4z", "#33241b") + p_("M-16-15Q8-22 32-15Q42 0 32 15Q8 22-16 15z", "#1b1410", 0.2).replace("<path", '<path transform="translate(2 4)"') + P("M-16-14Q8-20 30-15Q42-8 40 0Q42 8 30 15Q8 20-16 14Q-24 0-16-14z", "#9a6540") + P("M-14-10Q-28-9-33-6V6Q-28 9-14 10z", "#9a6540") + P("M-31-8Q-38-9-46-5Q-50 0-46 5Q-38 9-31 8Q-27 0-31-8z", "#a8744d") + p_("M-44-4Q-49 0-44 4Q-41 0-44-4z", "#5a3a26") + P("M-30-8l-1-8l8 6zM-30 8l-1 8l8-6z", "#7a4d30", 1.6) + r_(1.8, K, -37, -5.5) + r_(1.8, K, -37, 5.5) + P("M-34-2L-26-4L-20-2L-12-4L-6 0L-12 4L-20 2L-26 4L-34 2z", "#33241b", 1.5) + B(2, -17, 22, 34, "#a8404a", 5, 1.8) + L2("M5-14V14M21-14V14", "#e0b45a", 1.6) + E(12, 0, 8, 11, W.d, 1.8) + L2("M8-5Q12-8 16-5", "#fff", 1.8, 0.45), { box: [100, 44] }],
+  doghouse: ["บ้านหมา", 13, shB(-36, -40, 72, 76) + wood(-36, -40, 36, 72, "#b5533a", 2, 3) + wood(0, -40, 36, 72, "#c96a4e", 2, 3) + L2("M0-42V33", K, 4) + B(-14, 30, 28, 9, "#2c211d", 3) + G2("translate(26 42)", R2(7, "#5f8db6", 0, 0, 1.6) + r_(4, "#9fd3e2")), { box: [76, 88] }],
   trapdoor: ["ประตูกับดัก", 11, B(-42, -42, 84, 84, ST.d, 3) + wood(-35, -35, 70, 70, W.m, 2, 5) + [-20, 20].map((y) => B(-37, y - 5, 74, 10, MT.d, 2, 1.8) + [-28, 28].map((x) => r_(2.2, MT.l, x, y)).join("")).join("") + `<circle cy="0" r="8" fill="none" stroke="${K}" stroke-width="7"/><circle r="8" fill="none" stroke="${BR}" stroke-width="3.600"/>`],
-  rubble: ["เศษหิน", 11, [[-20, 8, 15, 1], [10, -14, 17, 2], [22, 16, 12, 3], [-10, -24, 9, 4], [0, 22, 11, 5], [-32, -12, 7, 6], [34, -8, 7, 7]].map(([x, y, r, q]) => G2(`translate(${x} ${y})`, shR(r) + P(blob(6, r - 1, r * 0.13, 0, q), q % 2 ? ST.m : "#b4a99a", 2) + L(`M${f1(-r * 0.5)} ${f1(-r * 0.3)}L${f1(r * 0.1)} ${f1(-r * 0.5)}`, "#fff", 2, 0.5))).join(""), { p: 1 }]
+  rubble: ["เศษหิน", 11, [[-20, 8, 15, 1], [10, -14, 17, 2], [22, 16, 12, 3], [-10, -24, 9, 4], [0, 22, 11, 5], [-32, -12, 7, 6], [34, -8, 7, 7]].map(([x, y, r, q]) => G2(`translate(${x} ${y})`, shR(r) + P(blob(6, r - 1, r * 0.13, 0, q), q % 2 ? ST.m : "#b4a99a", 2) + L2(`M${f12(-r * 0.5)} ${f12(-r * 0.3)}L${f12(r * 0.1)} ${f12(-r * 0.5)}`, "#fff", 2, 0.5))).join(""), { p: 1 }]
 };
+var slope = (m, y, x0, y0, x1, y1, r = 0) => roofSvg({ m, y, r, p: [x0, y0, x1, y1].map((v) => v / 2.8) });
+var pane = (x, y, w, h) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="2" fill="#a9dcea" stroke="#33464d" stroke-width="3"/><path d="M${x + w * 0.2} ${y + h * 0.75}L${x + w * 0.75} ${y + h * 0.2}" stroke="#fff" stroke-width="3" opacity=".7"/>`;
+Object.assign(STAMPS, {
+  skylight: ["ช่องแสงหลังคา", 12, `<rect x="-46" y="-46" width="92" height="92" rx="5" fill="#8a6a48" stroke="#2a2524" stroke-width="3"/>${pane(-37, -37, 34, 34)}${pane(3, -37, 34, 34)}${pane(-37, 3, 34, 34)}${pane(3, 3, 34, 34)}`],
+  roofglass: ["หลังคากระจก", 40, slope("glass", "gable", -48, -34, 48, 34), { box: [96, 68] }],
+  glassdome: ["โดมกระจก", 30, slope("glass", "dome", -48, -48, 48, 48)],
+  spire: ["ยอดหอคอย", 30, slope("slate", "cone", -48, -48, 48, 48)],
+  cupola: ["โดมทองแดง", 20, slope("copper", "dome", -46, -46, 46, 46)],
+  dormer: ["หน้าต่างหลังคา", 14, `${slope("red", "gable", -40, -46, 40, 34, 90)}<rect x="-34" y="32" width="68" height="13" fill="#efe3cb" stroke="#2a2524" stroke-width="2.4"/><rect x="-20" y="34" width="40" height="9" fill="#a9dcea" stroke="#33464d" stroke-width="2"/>`],
+  awning: ["กันสาดผ้าใบ", 20, `<rect x="-48" y="-24" width="96" height="44" fill="#f1e6cd"/>${[-48, -24, 0, 24].map((x) => `<rect x="${x}" y="-24" width="12" height="44" fill="#b5533a"/>`).join("")}<path d="${Array.from({ length: 8 }, (_, i) => `M${-48 + i * 12} 20q6 10 12 0`).join("")}" fill="#d9c7a0" stroke="#7c3524" stroke-width="1.8"/><path d="M-48 -24H48V20M-48 -24V20" fill="none" stroke="#2a2524" stroke-width="2.6"/><path d="M-48 -21H48" stroke="#5f4226" stroke-width="6"/>`, { box: [96, 56] }],
+  stack: ["ปล่องไฟอิฐ", 10, `<rect x="-36" y="-36" width="72" height="72" fill="#a85a42" stroke="#2a2524" stroke-width="4"/><path d="M-36 -12H36M-36 12H36M-12 -36V-12M14 -12V12M-12 12V36M-24 -12V12" stroke="#d9b49c" stroke-width="3"/><rect x="-21" y="-21" width="42" height="42" rx="3" fill="#2f2a29" stroke="#6d3526" stroke-width="5"/><g fill="#eef1f0" opacity=".55"><circle cx="6" cy="-8" r="13"/><circle cx="20" cy="-24" r="16"/><circle cx="36" cy="-40" r="9"/></g>`],
+  flue: ["ปล่องเหล็ก", 8, '<circle r="34" fill="#75868f" stroke="#2a2524" stroke-width="4"/><circle r="23" fill="#343c40" stroke="#b9c7ce" stroke-width="4"/><g fill="#dfe5e6" opacity=".6"><circle cx="8" cy="-10" r="12"/><circle cx="24" cy="-28" r="15"/></g>'],
+  vane: ["กังหันบอกทิศลม", 10, '<path d="M0 -44V44M-44 0H44" stroke="#33464d" stroke-width="4"/><circle r="9" fill="#d9a441" stroke="#2a2524" stroke-width="3"/><path d="M-34 24L26 -20M26 -20l-17 3M26 -20l-6 16" stroke="#b98328" stroke-width="7" stroke-linecap="round" fill="none"/><path d="M-42 34l4 -16l12 14z" fill="#b98328" stroke="#2a2524" stroke-width="2"/>'],
+  roofhatch: ["ช่องขึ้นดาดฟ้า", 10, '<rect x="-42" y="-42" width="84" height="84" rx="4" fill="#8a5a2e" stroke="#2a2524" stroke-width="4"/><path d="M-42 -14H42M-42 14H42" stroke="#5f3d1d" stroke-width="3"/><path d="M-26 -42V-30M26 -42V-30" stroke="#33464d" stroke-width="9"/><circle cy="28" r="8" fill="none" stroke="#d9a441" stroke-width="5"/>'],
+  flagpole: ["ธงบนหลังคา", 14, '<path d="M-6 -34q18 -12 30 0t24 -2v30q-12 10 -24 2t-30 0z" fill="#a63a41" stroke="#2a2524" stroke-width="3"/><path d="M8 -26l4 9 9 1 -7 6 2 9 -8 -5 -8 5 2 -9 -7 -6 9 -1z" fill="#e0b45a"/><circle cx="-8" cy="0" r="9" fill="#d9a441" stroke="#2a2524" stroke-width="3"/><path d="M-8 0V-38" stroke="#5f4226" stroke-width="6" stroke-linecap="round"/>'],
+  roofgarden: ["แปลงดาดฟ้า", 20, `<rect x="-48" y="-24" width="96" height="48" rx="4" fill="#8a5a2e" stroke="#2a2524" stroke-width="3"/><rect x="-42" y="-18" width="84" height="36" fill="#5b4630"/>${[-32, -14, 5, 23, 36].map((x, i) => `<circle cx="${x}" cy="${i % 2 ? -5 : 5}" r="11" fill="${i % 2 ? "#6fa65b" : "#558b49"}" stroke="#35602f" stroke-width="1.8"/><circle cx="${x + 2}" cy="${i % 2 ? -7 : 3}" r="4" fill="${["#e8c35a", "#d9747f", "#efe6f2"][i % 3]}"/>`).join("")}`, { box: [96, 48] }],
+  watertank: ["ถังน้ำบนหลังคา", 14, '<circle r="44" fill="#8a5a2e" stroke="#2a2524" stroke-width="3"/><circle r="36" fill="#5fa9c9" stroke="#5f3d1d" stroke-width="4"/><path d="M-20 -8q10 -8 20 0t20 0M-16 12q8 -7 16 0t16 0" stroke="#d5eef5" stroke-width="3" fill="none"/><circle r="40" fill="none" stroke="#64798a" stroke-width="2.6"/>']
+});
+var DECOR = [
+  ["เตาและไฟ", "fireplace hearth stove oven brazier fire torch lamp candle candelabra chandelier lamppost sconce"],
+  ["ที่นอนที่นั่ง", "bed single canopy cradle hammock sofa armchair chair stool bench pew throne cushion bunk chaise ottoman sofacorner nightstand footlocker"],
+  ["โต๊ะ", "table longtable round tea desk counter bar mapdesk dresser nightstand sidetable coffee chess cards billiard feast"],
+  ["ตู้และเก็บของ", "shelf wardrobe cabinet chest crate barrel keg sack basket weapons armor nightstand cupboard footlocker safe pantry winerack medicine potions scrolls coatrack"],
+  ["ครัวและห้องน้ำ", "stove oven counter sink cauldron tub bucket toilet bath pantry icebox butcher winerack feast washstand towels laundry clothesline"],
+  ["แต่งห้อง", "rug rugblue runner rugcircle pelt plant fern vase painting mirror clock piano harp globe books trophy banner screen statue curtain aquarium birdcage cat dog petbed coatrack easel lute drum gramophone dartboard board"],
+  ["ช่างและเวท", "workbench anvil forge grindstone loom alchemy orb circle altar lectern telescope crystal dummy target potions scrolls rune portal mannequin spinwheel press typewriter telegraph blackboard toolbox safe"],
+  ["เครื่องกลและเรือ", "gear gears boiler pipes coil console helm mast prop cannon cannonballs anchor boat ropecoil net hatch chimney valve lever crane lifering bell ballista telegraph"],
+  ["หลังคา", "roofglass glassdome skylight awning dormer stack flue spire cupola vane roofhatch flagpole roofgarden watertank"],
+  ["ธรรมชาติ", "tree pine autumn blossom palm deadtree bush hedge flower bluebell mushroom rock stump log lily reeds crystal fruittree sunflower cactus pumpkin bamboo leaves"],
+  ["สวนและลาน", "flowerbed veggie well fountain pond birdbath parasol statue tent hay trough coop wagon sign scarecrow grave beehive arbor swing picnic steps wheelbarrow wateringcan clothesline horse doghouse lumber dog cat"],
+  ["ใต้ดิน", "stalag mushroom ore torch beam cart ladder bars coffin web bones chains sarcophagus cage goldpile ingots coal rubble trapdoor rune"]
+];
+var ROOFTOP = new Set(DECOR.find((d) => d[0] === "หลังคา")[1].split(" "));
 var PLANTS = Object.keys(STAMPS).filter((k) => STAMPS[k][3]?.p);
 var halfOf = (a) => {
   const q = STAMPS[a.m]?.[3]?.box || [100, 100];
@@ -1245,8 +1340,8 @@ var halfOf = (a) => {
 
 // js/art.js
 var C2 = 28;
-var U = C2 / 10;
-var INK = "#1b3038";
+var U2 = C2 / 10;
+var INK2 = "#1b3038";
 var GROUND = {
   grass: ["หญ้า", "#d5e0bd", "#9db07c"],
   forest: ["ป่า", "#b3c99f", "#6f8f62"],
@@ -1325,8 +1420,8 @@ var FPAT = {
   plain: [28, "#d5ded9", ""]
 };
 var EARTH = "#8a7c6b";
-var DEFS = `<defs><pattern id="earth" width="60" height="60" patternUnits="userSpaceOnUse"><rect width="60" height="60" fill="${EARTH}"/><g fill="#7b6d5d"><path d="M8 12l6-4 6 5-4 6-7-1zM38 40l8-3 5 6-6 6-7-3z"/><circle cx="42" cy="12" r="3"/><circle cx="14" cy="44" r="4"/><circle cx="28" cy="28" r="2"/></g><g fill="#9a8c7a"><circle cx="30" cy="8" r="1.6"/><circle cx="52" cy="26" r="2"/><circle cx="26" cy="50" r="1.6"/><circle cx="5" cy="30" r="1.6"/></g></pattern>${Object.entries(PAT).map(([k, s2]) => `<pattern id="g-${k}" width="${TILE}" height="${TILE}" patternUnits="userSpaceOnUse"><rect width="${TILE}" height="${TILE}" fill="${GROUND[k][1]}"/>${s2}</pattern>`).join("")}${Object.entries(FPAT).map(([k, [n, c, s2]]) => `<pattern id="f-${k}" width="${n}" height="${n}" patternUnits="userSpaceOnUse"><rect width="${n}" height="${n}" fill="${c}"/>${s2}</pattern>`).join("")}${TILE_DEFS}<pattern id="grid" width="${C2 * 5}" height="${C2 * 5}" patternUnits="userSpaceOnUse"><path d="${[1, 2, 3, 4].map((i) => `M${i * C2} 0V${C2 * 5}M0 ${i * C2}H${C2 * 5}`).join("")}" stroke="#b9c9c4" stroke-width=".6"/><path d="M0 0V${C2 * 5}M0 0H${C2 * 5}" stroke="#a5b8b2" stroke-width="1.4"/></pattern></defs>`;
-var o = `stroke="${INK}" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"`;
+var DEFS = `<defs><pattern id="earth" width="60" height="60" patternUnits="userSpaceOnUse"><rect width="60" height="60" fill="${EARTH}"/><g fill="#7b6d5d"><path d="M8 12l6-4 6 5-4 6-7-1zM38 40l8-3 5 6-6 6-7-3z"/><circle cx="42" cy="12" r="3"/><circle cx="14" cy="44" r="4"/><circle cx="28" cy="28" r="2"/></g><g fill="#9a8c7a"><circle cx="30" cy="8" r="1.6"/><circle cx="52" cy="26" r="2"/><circle cx="26" cy="50" r="1.6"/><circle cx="5" cy="30" r="1.6"/></g></pattern>${Object.entries(PAT).map(([k, s2]) => `<pattern id="g-${k}" width="${TILE}" height="${TILE}" patternUnits="userSpaceOnUse"><rect width="${TILE}" height="${TILE}" fill="${GROUND[k][1]}"/>${s2}</pattern>`).join("")}${Object.entries(FPAT).map(([k, [n, c, s2]]) => `<pattern id="f-${k}" width="${n}" height="${n}" patternUnits="userSpaceOnUse"><rect width="${n}" height="${n}" fill="${c}"/>${s2}</pattern>`).join("")}${TILE_DEFS}${ROOF_DEFS}<pattern id="grid" width="${C2 * 5}" height="${C2 * 5}" patternUnits="userSpaceOnUse"><path d="${[1, 2, 3, 4].map((i) => `M${i * C2} 0V${C2 * 5}M0 ${i * C2}H${C2 * 5}`).join("")}" stroke="#b9c9c4" stroke-width=".6"/><path d="M0 0V${C2 * 5}M0 0H${C2 * 5}" stroke="#a5b8b2" stroke-width="1.4"/></pattern></defs>`;
+var o = `stroke="${INK2}" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"`;
 var ell = (n) => Array.from({ length: n }, (_, i) => [0.5 + 0.5 * Math.cos(i * 2 * Math.PI / n), 0.5 + 0.5 * Math.sin(i * 2 * Math.PI / n)]);
 var bez = (a, b2, c, d, n = 10) => Array.from({ length: n + 1 }, (_, i) => {
   const t = i / n, u = 1 - t;
@@ -1349,31 +1444,31 @@ var GLASS = "#bfe5ef";
 var n2 = (v) => +v.toFixed(1);
 var bar = (x, y, w, h, f, x2 = "") => `<rect x="${n2(x)}" y="${n2(y)}" width="${n2(w)}" height="${n2(h)}" fill="${f}" ${x2}/>`;
 var T = C2 * 0.42;
-var edge = `stroke="${INK}" stroke-width="1.2"`;
-var gap = (L2, f = PLY) => bar(-L2 / 2, -T / 2, L2, T, f);
-var jamb = (L2) => `<path d="M${n2(-L2 / 2)} ${n2(-T / 2)}v${n2(T)}M${n2(L2 / 2)} ${n2(-T / 2)}v${n2(T)}" stroke="${INK}" stroke-width="2" stroke-linecap="square"/>`;
-var each = (L2, step, fn) => {
-  const n = Math.max(1, Math.round(L2 / step));
-  return Array.from({ length: n }, (_, i) => fn(-L2 / 2 + (i + 0.5) * L2 / n, L2 / n, i)).join("");
+var edge = `stroke="${INK2}" stroke-width="1.2"`;
+var gap = (L3, f = PLY) => bar(-L3 / 2, -T / 2, L3, T, f);
+var jamb = (L3) => `<path d="M${n2(-L3 / 2)} ${n2(-T / 2)}v${n2(T)}M${n2(L3 / 2)} ${n2(-T / 2)}v${n2(T)}" stroke="${INK2}" stroke-width="2" stroke-linecap="square"/>`;
+var each = (L3, step, fn) => {
+  const n = Math.max(1, Math.round(L3 / step));
+  return Array.from({ length: n }, (_, i) => fn(-L3 / 2 + (i + 0.5) * L3 / n, L3 / n, i)).join("");
 };
 var swing = (x, l, s2) => `<path d="M${n2(x)} 0V${n2(-l)}" stroke="${LEAF}" stroke-width="2.6" stroke-linecap="round"/><path d="M${n2(x)} ${n2(-l)}A${n2(l)} ${n2(l)} 0 0 ${s2 > 0 ? 1 : 0} ${n2(x + s2 * l)} 0" fill="none" stroke="${LEAF}" stroke-width="1" stroke-dasharray="3 2.5"/>`;
 var OPEN = {
-  door: ["ประตูเดี่ยว", "d", 10, (L2) => gap(L2) + jamb(L2) + swing(-L2 / 2 + 1, L2 - 2, 1)],
-  ddoor: ["ประตูคู่", "d", 20, (L2) => gap(L2) + jamb(L2) + swing(-L2 / 2 + 1, L2 / 2 - 1.5, 1) + swing(L2 / 2 - 1, L2 / 2 - 1.5, -1)],
-  slide: ["บานเลื่อน", "d", 20, (L2) => gap(L2) + jamb(L2) + bar(-L2 / 2 + 1, -3.6, L2 * 0.56, 3.2, LEAF, edge) + bar(L2 / 2 - 1 - L2 * 0.56, 0.4, L2 * 0.56, 3.2, LEAF, edge)],
-  arch: ["ช่องเปิด", "d", 10, (L2) => gap(L2) + jamb(L2) + `<path d="M${n2(-L2 / 2)} ${n2(-T / 2)}h${n2(L2)}M${n2(-L2 / 2)} ${n2(T / 2)}h${n2(L2)}" stroke="${INK}" stroke-width="1" stroke-dasharray="3 3"/>`],
-  gate: ["ประตูใหญ่", "d", 20, (L2) => gap(L2) + bar(-L2 / 2, -4, L2, 8, "#a8733c", edge) + each(L2, 7, (x, w, i) => i ? `<path d="M${n2(x - w / 2)} -4v8" stroke="#6b4522" stroke-width="1"/>` : "") + `<path d="M0 -4v8" stroke="${INK}" stroke-width="2"/>` + [-1, 1].map((s2) => bar(s2 * L2 / 2 - 4.5, -7.5, 9, 15, "#8d9796", edge)).join("")],
-  grate: ["ลูกกรงเหล็ก", "d", 10, (L2) => gap(L2) + jamb(L2) + `<path d="M${n2(-L2 / 2)} 0h${n2(L2)}" stroke="#64798a" stroke-width="2"/>` + each(L2, 5.6, (x) => `<circle cx="${n2(x)}" r="2" fill="#64798a" stroke="${INK}" stroke-width=".9"/>`)],
-  secret: ["ประตูลับ", "d", 10, (L2) => gap(L2, "#52666d") + `<path d="M${n2(-L2 / 2)} ${n2(-T / 2)}h${n2(L2)}M${n2(-L2 / 2)} ${n2(T / 2)}h${n2(L2)}" stroke="${INK}" stroke-width="1.4" stroke-dasharray="4 2.5"/><circle r="6.2" fill="${PLY}" ${edge}/><text y="3.4" font-size="9.5" font-weight="700" text-anchor="middle" fill="${INK}" font-family="sans-serif">S</text>`],
-  window: ["หน้าต่าง", "w", 10, (L2) => gap(L2) + bar(-L2 / 2, -3.6, L2, 7.2, GLASS, edge) + `<path d="M${n2(-L2 / 2)} 0h${n2(L2)}" stroke="${INK}" stroke-width="1"/>` + jamb(L2)],
-  shutter: ["บานเปิด", "w", 10, (L2) => gap(L2) + bar(-L2 / 2, -3.6, L2, 7.2, GLASS, edge) + jamb(L2) + `<path d="M${n2(-L2 / 2 + 1)} -3l${n2(-L2 * 0.12)} ${n2(-L2 * 0.36)}M${n2(L2 / 2 - 1)} -3l${n2(L2 * 0.12)} ${n2(-L2 * 0.36)}" stroke="${LEAF}" stroke-width="2.6" stroke-linecap="round"/>`],
-  bay: ["มุขยื่น", "w", 20, (L2) => {
-    const d = Math.min(12, L2 * 0.34), P2 = `M${n2(-L2 / 2)} 0L${n2(-L2 / 2 + d * 0.8)} ${n2(-d)}H${n2(L2 / 2 - d * 0.8)}L${n2(L2 / 2)} 0`;
-    return gap(L2) + `<path d="${P2}V${n2(T / 2)}H${n2(-L2 / 2)}Z" fill="${PLY}"/><path d="${P2}" fill="none" stroke="${INK}" stroke-width="5.4" stroke-linejoin="round"/><path d="${P2}" fill="none" stroke="${GLASS}" stroke-width="3" stroke-linejoin="round"/>` + jamb(L2);
+  door: ["ประตูเดี่ยว", "d", 10, (L3) => gap(L3) + jamb(L3) + swing(-L3 / 2 + 1, L3 - 2, 1)],
+  ddoor: ["ประตูคู่", "d", 20, (L3) => gap(L3) + jamb(L3) + swing(-L3 / 2 + 1, L3 / 2 - 1.5, 1) + swing(L3 / 2 - 1, L3 / 2 - 1.5, -1)],
+  slide: ["บานเลื่อน", "d", 20, (L3) => gap(L3) + jamb(L3) + bar(-L3 / 2 + 1, -3.6, L3 * 0.56, 3.2, LEAF, edge) + bar(L3 / 2 - 1 - L3 * 0.56, 0.4, L3 * 0.56, 3.2, LEAF, edge)],
+  arch: ["ช่องเปิด", "d", 10, (L3) => gap(L3) + jamb(L3) + `<path d="M${n2(-L3 / 2)} ${n2(-T / 2)}h${n2(L3)}M${n2(-L3 / 2)} ${n2(T / 2)}h${n2(L3)}" stroke="${INK2}" stroke-width="1" stroke-dasharray="3 3"/>`],
+  gate: ["ประตูใหญ่", "d", 20, (L3) => gap(L3) + bar(-L3 / 2, -4, L3, 8, "#a8733c", edge) + each(L3, 7, (x, w, i) => i ? `<path d="M${n2(x - w / 2)} -4v8" stroke="#6b4522" stroke-width="1"/>` : "") + `<path d="M0 -4v8" stroke="${INK2}" stroke-width="2"/>` + [-1, 1].map((s2) => bar(s2 * L3 / 2 - 4.5, -7.5, 9, 15, "#8d9796", edge)).join("")],
+  grate: ["ลูกกรงเหล็ก", "d", 10, (L3) => gap(L3) + jamb(L3) + `<path d="M${n2(-L3 / 2)} 0h${n2(L3)}" stroke="#64798a" stroke-width="2"/>` + each(L3, 5.6, (x) => `<circle cx="${n2(x)}" r="2" fill="#64798a" stroke="${INK2}" stroke-width=".9"/>`)],
+  secret: ["ประตูลับ", "d", 10, (L3) => gap(L3, "#52666d") + `<path d="M${n2(-L3 / 2)} ${n2(-T / 2)}h${n2(L3)}M${n2(-L3 / 2)} ${n2(T / 2)}h${n2(L3)}" stroke="${INK2}" stroke-width="1.4" stroke-dasharray="4 2.5"/><circle r="6.2" fill="${PLY}" ${edge}/><text y="3.4" font-size="9.5" font-weight="700" text-anchor="middle" fill="${INK2}" font-family="sans-serif">S</text>`],
+  window: ["หน้าต่าง", "w", 10, (L3) => gap(L3) + bar(-L3 / 2, -3.6, L3, 7.2, GLASS, edge) + `<path d="M${n2(-L3 / 2)} 0h${n2(L3)}" stroke="${INK2}" stroke-width="1"/>` + jamb(L3)],
+  shutter: ["บานเปิด", "w", 10, (L3) => gap(L3) + bar(-L3 / 2, -3.6, L3, 7.2, GLASS, edge) + jamb(L3) + `<path d="M${n2(-L3 / 2 + 1)} -3l${n2(-L3 * 0.12)} ${n2(-L3 * 0.36)}M${n2(L3 / 2 - 1)} -3l${n2(L3 * 0.12)} ${n2(-L3 * 0.36)}" stroke="${LEAF}" stroke-width="2.6" stroke-linecap="round"/>`],
+  bay: ["มุขยื่น", "w", 20, (L3) => {
+    const d = Math.min(12, L3 * 0.34), P2 = `M${n2(-L3 / 2)} 0L${n2(-L3 / 2 + d * 0.8)} ${n2(-d)}H${n2(L3 / 2 - d * 0.8)}L${n2(L3 / 2)} 0`;
+    return gap(L3) + `<path d="${P2}V${n2(T / 2)}H${n2(-L3 / 2)}Z" fill="${PLY}"/><path d="${P2}" fill="none" stroke="${INK2}" stroke-width="5.4" stroke-linejoin="round"/><path d="${P2}" fill="none" stroke="${GLASS}" stroke-width="3" stroke-linejoin="round"/>` + jamb(L3);
   }],
-  stained: ["กระจกสี", "w", 10, (L2) => gap(L2) + each(L2, 5.6, (x, w, i) => bar(x - w / 2, -3.8, w, 7.6, ["#d9747f", "#e8c35a", "#5fa9c9", "#7cb98a"][i % 4], `stroke="${INK}" stroke-width=".9"`)) + jamb(L2)],
-  port: ["ช่องกลม", "w", 10, (L2) => each(L2, C2, (x) => `<circle cx="${n2(x)}" r="7" fill="#b98328" ${edge}/><circle cx="${n2(x)}" r="4.4" fill="${GLASS}" ${edge}/>`)],
-  slit: ["ช่องยิงธนู", "w", 10, (L2) => each(L2, C2, (x) => `<path d="M${n2(x - 1.6)} ${n2(-T / 2)}h3.2L${n2(x + 6)} ${n2(T / 2)}h-12z" fill="${PLY}" ${edge}/>`)]
+  stained: ["กระจกสี", "w", 10, (L3) => gap(L3) + each(L3, 5.6, (x, w, i) => bar(x - w / 2, -3.8, w, 7.6, ["#d9747f", "#e8c35a", "#5fa9c9", "#7cb98a"][i % 4], `stroke="${INK2}" stroke-width=".9"`)) + jamb(L3)],
+  port: ["ช่องกลม", "w", 10, (L3) => each(L3, C2, (x) => `<circle cx="${n2(x)}" r="7" fill="#b98328" ${edge}/><circle cx="${n2(x)}" r="4.4" fill="${GLASS}" ${edge}/>`)],
+  slit: ["ช่องยิงธนู", "w", 10, (L3) => each(L3, C2, (x) => `<path d="M${n2(x - 1.6)} ${n2(-T / 2)}h3.2L${n2(x + 6)} ${n2(T / 2)}h-12z" fill="${PLY}" ${edge}/>`)]
 };
 var pairs = (p) => {
   const r = [];
@@ -1434,12 +1529,12 @@ var drawn = (doc, f) => !!((f.art || []).length || f.halls.length || f.stairs.le
 var nameOf = (r) => r.key ? roomName(r) : basicName(r);
 var toCrew = (hire) => String(hire || "").split(/[,\n]/).map((x) => x.trim()).filter(Boolean).slice(0, 14).map((name) => ({ id: nid(), name: name.slice(0, 60), role: "", note: "", img: "" }));
 function mention(refs, rooms, text, from = 0) {
-  const L2 = text.split("\n"), taken = new Set(Object.values(refs).flatMap((o2) => o2.l));
-  for (let i = from, head = -1; i < L2.length; i++) {
-    if (L2[i].startsWith("👻 **")) head = i;
-    else if (!L2[i].startsWith("- ")) head = -1;
+  const L3 = text.split("\n"), taken = new Set(Object.values(refs).flatMap((o2) => o2.l));
+  for (let i = from, head = -1; i < L3.length; i++) {
+    if (L3[i].startsWith("👻 **")) head = i;
+    else if (!L3[i].startsWith("- ")) head = -1;
     if (!taken.has(i)) {
-      for (const r of rooms) if (L2[i].includes(`**${nameOf(r)}**`)) {
+      for (const r of rooms) if (L3[i].includes(`**${nameOf(r)}**`)) {
         const o2 = refs[r.id] = refs[r.id] || { n: nameOf(r), l: [], t: 0, g: 0 };
         for (const k of [head, i]) if (k >= 0 && !o2.l.includes(k)) o2.l.push(k);
       }
@@ -1465,18 +1560,18 @@ var MAX_SNAPS = 60;
 var dayOf = (ts) => Math.floor((ts + 7 * 36e5) / 864e5);
 async function record(store, before, doc, now = Date.now()) {
   if (!store.snaps || shape(before) === shape(doc) || !hasPlan(doc) && !hasPlan(before)) return;
-  const L2 = await store.snaps(doc.id), put = (n3, ts, d) => store.putSnap(doc.id, n3, ts, metaOf(d), snapOf(d)), last = L2.at(-1);
+  const L3 = await store.snaps(doc.id), put = (n3, ts, d) => store.putSnap(doc.id, n3, ts, metaOf(d), snapOf(d)), last = L3.at(-1);
   let n = last ? last.n + 1 : 1;
-  if (!L2.length && hasPlan(before) && dayOf(before.updated) !== dayOf(now)) {
+  if (!L3.length && hasPlan(before) && dayOf(before.updated) !== dayOf(now)) {
     await put(n, before.updated, before);
     n++;
   }
   if (last && dayOf(last.ts) === dayOf(now)) n = last.n;
   await put(n, now, doc);
-  if (L2.length >= MAX_SNAPS && n !== last.n) {
+  if (L3.length >= MAX_SNAPS && n !== last.n) {
     let k = 1;
-    for (let i = 1; i < L2.length - 1; i++) if (L2[i + 1].ts - L2[i - 1].ts < L2[k + 1].ts - L2[k - 1].ts) k = i;
-    await store.dropSnap(doc.id, L2[k].n);
+    for (let i = 1; i < L3.length - 1; i++) if (L3[i + 1].ts - L3[i - 1].ts < L3[k + 1].ts - L3[k - 1].ts) k = i;
+    await store.dropSnap(doc.id, L3[k].n);
   }
 }
 
@@ -1515,9 +1610,9 @@ function roll(n) {
   while (a[0] >= top);
   return a[0] % n + 1;
 }
-var pick3 = (L2) => L2[die(L2.length) - 1];
+var pick3 = (L3) => L3[die(L3.length) - 1];
 var mineOf = (doc, mid) => doc.specials.filter((s2) => s2.o === mid);
-var has = (L2, ...keys) => L2.filter((s2) => keys.includes(s2.key));
+var has = (L3, ...keys) => L3.filter((s2) => keys.includes(s2.key));
 var HAUNTS = [
   [7, "curse", "Hireling ต้องคำสาป", "Hireling 1 ห้องต้องคำสาป งานของห้องนั้นใช้เวลา 2 เท่าจนกว่าจะแก้คำสาป"],
   [15, "roam", "วิญญาณเร่ร่อน", "ห้องที่ยังไม่ผีสิง 1 ห้องกลายเป็นห้องผีสิง"],
@@ -1572,19 +1667,19 @@ function enclosed(doc) {
   return true;
 }
 function attack(doc, mid) {
-  const L2 = mineOf(doc, mid), D = doc.defenders.filter((d) => d.n > 0), O2 = [];
+  const L3 = mineOf(doc, mid), D = doc.defenders.filter((d) => d.n > 0), O2 = [];
   if (!D.length) {
-    const s2 = pick3(L2);
+    const s2 = pick3(L3);
     s2.shut = 1;
     return ["ไม่มี Bastion Defender คอยรับมือ", `**${roomName(s2)}** เสียหาย ใช้ไม่ได้ใน Bastion turn ถัดไป แล้วซ่อมเสร็จเองโดยไม่เสียเงิน`];
   }
-  const wall = enclosed(doc) ? 2 : 0, men = has(L2, "war-room").reduce((n3, s2) => n3 + 2 + (s2.men || 0), 0), weird = D.filter((d) => /unspeakable/i.test(d.name)).reduce((n3, d) => n3 + d.n, 0);
-  const dice = Math.max(0, 3 - wall - men - weird), arm2 = has(L2, "armory").find((s2) => s2.stock), n = arm2 ? 8 : 6;
+  const wall = enclosed(doc) ? 2 : 0, men = has(L3, "war-room").reduce((n3, s2) => n3 + 2 + (s2.men || 0), 0), weird = D.filter((d) => /unspeakable/i.test(d.name)).reduce((n3, d) => n3 + d.n, 0);
+  const dice = Math.max(0, 3 - wall - men - weird), arm2 = has(L3, "armory").find((s2) => s2.stock), n = arm2 ? 8 : 6;
   const cut2 = [wall && "กำแพงล้อมรอบฐาน −2 ลูก", men && `นายทหาร −${men} ลูก`, weird && `สิ่งจาก Liminal Space −${weird} ลูก`].filter(Boolean);
   if (cut2.length) O2.push(cut2.join(", "));
   let r = Array.from({ length: dice }, () => die(n));
   O2.push(dice ? `ทอยเสีย Defender ${dice}d${n}${arm2 ? " (คลังของ Armory เต็ม)" : ""}: ${r.join(", ")}` : "ไม่ต้องทอยเสีย Defender");
-  const inf = has(L2, "infirmary")[0];
+  const inf = has(L3, "infirmary")[0];
   let again = inf ? inf.vast ? 4 : 2 : 0;
   if (again && r.includes(1)) {
     r = r.map((x) => x === 1 && again-- > 0 ? die(n) : x);
@@ -1608,11 +1703,11 @@ function attack(doc, mid) {
   return O2;
 }
 function resolve(doc, mid, me, kind, hit) {
-  const L2 = mineOf(doc, mid), free = L2.filter((s2) => !isHaunted(s2)), ask = (o2) => {
+  const L3 = mineOf(doc, mid), free = L3.filter((s2) => !isHaunted(s2)), ask = (o2) => {
     me.pend = [...me.pend || [], { id: nid(), ...o2 }].slice(-8);
   };
   if (kind === "curse") {
-    const s2 = pick3(L2);
+    const s2 = pick3(L3);
     s2.curse = 1;
     return [`Hireling ของ **${roomName(s2)}** ต้องคำสาป ออกจากห้องไม่ได้ และงานของห้องนี้ใช้เวลา 2 เท่าจนกว่าจะแก้คำสาป (เช่น Remove Curse)`];
   }
@@ -1623,13 +1718,13 @@ function resolve(doc, mid, me, kind, hit) {
     return [`**${roomName(s2)}** กลายเป็นห้องผีสิง`];
   }
   if (kind === "friend") {
-    const s2 = pick3(L2);
+    const s2 = pick3(L3);
     s2.ghost = 2;
     return [`วิญญาณใจดีเข้าสิง Hireling ของ **${roomName(s2)}** ถ้าห้องนี้ผลิตของหรือ GP จะได้ 2 เท่า นาน 14 วัน (2 turn)`];
   }
   if (kind === "closet") return ["เจอช่องลับขนาด 5 ฟุตในฐาน วาดเพิ่มในผังได้ 1 ช่อง ข้างในอาจมีบางอย่าง แล้วแต่ DM"];
   if (VOID[kind]) {
-    if (kind === "storm" && has(L2, "lightning-generator").length) return ["Lightning Generator ดูดสายฟ้าไว้ทั้งหมด ไม่มีผลอะไร"];
+    if (kind === "storm" && has(L3, "lightning-generator").length) return ["Lightning Generator ดูดสายฟ้าไว้ทั้งหมด ไม่มีผลอะไร"];
     return [`Order ${VOID[kind].join(" และ ")} ของ turn นี้ไม่มีผล`, hit.length ? `Order ที่เสียไป: ${hit.map((l) => `${roomName(l.s)} (${l.o.n})`).join(", ")} ไม่คิด GP ของ Order เหล่านี้` : "turn นี้ไม่มี Order ชนิดนั้น"];
   }
   if (kind === "dead") return ["อันเดธไร้สติกลุ่มหนึ่งเดินออกมาจากหมอกของ The Umbra เข้าโจมตีฐาน แล้วถูกปราบได้", ...attack(doc, mid)];
@@ -1640,13 +1735,13 @@ function resolve(doc, mid, me, kind, hit) {
   if (kind === "priest") {
     const n = die(6), top = `นักบวชคลุมหน้ามาถึงฐาน ทอยเต๋าได้ ${n}`;
     if (n % 2 === 0) {
-      const T3 = has(L2, "ancient-altar", "arcane-study", "cabinet-of-curiosities", "seance-parlor");
+      const T3 = has(L3, "ancient-altar", "arcane-study", "cabinet-of-curiosities", "seance-parlor");
       if (!T3.length) return [`${top} (เลขคู่): เป็นนักล่าแม่มด แต่ฐานไม่มีห้องที่เขาตามหา`, "ตามหนังสือจะเกิด Extraordinary Opportunity จากตาราง Bastion Events ซึ่งแคมเปญนี้ไม่ใช้ จึงไม่มีผล"];
       const s2 = pick3(T3);
       doc.specials = doc.specials.filter((x) => x !== s2);
       return [`${top} (เลขคู่): เป็นนักล่าแม่มด และทำลาย **${roomName(s2)}**`, `เลือก Special Facility ห้องอื่นมาแทนได้ที่แท็บห้อง (ห้ามเป็น ${ROOM[s2.key].name})`];
     }
-    const T2 = has(L2, "reliquary", "sacristy", "sanctuary", "sanctum"), H = L2.filter((s2) => isHaunted(s2) && !ROOM[s2.key].haunted);
+    const T2 = has(L3, "reliquary", "sacristy", "sanctuary", "sanctum"), H = L3.filter((s2) => isHaunted(s2) && !ROOM[s2.key].haunted);
     if (!T2.length || !H.length) return [`${top} (เลขคี่): เป็นนักไล่ผี`, T2.length ? "ไม่มีห้องที่ไล่ผีได้ เขาจึงเดินทางต่อ" : "แต่ฐานไม่มี Reliquary, Sacristy, Sanctuary หรือ Sanctum เขาจึงเดินทางต่อ"];
     ask({ t: "exorcist" });
     return [`${top} (เลขคี่): เป็นนักไล่ผี เสนอไล่ผีให้ 1 ห้อง`, "เลือกห้องได้ที่แท็บ Bastion turn"];
@@ -1657,7 +1752,7 @@ function resolve(doc, mid, me, kind, hit) {
       ask({ t: "warp" });
       return ["ทอย 1d4 ได้ 4: Special Facility 1 ห้องเปลี่ยนเป็นห้องอื่นที่มีคุณสมบัติ", "เลือกห้องได้ที่แท็บ Bastion turn"];
     }
-    const T2 = L2.filter((s3) => sizeOf(s3) !== "vast" && !ROOM[s3.key].noplan);
+    const T2 = L3.filter((s3) => sizeOf(s3) !== "vast" && !ROOM[s3.key].noplan);
     if (!T2.length) return [`ทอย 1d4 ได้ ${n}: ทุกห้องเป็น Vast อยู่แล้ว ไม่มีผล`];
     const s2 = pick3(T2);
     if (sizeOf(s2) === "roomy" && ROOM[s2.key].vast) s2.vast = true;
@@ -1783,7 +1878,7 @@ var flat = (o2) => JSON.stringify(o2, (k, v) => v && typeof v === "object" && !A
 var same = (a, b2) => a === b2 || JSON.stringify(a) === JSON.stringify(b2) || !!a && !!b2 && typeof a === "object" && typeof b2 === "object" && flat(a) === flat(b2);
 var partsOf = (d) => ({ floors: d.floors, basics: d.basics, specials: d.specials, walls: d.walls });
 var pick4 = (b2, m, t) => same(b2, m) ? t : m;
-var ids = (L2) => new Map((L2 || []).map((x) => [x.id, x]));
+var ids = (L3) => new Map((L3 || []).map((x) => [x.id, x]));
 var spot = (r) => [r.f, r.cells];
 function list(B2, M, T2, one = pick4, twin = (n) => n) {
   const b2 = ids(B2), m = ids(M), t = ids(T2), out = [];
@@ -1793,7 +1888,7 @@ function list(B2, M, T2, one = pick4, twin = (n) => n) {
     else if (!o2 || !same(o2, x)) out.push(x);
   }
   for (const x of M || []) if (!t.has(x.id) && !(b2.has(x.id) && same(b2.get(x.id), x))) out.push(x);
-  const seq = (L2) => (L2 || []).map((x) => x.id).join();
+  const seq = (L3) => (L3 || []).map((x) => x.id).join();
   if (seq(B2) === seq(T2) && seq(B2) !== seq(M)) {
     const at = new Map((M || []).map((x, i) => [x.id, i]));
     out.sort((p, q) => (at.get(p.id) ?? 1e9) - (at.get(q.id) ?? 1e9));
@@ -1815,9 +1910,9 @@ var set = (B2, M, T2) => {
 var cell2 = (c) => c.split(",", 2).join(",");
 var stairs = (B2, M, T2) => [...new Map(set(B2, M, T2).map((c) => [cell2(c), c])).values()];
 function land(B2, M, T2) {
-  const map = (L2) => {
+  const map = (L3) => {
     const o2 = /* @__PURE__ */ new Map();
-    for (const a of L2) for (const c of cellsOf(a)) o2.set((a.o ? 1 : 0) + "|" + c, a.m);
+    for (const a of L3) for (const c of cellsOf(a)) o2.set((a.o ? 1 : 0) + "|" + c, a.m);
     return o2;
   };
   if (same(B2, M)) return T2;
@@ -1858,14 +1953,14 @@ function merge(base, mine, theirs, mid) {
   if (!mid) return { doc: d, hit };
   for (const k of ["name", "place", "kind", "tagline", "story", "images"]) if (!same(B2[k], M[k])) d[k] = M[k];
   d.defenders = list(B2.defenders, M.defenders, d.defenders, fields);
-  const my = (L2) => L2.find((x) => x.id === mid), i = d.members.findIndex((x) => x.id === mid);
+  const my = (L3) => L3.find((x) => x.id === mid), i = d.members.findIndex((x) => x.id === mid);
   if (i >= 0 && my(B2.members) && my(M.members)) d.members[i] = fields(my(B2.members), my(M.members), d.members[i]);
   const gone = new Set(B2.log.filter((l) => l.o === mid && !M.log.some((x) => x.id === l.id)).map((l) => l.id));
   d.log = d.log.filter((l) => !gone.has(l.id));
   const was = ids(roomsOf(B2)), now = ids(roomsOf(M)), at = new Map(roomsOf(d).map((r) => [r.id, spot(r)])), mv = /* @__PURE__ */ new Set();
   for (const k of ["specials", "basics"]) {
-    const all2 = mid === "*", own = (L2) => L2.filter((r) => all2 || r.o === mid), rest = d[k].filter((r) => !all2 && r.o !== mid);
-    d[k] = [...rest, ...list(own(B2[k]), own(M[k]), own(d[k]).filter((r) => !was.has(r.id) || now.has(r.id)), fields, (n3, x) => all2 ? x : n3)];
+    const all2 = mid === "*", own2 = (L3) => L3.filter((r) => all2 || r.o === mid), rest = d[k].filter((r) => !all2 && r.o !== mid);
+    d[k] = [...rest, ...list(own2(B2[k]), own2(M[k]), own2(d[k]).filter((r) => !was.has(r.id) || now.has(r.id)), fields, (n3, x) => all2 ? x : n3)];
     const seq = theirs[k].map((r) => r.id), n = (r) => ((i2) => i2 < 0 ? 1e9 : i2)(seq.indexOf(r.id));
     d[k].sort((p, q) => n(p) - n(q));
   }
@@ -1916,7 +2011,7 @@ function merge(base, mine, theirs, mid) {
 
 // worker/live.js
 var cp2 = (o2) => JSON.parse(JSON.stringify(o2));
-var ids2 = (L2) => new Map(L2.map((x) => [x.id, x]));
+var ids2 = (L3) => new Map(L3.map((x) => [x.id, x]));
 var FEED = 30;
 var MAX_MSG = 15e5;
 function editDraft(X, off, draft, mid, p, dm) {
@@ -1928,7 +2023,7 @@ function editDraft(X, off, draft, mid, p, dm) {
   if (p.mine) {
     const taken = new Set(roomsOf(d).filter((r) => r.o !== mid).map((r) => r.id)), seen = /* @__PURE__ */ new Set();
     for (const [k, max] of [["specials", 8], ["basics", 60]]) {
-      const L2 = (Array.isArray(p.mine[k]) ? p.mine[k] : []).slice(0, max).filter((r) => r && X.isId(r.id) && !taken.has(r.id) && !seen.has(r.id) && seen.add(r.id)).map((r) => again(r, O2.get(r.id), () => {
+      const L3 = (Array.isArray(p.mine[k]) ? p.mine[k] : []).slice(0, max).filter((r) => r && X.isId(r.id) && !taken.has(r.id) && !seen.has(r.id) && seen.add(r.id)).map((r) => again(r, O2.get(r.id), () => {
         const was = O2.get(r.id), n = k === "specials" ? X.cleanSpecial(r, mid, was, dm) : X.cleanBasic(r, mid, was);
         if (!was) {
           delete n.born;
@@ -1937,7 +2032,7 @@ function editDraft(X, off, draft, mid, p, dm) {
         return n;
       }));
       const at = new Map(d[k].map((r, i) => [r.id, i]));
-      d[k] = [...d[k].filter((r) => r.o !== mid), ...L2].sort((a, b2) => (at.get(a.id) ?? 1e9) - (at.get(b2.id) ?? 1e9));
+      d[k] = [...d[k].filter((r) => r.o !== mid), ...L3].sort((a, b2) => (at.get(a.id) ?? 1e9) - (at.get(b2.id) ?? 1e9));
     }
     const by = {};
     for (const w of (Array.isArray(p.mine.walls) ? p.mine.walls : []).slice(0, 3e3)) if (w && X.isId(w.f)) (by[w.f] = by[w.f] || []).push(w.c);
@@ -2016,14 +2111,14 @@ function whatChanged(a, b2) {
       if (!o2 || same(o2, f)) continue;
       const n = kinds.size;
       if (!same(o2.stairs, f.stairs)) kinds.add("บันได");
-      else if (!same(o2.halls, f.halls)) kinds.add("ทางเดิน");
-      else if (!same(o2.ht, f.ht)) kinds.add("ลายพื้นทางเดิน");
+      else if (!same(o2.halls, f.halls)) kinds.add("พื้น");
+      else if (!same(o2.ht, f.ht)) kinds.add("ลายพื้น");
       const pa = ids2(o2.art || []), pb = ids2(f.art || []);
       for (const id of /* @__PURE__ */ new Set([...pa.keys(), ...pb.keys()])) {
         const x = pa.get(id), y = pb.get(id);
         if (same(x, y)) continue;
         const z = y || x;
-        kinds.add(z.k === "c" || z.k === "g" ? "พื้นที่" : isOpen(z) ? "ประตูหรือหน้าต่าง" : z.k === "s" ? "ของตกแต่ง" : z.k === "t" ? "ข้อความ" : "โครงสร้าง");
+        kinds.add(z.k === "r" ? "หลังคา" : z.k === "c" || z.k === "g" ? "ภูมิประเทศ" : isOpen(z) ? "ประตูหรือหน้าต่าง" : z.k === "s" ? "ของตกแต่ง" : z.k === "t" ? "ข้อความ" : "ผนัง");
       }
       if (!same(o2.fr, f.fr)) kinds.add("ขนาดแผ่นผัง");
       if (kinds.size > n) at = at || f.id;
@@ -2091,10 +2186,10 @@ var makeLive = (X) => class Live {
     return { t: "state", v, updated, d, ...x };
   }
   note(a, mid, c) {
-    const L2 = this.m.feed, l = L2.at(-1), now = Date.now();
+    const L3 = this.m.feed, l = L3.at(-1), now = Date.now();
     if (l && l.mid === mid && l.t === c.t && now - l.ts < 6e4) l.ts = now;
-    else L2.push({ mid, n: a.n, t: c.t, r: c.r, f: c.f, ts: now });
-    this.m.feed = L2.slice(-FEED);
+    else L3.push({ mid, n: a.n, t: c.t, r: c.r, f: c.f, ts: now });
+    this.m.feed = L3.slice(-FEED);
     return this.m.feed.at(-1);
   }
   async fetch(req) {
@@ -2245,21 +2340,22 @@ var GUIDE = [
 1. แท็บ **ผัง** เลือกโหมด **ห้อง** แล้วกด **จัดให้ทั้งหลัง**
 2. เลือกรูปแบบ: บ้าน คฤหาสน์ ปราสาท หอคอย ค่ายหรือหมู่บ้าน ฐานใต้ดิน ขบวนรถไฟ เรือใบ เรือกลไฟ เรือเหาะ
 3. กด **จัด** เว็บวางทุกห้องพร้อมทางเดิน บันได ประตู หน้าต่าง และของในห้อง ไม่ชอบก็กดซ้ำได้แบบใหม่
-4. โหมด **พื้นที่** กด **สุ่มให้** เพื่อวาดป่า แม่น้ำ ภูเขา หรือถนนรอบฐาน เริ่มจากลักษณะที่ดินของที่ตั้ง
+4. โหมด **ภูมิประเทศ** กด **สุ่มให้** เพื่อวาดป่า แม่น้ำ ภูเขา หรือถนนรอบฐาน เริ่มจากลักษณะที่ดินของที่ตั้ง
 -# จัดใหม่จะแทนห้องและของตกแต่งที่วางไว้เดิม กดเลิกทำเพื่อย้อนกลับได้
 
 **วาดเอง**
 - **ห้อง** กดวางให้เว็บหาที่ให้ หรือเลือกห้องแล้วลากบนผัง 1 ช่อง = 5 ฟุต ขนาดไม่เกินที่ห้องนั้นมีได้
+- **พื้น** ปูไม้ หิน พรม และอีกหลายลายได้ทุกที่ ไม่มีผนังติดมา พื้นนอกบ้านมองเห็นจากชั้นบนด้วย แตะ Basic Facility เพื่อเปลี่ยนลายพื้นห้อง
+- **ผนัง** ลากเอง หรือกด **ล้อมผนังรอบบ้านชั้นนี้**
 - **ประตู/หน้าต่าง** เลือกแบบและขนาดก่อน แล้วเลื่อนไปใกล้ผนัง จะดูดเข้าขอบเอง
-- **บันได/ทางเดิน** บันไดวางครั้งเดียวเชื่อมสองชั้น พื้นทางเดินเลือกลายได้ เช่น ไม้ หิน พรม
-- **ลายพื้นห้อง** แตะ Basic Facility ในผังแล้วเลือกลายที่แผงขวา
-- **โครงสร้าง, พื้นที่, ตกแต่ง** วาดผนัง ภูมิประเทศ และวางของได้อิสระ ฟรีทั้งหมด
-- **ของตกแต่ง** กว่า 200 ชิ้น ค้นชื่อได้ วางตรงไหนก็ได้ กด R เพื่อหมุน
+- **บันได** วางครั้งเดียวเชื่อมสองชั้น
+- **หลังคา** ลากคลุมเอง หรือกดให้เว็บคลุมทั้งชั้น มีหลังคากระจกด้วย ดูแบบโปร่ง ทึบ หรือซ่อนได้
+- **ของตกแต่ง** กว่า 230 ชิ้น ฟรีทั้งหมด ค้นชื่อได้ วางตรงไหนก็ได้ กด R เพื่อหมุน
 - เพิ่มชั้นบนหรือชั้นใต้ดินได้จากปุ่มข้างชื่อชั้น
 
-**กำแพงป้องกัน** อยู่ในโหมดบันได/ทางเดิน เป็นกำแพงตามกฎ ช่องละ 250 GP และ 10 วัน ผนังบ้านทั่วไปให้ใช้โหมดโครงสร้างซึ่งฟรี
+**กำแพงป้องกัน** อยู่ในโหมดผนัง เป็นกำแพงตามกฎ ช่องละ 250 GP และ 10 วัน ผนังบ้านทั่วไปในโหมดเดียวกันฟรี
 
-**ปุ่มช่วย** Ctrl+Z เลิกทำ / กด Space ค้างแล้วขยับเมาส์เพื่อเลื่อน / ล้อเมาส์หรือสองนิ้วเพื่อซูม / คลิกขวาเปิดเมนู / ลูกศรขยับสิ่งที่เลือก
+**ปุ่มช่วย** Ctrl+Z เลิกทำ / เลข 1-9 และ 0 เปลี่ยนโหมด / กด Space ค้างแล้วขยับเมาส์เพื่อเลื่อน / ล้อเมาส์หรือสองนิ้วเพื่อซูม / คลิกขวาเปิดเมนู / ลูกศรขยับสิ่งที่เลือก
 
 **อย่าลืมกดบันทึกจริง** ก่อนกด ทุกอย่างเป็นแค่ร่าง ถ้ามีค่าก่อสร้าง เว็บจะสรุป GP กับ DT ให้ดูก่อน แล้ว Tally โพสต์ลงโพสต์ของฐาน` },
   { t: "3️⃣ ทำ Bastion turn", b: `1 turn ใช้ 7 DT ทุกห้องสั่ง Order ได้ห้องละ 1 อย่าง ทำได้ทุกเมื่อที่มี DT
@@ -2424,19 +2520,19 @@ async function sync(store, env, id, files = null) {
   return !err;
 }
 async function postGuide(env, P2, tags) {
-  const L2 = [...GUIDE.map((g) => ({ embeds: [{ title: g.t, description: g.b, color: GOLD, ...g.img ? { image: { url: env.SITE_URL + g.img } } : {} }] })), { content: GUIDE_EXAMPLE }].map((x) => ({ ...x, allowed_mentions: { parse: [] } }));
-  for (let i = 0; i < L2.length; i++) {
+  const L3 = [...GUIDE.map((g) => ({ embeds: [{ title: g.t, description: g.b, color: GOLD, ...g.img ? { image: { url: env.SITE_URL + g.img } } : {} }] })), { content: GUIDE_EXAMPLE }].map((x) => ({ ...x, allowed_mentions: { parse: [] } }));
+  for (let i = 0; i < L3.length; i++) {
     if (P2.guide[i]) try {
-      await hook(env, "PATCH", "/messages/" + P2.guide[i], { thread_id: P2.thread }, L2[i]);
+      await hook(env, "PATCH", "/messages/" + P2.guide[i], { thread_id: P2.thread }, L3[i]);
       continue;
     } catch (e) {
       if (!e.gone || i) throw e;
       P2.thread = P2.msg = "";
       P2.guide = [];
     }
-    if (P2.thread) P2.guide[i] = (await hook(env, "POST", "", { wait: "true", thread_id: P2.thread }, L2[i])).id;
+    if (P2.thread) P2.guide[i] = (await hook(env, "POST", "", { wait: "true", thread_id: P2.thread }, L3[i])).id;
     else {
-      const r = await hook(env, "POST", "", { wait: "true" }, { ...L2[i], thread_name: GUIDE_TITLE, ...tags.length ? { applied_tags: tags } : {} });
+      const r = await hook(env, "POST", "", { wait: "true" }, { ...L3[i], thread_name: GUIDE_TITLE, ...tags.length ? { applied_tags: tags } : {} });
       P2.thread = r.channel_id;
       P2.guide[0] = r.id;
     }
@@ -2505,7 +2601,7 @@ var cleanBase = (b2) => ({
 });
 var dec = (v, a, b2) => Math.max(a, Math.min(b2, Math.round((Number(v) || 0) * 10) / 10));
 var word2 = (v) => /^[a-z]{1,16}$/.test(v) ? v : "";
-var cleanArt = (v) => arr(v, 800).filter(withId()).filter((a) => ["l", "g", "s", "t", "c"].includes(a.k)).map((a) => {
+var cleanArt = (v) => arr(v, 800).filter(withId()).filter((a) => ["l", "g", "s", "t", "c", "r"].includes(a.k)).map((a) => {
   if (a.k === "c") {
     const q = arr(a.p, 9e3), p2 = [];
     for (let i = 0; i + 2 < q.length; i += 3) {
@@ -2513,6 +2609,10 @@ var cleanArt = (v) => arr(v, 800).filter(withId()).filter((a) => ["l", "g", "s",
       p2.push(x, y, int(q[i + 2], 1, REACH2 - x + 1, 1));
     }
     return { id: a.id, k: "c", m: word2(a.m), p: p2, o: a.o ? 1 : 0 };
+  }
+  if (a.k === "r") {
+    const p2 = arr(a.p, 4).map((n) => int(n, -REACH2 * 10, REACH2 * 10, 0));
+    return isRoof(a) && p2.length === 4 && p2[2] !== p2[0] && p2[3] !== p2[1] ? { id: a.id, k: "r", m: a.m, y: a.y, r: [90, 180, 270].includes(a.r) ? a.r : 0, p: p2, ...a.a ? { a: 1 } : {} } : { p: [] };
   }
   const loose = a.k === "s" || a.k === "t", p = arr(a.p, loose ? 2 : 600).map((n) => loose ? dec(n, -REACH2 * 10, REACH2 * 10) : int(n, -REACH2 * 10, REACH2 * 10, 0));
   if (p.length % 2) p.pop();
@@ -2562,7 +2662,8 @@ var cleanFloors = (v) => {
     doors: [...new Set(arr(f.doors, 400).filter((d) => /^-?\d{1,3},-?\d{1,3},[nw]$/.test(d)))],
     art: cleanArt(f.art),
     ...f.b ? { b: 1 } : sheet(f.fr),
-    ...Array.isArray(f.ht) && f.ht.length ? { ht: cleanTiles(f.ht) } : {}
+    ...Array.isArray(f.ht) && f.ht.length ? { ht: cleanTiles(f.ht) } : {},
+    ...["all", "none"].includes(f.look) ? { look: f.look } : {}
   })).map((f) => trimTiles(f)).sort((a, b2) => (b2.b || 0) - (a.b || 0));
   if (out.length && out.every((f) => f.b)) bad("no_floor");
   if (JSON.stringify(out).length > 4e5) bad("too_big", 413);

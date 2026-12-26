@@ -61,8 +61,8 @@ export function whatChanged(a, b) {
   const w = b.walls.length - a.walls.length; if (w) out.push(`${w > 0 ? 'เพิ่ม' : 'ลบ'}กำแพงป้องกัน ${Math.abs(w)} ช่อง`);
   if (mv.length <= 3) {
     const kinds = new Set(); for (const f of fb.values()) {
-      const o = fa.get(f.id); if (!o || same(o, f)) continue; const n = kinds.size; if (!same(o.stairs, f.stairs)) kinds.add('บันได'); else if (!same(o.halls, f.halls)) kinds.add('ทางเดิน'); else if (!same(o.ht, f.ht)) kinds.add('ลายพื้นทางเดิน');
-      const pa = ids(o.art || []), pb = ids(f.art || []); for (const id of new Set([...pa.keys(), ...pb.keys()])) { const x = pa.get(id), y = pb.get(id); if (same(x, y)) continue; const z = y || x; kinds.add(z.k === 'c' || z.k === 'g' ? 'พื้นที่' : isOpen(z) ? 'ประตูหรือหน้าต่าง' : z.k === 's' ? 'ของตกแต่ง' : z.k === 't' ? 'ข้อความ' : 'โครงสร้าง'); }
+      const o = fa.get(f.id); if (!o || same(o, f)) continue; const n = kinds.size; if (!same(o.stairs, f.stairs)) kinds.add('บันได'); else if (!same(o.halls, f.halls)) kinds.add('พื้น'); else if (!same(o.ht, f.ht)) kinds.add('ลายพื้น');
+      const pa = ids(o.art || []), pb = ids(f.art || []); for (const id of new Set([...pa.keys(), ...pb.keys()])) { const x = pa.get(id), y = pb.get(id); if (same(x, y)) continue; const z = y || x; kinds.add(z.k === 'r' ? 'หลังคา' : z.k === 'c' || z.k === 'g' ? 'ภูมิประเทศ' : isOpen(z) ? 'ประตูหรือหน้าต่าง' : z.k === 's' ? 'ของตกแต่ง' : z.k === 't' ? 'ข้อความ' : 'ผนัง'); }
       if (!same(o.fr, f.fr)) kinds.add('ขนาดแผ่นผัง'); if (kinds.size > n) at = at || f.id;
     }
     if (kinds.size && !mv.length) out.push(`แก้${[...kinds].slice(0, 3).join(', ')}`);

@@ -1,5 +1,6 @@
 // ของตกแต่งบนผัง มองจากด้านบน วาดเองทั้งหมดในกรอบ -50..50 ด้านหลัง (ที่ชิดกำแพง) อยู่ด้านบน
 // ชื่อ → [ชื่อไทย, ขนาดปกติ (1/10 ช่อง), ภาพ, { p: โรยเป็นแนวและสุ่มมุม, flat: อยู่ใต้ของอื่น, box: [กว้าง, สูง] ที่แตะโดน }]
+import { roofSvg } from './roof.js';
 const K = '#2a2524', f1 = v => +v.toFixed(1), O = (w = 2.4) => `stroke="${K}" stroke-width="${w}" stroke-linejoin="round" stroke-linecap="round"`;
 const B = (x, y, w, h, c, r = 3, sw) => `<rect x="${f1(x)}" y="${f1(y)}" width="${f1(w)}" height="${f1(h)}" rx="${r}" fill="${c}" ${O(sw)}/>`, b = (x, y, w, h, c, r = 2, a = 1) => `<rect x="${f1(x)}" y="${f1(y)}" width="${f1(w)}" height="${f1(h)}" rx="${r}" fill="${c}"${a < 1 ? ` opacity="${a}"` : ''}/>`;
 const R = (r, c, x = 0, y = 0, sw) => `<circle cx="${f1(x)}" cy="${f1(y)}" r="${r}" fill="${c}" ${O(sw)}/>`, r_ = (r, c, x = 0, y = 0, a = 1) => `<circle cx="${f1(x)}" cy="${f1(y)}" r="${r}" fill="${c}"${a < 1 ? ` opacity="${a}"` : ''}/>`;
@@ -263,6 +264,25 @@ export const STAMPS = {
   rubble: ['เศษหิน', 11, [[-20, 8, 15, 1], [10, -14, 17, 2], [22, 16, 12, 3], [-10, -24, 9, 4], [0, 22, 11, 5], [-32, -12, 7, 6], [34, -8, 7, 7]].map(([x, y, r, q]) => G(`translate(${x} ${y})`, shR(r) + P(blob(6, r - 1, r * 0.13, 0, q), q % 2 ? ST.m : '#b4a99a', 2) + L(`M${f1(-r * 0.5)} ${f1(-r * 0.3)}L${f1(r * 0.1)} ${f1(-r * 0.5)}`, '#fff', 2, 0.5))).join(''), { p: 1 }],
 };
 /** หมวดในแผงเลือกของ */
+/* ---------- ของบนหลังคา ---------- */
+const slope = (m, y, x0, y0, x1, y1, r = 0) => roofSvg({ m, y, r, p: [x0, y0, x1, y1].map(v => v / 2.8) });
+const pane = (x, y, w, h) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="2" fill="#a9dcea" stroke="#33464d" stroke-width="3"/><path d="M${x + w * 0.2} ${y + h * 0.75}L${x + w * 0.75} ${y + h * 0.2}" stroke="#fff" stroke-width="3" opacity=".7"/>`;
+Object.assign(STAMPS, {
+  skylight: ['ช่องแสงหลังคา', 12, `<rect x="-46" y="-46" width="92" height="92" rx="5" fill="#8a6a48" stroke="#2a2524" stroke-width="3"/>${pane(-37, -37, 34, 34)}${pane(3, -37, 34, 34)}${pane(-37, 3, 34, 34)}${pane(3, 3, 34, 34)}`],
+  roofglass: ['หลังคากระจก', 40, slope('glass', 'gable', -48, -34, 48, 34), { box: [96, 68] }],
+  glassdome: ['โดมกระจก', 30, slope('glass', 'dome', -48, -48, 48, 48)],
+  spire: ['ยอดหอคอย', 30, slope('slate', 'cone', -48, -48, 48, 48)],
+  cupola: ['โดมทองแดง', 20, slope('copper', 'dome', -46, -46, 46, 46)],
+  dormer: ['หน้าต่างหลังคา', 14, `${slope('red', 'gable', -40, -46, 40, 34, 90)}<rect x="-34" y="32" width="68" height="13" fill="#efe3cb" stroke="#2a2524" stroke-width="2.4"/><rect x="-20" y="34" width="40" height="9" fill="#a9dcea" stroke="#33464d" stroke-width="2"/>`],
+  awning: ['กันสาดผ้าใบ', 20, `<rect x="-48" y="-24" width="96" height="44" fill="#f1e6cd"/>${[-48, -24, 0, 24].map(x => `<rect x="${x}" y="-24" width="12" height="44" fill="#b5533a"/>`).join('')}<path d="${Array.from({ length: 8 }, (_, i) => `M${-48 + i * 12} 20q6 10 12 0`).join('')}" fill="#d9c7a0" stroke="#7c3524" stroke-width="1.8"/><path d="M-48 -24H48V20M-48 -24V20" fill="none" stroke="#2a2524" stroke-width="2.6"/><path d="M-48 -21H48" stroke="#5f4226" stroke-width="6"/>`, { box: [96, 56] }],
+  stack: ['ปล่องไฟอิฐ', 10, `<rect x="-36" y="-36" width="72" height="72" fill="#a85a42" stroke="#2a2524" stroke-width="4"/><path d="M-36 -12H36M-36 12H36M-12 -36V-12M14 -12V12M-12 12V36M-24 -12V12" stroke="#d9b49c" stroke-width="3"/><rect x="-21" y="-21" width="42" height="42" rx="3" fill="#2f2a29" stroke="#6d3526" stroke-width="5"/><g fill="#eef1f0" opacity=".55"><circle cx="6" cy="-8" r="13"/><circle cx="20" cy="-24" r="16"/><circle cx="36" cy="-40" r="9"/></g>`],
+  flue: ['ปล่องเหล็ก', 8, '<circle r="34" fill="#75868f" stroke="#2a2524" stroke-width="4"/><circle r="23" fill="#343c40" stroke="#b9c7ce" stroke-width="4"/><g fill="#dfe5e6" opacity=".6"><circle cx="8" cy="-10" r="12"/><circle cx="24" cy="-28" r="15"/></g>'],
+  vane: ['กังหันบอกทิศลม', 10, '<path d="M0 -44V44M-44 0H44" stroke="#33464d" stroke-width="4"/><circle r="9" fill="#d9a441" stroke="#2a2524" stroke-width="3"/><path d="M-34 24L26 -20M26 -20l-17 3M26 -20l-6 16" stroke="#b98328" stroke-width="7" stroke-linecap="round" fill="none"/><path d="M-42 34l4 -16l12 14z" fill="#b98328" stroke="#2a2524" stroke-width="2"/>'],
+  roofhatch: ['ช่องขึ้นดาดฟ้า', 10, '<rect x="-42" y="-42" width="84" height="84" rx="4" fill="#8a5a2e" stroke="#2a2524" stroke-width="4"/><path d="M-42 -14H42M-42 14H42" stroke="#5f3d1d" stroke-width="3"/><path d="M-26 -42V-30M26 -42V-30" stroke="#33464d" stroke-width="9"/><circle cy="28" r="8" fill="none" stroke="#d9a441" stroke-width="5"/>'],
+  flagpole: ['ธงบนหลังคา', 14, '<path d="M-6 -34q18 -12 30 0t24 -2v30q-12 10 -24 2t-30 0z" fill="#a63a41" stroke="#2a2524" stroke-width="3"/><path d="M8 -26l4 9 9 1 -7 6 2 9 -8 -5 -8 5 2 -9 -7 -6 9 -1z" fill="#e0b45a"/><circle cx="-8" cy="0" r="9" fill="#d9a441" stroke="#2a2524" stroke-width="3"/><path d="M-8 0V-38" stroke="#5f4226" stroke-width="6" stroke-linecap="round"/>'],
+  roofgarden: ['แปลงดาดฟ้า', 20, `<rect x="-48" y="-24" width="96" height="48" rx="4" fill="#8a5a2e" stroke="#2a2524" stroke-width="3"/><rect x="-42" y="-18" width="84" height="36" fill="#5b4630"/>${[-32, -14, 5, 23, 36].map((x, i) => `<circle cx="${x}" cy="${i % 2 ? -5 : 5}" r="11" fill="${i % 2 ? '#6fa65b' : '#558b49'}" stroke="#35602f" stroke-width="1.8"/><circle cx="${x + 2}" cy="${i % 2 ? -7 : 3}" r="4" fill="${['#e8c35a', '#d9747f', '#efe6f2'][i % 3]}"/>`).join('')}`, { box: [96, 48] }],
+  watertank: ['ถังน้ำบนหลังคา', 14, '<circle r="44" fill="#8a5a2e" stroke="#2a2524" stroke-width="3"/><circle r="36" fill="#5fa9c9" stroke="#5f3d1d" stroke-width="4"/><path d="M-20 -8q10 -8 20 0t20 0M-16 12q8 -7 16 0t16 0" stroke="#d5eef5" stroke-width="3" fill="none"/><circle r="40" fill="none" stroke="#64798a" stroke-width="2.6"/>'],
+});
 export const DECOR = [
   ['เตาและไฟ', 'fireplace hearth stove oven brazier fire torch lamp candle candelabra chandelier lamppost sconce'],
   ['ที่นอนที่นั่ง', 'bed single canopy cradle hammock sofa armchair chair stool bench pew throne cushion bunk chaise ottoman sofacorner nightstand footlocker'],
@@ -272,10 +292,13 @@ export const DECOR = [
   ['แต่งห้อง', 'rug rugblue runner rugcircle pelt plant fern vase painting mirror clock piano harp globe books trophy banner screen statue curtain aquarium birdcage cat dog petbed coatrack easel lute drum gramophone dartboard board'],
   ['ช่างและเวท', 'workbench anvil forge grindstone loom alchemy orb circle altar lectern telescope crystal dummy target potions scrolls rune portal mannequin spinwheel press typewriter telegraph blackboard toolbox safe'],
   ['เครื่องกลและเรือ', 'gear gears boiler pipes coil console helm mast prop cannon cannonballs anchor boat ropecoil net hatch chimney valve lever crane lifering bell ballista telegraph'],
+  ['หลังคา', 'roofglass glassdome skylight awning dormer stack flue spire cupola vane roofhatch flagpole roofgarden watertank'],
   ['ธรรมชาติ', 'tree pine autumn blossom palm deadtree bush hedge flower bluebell mushroom rock stump log lily reeds crystal fruittree sunflower cactus pumpkin bamboo leaves'],
   ['สวนและลาน', 'flowerbed veggie well fountain pond birdbath parasol statue tent hay trough coop wagon sign scarecrow grave beehive arbor swing picnic steps wheelbarrow wateringcan clothesline horse doghouse lumber dog cat'],
   ['ใต้ดิน', 'stalag mushroom ore torch beam cart ladder bars coffin web bones chains sarcophagus cage goldpile ingots coal rubble trapdoor rune'],
 ];
+/** ของที่อยู่บนหลังคา ซ่อนและโปร่งไปพร้อมกับหลังคา */
+export const ROOFTOP = new Set(DECOR.find(d => d[0] === 'หลังคา')[1].split(' '));
 export const PLANTS = Object.keys(STAMPS).filter(k => STAMPS[k][3]?.p);
 export const isFlat = k => !!STAMPS[k]?.[3]?.flat;
 /** ครึ่งความกว้างและครึ่งความสูงที่แตะโดน หน่วยเดียวกับ w */
