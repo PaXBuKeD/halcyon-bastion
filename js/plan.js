@@ -189,10 +189,10 @@ export async function planPng(doc, roof = 'see') {
   }
   const W = Math.max(...imgs.map(i => i[1].width), 480) + 48, H = 76 + imgs.reduce((s, i) => s + i[1].height + 56, 0);
   const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
-  const g = cv.getContext('2d'); g.fillStyle = '#10212a'; g.fillRect(0, 0, W, H);
-  g.fillStyle = '#e0a94a'; g.font = '30px Chonburi, serif'; g.fillText(doc.name, 24, 48, W - 48);
+  const g = cv.getContext('2d'); g.fillStyle = '#15100c'; g.fillRect(0, 0, W, H);
+  g.fillStyle = '#e8893a'; g.font = '30px Chonburi, serif'; g.fillText(doc.name, 24, 48, W - 48);
   let y = 76;
-  for (const [f, img] of imgs) { g.fillStyle = '#eaf1ee'; g.font = '600 18px "IBM Plex Sans Thai", sans-serif'; g.fillText(f.name, 24, y + 20); g.drawImage(img, 24, y + 32); y += img.height + 56; }
+  for (const [f, img] of imgs) { g.fillStyle = '#f3e9d9'; g.font = '600 18px "IBM Plex Sans Thai", sans-serif'; g.fillText(f.name, 24, y + 20); g.drawImage(img, 24, y + 32); y += img.height + 56; }
   return new Promise(r => cv.toBlob(r, 'image/png'));
 }
 /** ภาพ PNG แยกชั้นสำหรับหัวโพสต์ใน Discord: ชั้นพื้นดินก่อน สูงสุด 6 ชั้น */
