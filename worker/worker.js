@@ -96,7 +96,7 @@ const cleanCrew = v => arr(v, 20).filter(withId()).map(c => ({ id: c.id, name: s
 const cleanMember = m => ({ folk: cleanCrew(m.folk), cid: str(m.cid, 22), char: str(m.char, 60).trim() || bad('no_char'), level: int(m.level, 1, 20, 5) });
 const cleanBasic = (r, o, old) => ({
   born: old ? old.born || 0 : Date.now(), // วันที่สร้าง (0 = ไม่รู้)
-  id: r.id, o, type: str(r.type, 20), name: str(r.name, 60), size: SIZES[r.size] ? r.size : 'cramped', free: SIZES[r.free] ? r.free : '',
+  id: r.id, o, type: str(r.type, 20), name: str(r.name, 60), size: has(SIZES, r.size) ? r.size : 'cramped', free: ['cramped', 'roomy'].includes(r.free) ? r.free : '',
   note: str(r.note, 600), f: isId(r.f) ? r.f : '', cells: cells(r.cells, SIZES[r.size] || 4), ...(isTile(r.tx) ? { tx: r.tx } : {}),
 });
 const has = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
@@ -237,6 +237,7 @@ function playTurn(doc, before, m, tid, plan, say, past) {
  * store: list() get(id) insert(doc) update(doc, ver) → bool remove(id)
  */
 async function api(store, user, method, path, body = {}) {
+  for (const k of ['base', 'mine', 'member', 'revs']) if (k in body && (!body[k] || typeof body[k] !== 'object')) delete body[k];
   const parts = path.split('/').filter(Boolean);
   if (parts[0] === 'me') return { user: user ? { name: user.name, avatar: user.avatar, dm: !!user.dm } : null };
   if (parts[0] === 'chars' && method === 'GET') return { list: await store.chars((user || bad('login', 401)).uid) };

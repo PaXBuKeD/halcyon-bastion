@@ -33,7 +33,7 @@ async function copy(t) {
 }
 const dlg = html => { const d = $('#dlg'); d.innerHTML = html; if (!d.open) d.showModal(); d.scrollTop = 0; };
 const close = () => $('#dlg').close();
-const run = async fn => { if (S.busy) return; S.busy = true; try { await fn(); } catch (e) { if (!e.code) console.error(e); toast(e.message, true); } finally { S.busy = false; } };
+const run = async fn => { if (S.busy) return; S.busy = true; try { await fn(); } catch (e) { if (!e.code) console.error(e); if (e.code === 'login' && S.user) { S.user = null; drawTop(); toast('หมดเวลาเข้าสู่ระบบแล้ว กดเข้าสู่ระบบใหม่ที่มุมขวาบน', true); } else toast(e.message, true); } finally { S.busy = false; } };
 const tag = k => (k ? `<span class="k" style="--k:${KIND[k]}">${k}</span>` : '');
 const btn = (act, t, cls = '', x = '') => `<button type="button" class="${cls}" data-act="${act}" ${x}>${t}</button>`;
 const field = (l, inner, hint = '') => `<label class="f"><span>${l}</span>${inner}${hint ? `<small>${hint}</small>` : ''}</label>`;
@@ -236,6 +236,7 @@ function drawBase() {
     <nav class="tabs" role="tablist">${(me() ? [...TABS, SET] : TABS).map(([k, t]) => `<button role="tab" aria-selected="${S.tab === k}" data-act="tab" data-v="${k}">${t}</button>`).join('')}</nav>
     <div id="team" aria-live="off"></div>
     <div id="tab">${{ home: tabHome, plan: tabPlan, rooms: tabRooms, crew: tabCrew, turn: tabTurn, log: tabLog, set: tabSet }[S.tab === 'set' && !me() ? (S.tab = 'home') : S.tab]()}</div>`;
+  { const n = $('.tabs'), t = n.querySelector('[aria-selected=true]'); if (t && t.offsetLeft + t.offsetWidth > n.offsetLeft + n.clientWidth) n.scrollLeft = t.offsetLeft - n.offsetLeft - 40; } // จอแคบ: แท็บที่เปิดอยู่ต้องมองเห็น
   drawTeam(); tie.here({ tab: S.tab, f: S.floor, tool: S.tool, sel: S.tab === 'plan' ? S.sel : '' });
   if (S.tab === 'plan') ed.wire(); else ed.leave();
   if (S.tab === 'home') view.wire(); else view.leave();
@@ -486,14 +487,15 @@ function draw() {
   if (h.startsWith('#/rooms')) drawRooms(); else if (h.startsWith('#/help')) drawHelp(); else if (h.startsWith('#/b/')) { if (S.d) drawBase(); } else if (S.list) drawList();
   drawBar();
 }
+let nav = 0; // เปิดหน้าอื่นก่อนหน้าเดิมโหลดเสร็จ ผลที่มาช้าต้องไม่ทับหน้าใหม่
 async function route() {
-  const [, p, id, code] = (location.hash || '#/').split('/');
+  const [, p, id, code] = (location.hash || '#/').split('/'), my = ++nav;
   if (p !== 'b') { tie.leave(); ed.leave(); view.leave(); S.doc = S.d = null; S.as = ''; S.plan = []; }
   drawTop(); $('#dlg').open && close();
   try {
-    if (p === 'b' && id) { if (S.doc?.id !== id) { S.tab = 'home'; S.sel = ''; S.as = ''; S.plan = []; S.doc = S.d = null; setDoc((await call('GET', '/bastions/' + id)).doc); document.title = S.doc.name + ' · Halcyon Bastion'; scrollTo(0, 0); if (S.user && (S.doc.me || S.user.dm)) tie.join(id); else tie.leave(); } } else if (p === 'join') { await join(id, code); S.list = S.list || (await call('GET', '/bastions')).list; } else if (p === 'help') { document.title = 'วิธีใช้ · Halcyon Bastion'; scrollTo(0, 0); } else if (p !== 'rooms') { S.list = (await call('GET', '/bastions')).list; document.title = 'Halcyon Bastion'; }
+    if (p === 'b' && id) { if (S.doc?.id !== id) { S.tab = 'home'; S.sel = ''; S.as = ''; S.plan = []; S.doc = S.d = null; tie.leave(); ed.leave(); view.leave(); $('#app').innerHTML = '<p class="load">กำลังเปิดแบบแปลน…</p>'; const { doc } = await call('GET', '/bastions/' + id); if (my !== nav) return; setDoc(doc); document.title = S.doc.name + ' · Halcyon Bastion'; scrollTo(0, 0); if (S.user && (S.doc.me || S.user.dm)) tie.join(id); else tie.leave(); } } else if (p === 'join') { await join(id, code); const l = S.list || (await call('GET', '/bastions')).list; if (my !== nav) return; S.list = l; } else if (p === 'help') { document.title = 'วิธีใช้ · Halcyon Bastion'; scrollTo(0, 0); } else if (p === 'rooms') document.title = 'ห้องพิเศษ · Halcyon Bastion'; else { const l = (await call('GET', '/bastions')).list; if (my !== nav) return; S.list = l; document.title = 'Halcyon Bastion'; }
     draw();
-  } catch (e) { $('#app').innerHTML = `<div class="empty"><h2>${esc(e.message)}</h2><p><a href="#/">กลับไปดูฐานทั้งหมด</a></p></div>`; drawBar(); }
+  } catch (e) { if (my !== nav) return; document.title = 'Halcyon Bastion'; $('#app').innerHTML = `<div class="empty"><h2>${esc(e.message)}</h2><p><a href="#/">กลับไปดูฐานทั้งหมด</a></p></div>`; drawBar(); }
 }
 async function join(id, code) {
   if (!S.user) return needLogin();
@@ -623,7 +625,6 @@ addEventListener('beforeunload', e => { if (S.d && unsafe()) e.preventDefault();
 
 (async () => {
   const err = takeLogin();
-  try { S.user = (await call('GET', '/me')).user; } catch (e) { toast(e.message, true); }
-  if (!DEMO && !S.user) store.del('hb_token');
+  try { S.user = (await call('GET', '/me')).user; if (!DEMO && !S.user) store.del('hb_token'); } catch (e) { toast(e.message, true); } // เน็ตหลุดไม่ใช่หมดเวลา เก็บการเข้าสู่ระบบไว้
   await route(); if (err) toast(err, true);
 })();

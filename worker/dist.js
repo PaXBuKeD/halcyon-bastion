@@ -2742,8 +2742,8 @@ var cleanBasic = (r, o2, old) => ({
   o: o2,
   type: str(r.type, 20),
   name: str(r.name, 60),
-  size: SIZES[r.size] ? r.size : "cramped",
-  free: SIZES[r.free] ? r.free : "",
+  size: has2(SIZES, r.size) ? r.size : "cramped",
+  free: ["cramped", "roomy"].includes(r.free) ? r.free : "",
   note: str(r.note, 600),
   f: isId(r.f) ? r.f : "",
   cells: cells(r.cells, SIZES[r.size] || 4),
@@ -2925,6 +2925,7 @@ function playTurn2(doc, before, m, tid, plan, say2, past) {
   bump(doc, before);
 }
 async function api(store, user, method, path2, body = {}) {
+  for (const k of ["base", "mine", "member", "revs"]) if (k in body && (!body[k] || typeof body[k] !== "object")) delete body[k];
   const parts = path2.split("/").filter(Boolean);
   if (parts[0] === "me") return { user: user ? { name: user.name, avatar: user.avatar, dm: !!user.dm } : null };
   if (parts[0] === "chars" && method === "GET") return { list: await store.chars((user || bad("login", 401)).uid) };
