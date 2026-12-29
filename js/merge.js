@@ -49,7 +49,7 @@ function floors(B, M, T) {
 /** → { doc, hit } hit = ชื่อห้องที่เราวางชนกับของเพื่อน จึงกลับไปที่เดิมหรือถูกเก็บ */
 /** mid = '*' คือรวมในนามทุกคน (ใช้ตอนปรับร่างตามฐานจริง) */
 export function merge(base, mine, theirs, mid) {
-  const d = cp(theirs), B = cp(base), M = cp(mine), hit = []; if (!mid) return { doc: d, hit };
+  const d = cp(theirs), B = cp(base), M = cp(mine), hit = []; if (!mid || (mid !== '*' && !d.members.some(x => x.id === mid))) return { doc: d, hit }; // ไม่ได้อยู่ในฐานแล้ว ไม่มีอะไรให้รวม
   for (const k of ['name', 'place', 'kind', 'tagline', 'story', 'images']) if (!same(B[k], M[k])) d[k] = M[k];
   d.defenders = list(B.defenders, M.defenders, d.defenders, fields);
   const my = L => L.find(x => x.id === mid), i = d.members.findIndex(x => x.id === mid); if (i >= 0 && my(B.members) && my(M.members)) d.members[i] = fields(my(B.members), my(M.members), d.members[i]);

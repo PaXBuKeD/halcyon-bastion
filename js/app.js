@@ -41,7 +41,7 @@ const bind = (c, id, k) => `data-b="${c}|${id}|${k}"`;
 const opts = (list, v) => list.map(([a, b]) => `<option value="${esc(a)}"${String(a) === String(v) ? ' selected' : ''}>${esc(b)}</option>`).join('');
 
 /* ---------- สิทธิ์และการบันทึก ---------- */
-const me = () => S.as || (S.doc && S.doc.me) || '';
+const me = () => (S.as && S.doc?.members.some(m => m.id === S.as) ? S.as : '') || (S.doc && S.doc.me) || '';
 const isFounder = () => !!me() && (S.doc.founder === me() || (S.user && S.user.dm));
 const mine = (d, m) => ({
   member: d.members.find(x => x.id === m), basics: d.basics.filter(r => r.o === m), specials: d.specials.filter(r => r.o === m), walls: d.walls.filter(r => r.o === m), log: d.log.filter(r => r.o === m),
@@ -61,7 +61,7 @@ function changed(d = S.d) {
 const unsafe = () => (!S.d ? 0 : tie.on && tie.synced() ? changed({ ...S.d, ...partsOf(S.doc) }).length : changed().length);
 /** ฐานจริงเปลี่ยนจาก turn หรือสมาชิก ร่างที่ยังไม่บันทึกอยู่ครบ */
 function fresh(doc, sent) {
-  if (!tie.on || !S.d) return sent && !same(S.d, sent) ? adopt(doc, sent) : setDoc(doc); upgrade(doc); const p = partsOf(S.d);
+  if (!tie.on || !S.d) return sent && !same(S.d, sent) ? adopt(doc, sent) : setDoc(doc); upgrade(doc); const p = partsOf(S.d), left = r => doc.members.some(m => m.id === r.o); for (const k of ['basics', 'specials', 'walls']) p[k] = p[k].filter(left);
   S.d = merge({ ...(sent || S.doc), ...p }, S.d, { ...doc, ...p }, me()).doc; S.doc = doc;
 }
 function setDoc(doc) { ed.reset(); upgrade(doc); S.doc = doc; S.d = cp(doc); if (!doc.floors.some(f => f.id === S.floor)) S.floor = groundOf(doc).id; }
@@ -398,7 +398,7 @@ const color = m => COLORS[Math.max(0, S.doc?.members.findIndex(x => x.id === m) 
 const typing = () => { const a = document.activeElement; return !!a?.closest('#app') && (a.tagName === 'TEXTAREA' || (a.tagName === 'INPUT' && !['checkbox', 'radio'].includes(a.type))); };
 const tie = makeLive({
   S, me: () => me(), dragging: () => ed.busy(), busy: () => ed.busy() || typing(), rebase: (a, b) => ed.rebase(a, b),
-  redraw: () => { if (!S.d.floors.some(f => f.id === S.floor)) S.floor = groundOf(S.d).id; re(); }, official: async () => (await call('GET', '/bastions/' + S.doc.id)).doc,
+  redraw: () => { if (S.as && !S.doc.members.some(m => m.id === S.as)) { S.as = ''; S.plan = []; if ($('#dlg').open) close(); toast('คนที่คุณแก้แทนอยู่ออกจากฐานนี้แล้ว', true); } if (!S.d.floors.some(f => f.id === S.floor)) S.floor = groundOf(S.d).id; re(); }, official: async () => (await call('GET', '/bastions/' + S.doc.id)).doc,
   trouble: (code, hit) => toast(hit ? clashText(hit) : `ร่างนี้ยังส่งให้เพื่อนไม่ได้: ${new ApiError(code).message}`, true),
   gone: () => { S.doc = S.d = null; tie.leave(); toast('ฐานนี้ถูกลบแล้ว', true); location.hash = '#/'; }, out: () => { const id = S.doc?.id; setTimeout(() => S.doc?.id === id && !S.busy && call('GET', '/bastions/' + id).then(r => outside(r.doc)).catch(() => {}), 800); }, info: only => { if (!S.d) return; ed.drawPeers(); drawTeam(); if (!only) drawBar(); },
 });

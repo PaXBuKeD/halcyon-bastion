@@ -2006,7 +2006,7 @@ function floors(B2, M, T2) {
 }
 function merge(base, mine, theirs, mid) {
   const d = cp(theirs), B2 = cp(base), M = cp(mine), hit = [];
-  if (!mid) return { doc: d, hit };
+  if (!mid || mid !== "*" && !d.members.some((x) => x.id === mid)) return { doc: d, hit };
   for (const k of ["name", "place", "kind", "tagline", "story", "images"]) if (!same(B2[k], M[k])) d[k] = M[k];
   d.defenders = list(B2.defenders, M.defenders, d.defenders, fields);
   const my = (L3) => L3.find((x) => x.id === mid), i = d.members.findIndex((x) => x.id === mid);
