@@ -101,7 +101,11 @@ async function push(extra = {}, tries = 0) {
     return push(extra, tries + 1);
   }
 }
+/** ลิงก์ภาพที่เซิร์ฟเวอร์รับ (ตรงกับ url() ใน worker.js) */
+const okImg = v => { try { return /^https:\/\/[^\s"'<>\\]+$/.test(String(v).trim()) && new URL(String(v).trim()).hostname.includes('.'); } catch { return false; } };
 function askSave() {
+  const wrong = isFounder() ? S.d.images.findIndex(i => i.url.trim() && !okImg(i.url)) : -1;
+  if (wrong >= 0) { S.tab = 'set'; re(); document.querySelector(`[data-img="${wrong}|url"]`)?.focus(); return toast(`ลิงก์ภาพที่ ${wrong + 1} ใช้ไม่ได้ ต้องเป็นลิงก์ที่ขึ้นต้นด้วย https:// แก้หรือลบก่อนบันทึก`, true); }
   const c = cost();
   const badOnes = R.problems(S.d, me()).filter(p => p.bad);
   if (!c.items.length && !badOnes.length) return save();
@@ -260,7 +264,7 @@ function todo() {
 function tabHome() {
   const d = S.d, url = /^https:/.test(d.thread) ? d.thread : '';
   return `<div class="cols"><div>
-    ${d.images.some(i => i.url) ? `<div class="gal">${d.images.filter(i => i.url).map(i => `<figure><img src="${esc(i.url)}" alt="${esc(i.cap)}" loading="lazy" referrerpolicy="no-referrer">${i.cap ? `<figcaption>${esc(i.cap)}</figcaption>` : ''}</figure>`).join('')}</div>` : ''}
+    ${d.images.some(i => okImg(i.url)) ? `<div class="gal">${d.images.filter(i => okImg(i.url)).map(i => `<figure><img src="${esc(i.url)}" alt="${esc(i.cap)}" loading="lazy" referrerpolicy="no-referrer">${i.cap ? `<figcaption>${esc(i.cap)}</figcaption>` : ''}</figure>`).join('')}</div>` : ''}
     ${front(d) ? `${view.html()}<p class="foot">ลากหรือกด Space ค้างแล้วขยับเมาส์เพื่อเลื่อน · ล้อเมาส์หรือสองนิ้วเพื่อซูม · หน้านี้ดูอย่างเดียว ไม่แก้ผัง ${btn('tab', 'ดูการเติบโตของฐาน', 'ghost sm', 'data-v="log"')}</p>` : `<p class="empty">ยังไม่ได้วาดผัง ${me() ? btn('tab', 'ไปวาดผัง', 'sm', 'data-v="plan"') : ''}</p>`}
     ${d.story ? `<div class="story">${esc(d.story)}</div>` : ''}
     </div><aside>${me() ? todo() : ''}
@@ -339,7 +343,7 @@ function dlgCrew(v) {
   const [room, id] = v.split('|'), c = crewOf(room).find(x => x.id === id) || { name: '', role: '', note: '', img: '' }, s = room && findRoom(room);
   dlg(`<form data-act="crew" data-v="${esc(v)}"><h2>${id ? 'แก้ข้อมูล' : room ? 'ตั้งชื่อ Hireling' : 'เพิ่มคนในฐาน'}</h2><p class="mut">${s ? esc(R.roomName(s)) : 'คนอื่นในฐาน'}</p>
     <div class="two">${field('ชื่อ', `<input name="name" maxlength="60" required value="${esc(c.name)}" autofocus>`)}${field('หน้าที่', `<input name="role" maxlength="60" value="${esc(c.role)}" placeholder="${s ? 'เช่น หัวหน้าช่าง' : 'เช่น แขกประจำ'}">`)}</div>
-    ${field('เรื่องราวหรือนิสัย', `<textarea name="note" rows="3" maxlength="400">${esc(c.note)}</textarea>`)}${field('ลิงก์รูป', `<input name="img" type="url" value="${esc(c.img)}" placeholder="https://…">`, 'ไม่ใส่ก็ได้ ลิงก์รูปจาก Discord หมดอายุเอง')}
+    ${field('เรื่องราวหรือนิสัย', `<textarea name="note" rows="3" maxlength="400">${esc(c.note)}</textarea>`)}${field('ลิงก์รูป', `<input name="img" type="url" pattern="https://.+[.].+" title="ลิงก์ต้องขึ้นต้นด้วย https://" value="${esc(c.img)}" placeholder="https://…">`, 'ไม่ใส่ก็ได้ ลิงก์รูปจาก Discord หมดอายุเอง')}
     <div class="row end">${id ? btn('crew-del', s ? 'เอาชื่อนี้ออก' : 'ลบ', 'ghost danger', `data-v="${esc(v)}"`) : ''}${btn('close', 'ยกเลิก', 'ghost')}<button class="main">ตกลง</button></div></form>`);
 }
 /** สถานะที่ค้างจากเหตุการณ์ผีสิงหรือ Order */
@@ -608,7 +612,8 @@ document.addEventListener('submit', e => {
 });
 function edit(e, done) {
   const t = e.target, D = t.dataset;
-  if (D.b) { const [c, id, k] = D.b.split('|'), o = c ? S.d[c].find(x => x.id === id) : S.d; let v = t.value; if ('n' in D) { v = Math.floor(+v || 0); if (done) v = Math.min(+t.max, Math.max(+t.min, v)); } o[k] = v; } else if (D.img) { const [i, k] = D.img.split('|'); S.d.images[i][k] = t.value; } else if (D.opt) { const [id, i] = D.opt.split('|'), s = findRoom(id); while (s.opt.length <= +i) s.opt.push(''); s.opt[i] = t.value; } else if (D.o) { const [id, k] = D.o.split('|'); S.plan.find(p => p.id === id).v[k] = t.type === 'checkbox' ? t.checked : t.value; } else if (D.s) {
+  if ((D.b || D.img || D.opt) && !S.d) return;
+  if (D.b) { const [c, id, k] = D.b.split('|'), o = c ? S.d[c].find(x => x.id === id) : S.d; if (!o) return; let v = t.value; if ('n' in D) { v = Math.floor(+v || 0); if (done) v = Math.min(+t.max, Math.max(+t.min, v)); } o[k] = v; } else if (D.img) { const [i, k] = D.img.split('|'); if (!S.d.images[i]) return; S.d.images[i][k] = t.value; } else if (D.opt) { const [id, i] = D.opt.split('|'), s = findRoom(id); if (!s) return; while (s.opt.length <= +i) s.opt.push(''); s.opt[i] = t.value; } else if (D.o) { const [id, k] = D.o.split('|'), l = S.plan.find(p => p.id === id); if (!l) return; l.v[k] = t.type === 'checkbox' ? t.checked : t.value; } else if (D.s) {
     S[D.s] = t.value;
     if ('live' in D) { const p = t.selectionStart; $('#dlg').open ? dlgPick() : draw(); const n = document.querySelector(`${$('#dlg').open ? '#dlg ' : ''}[data-s="${D.s}"]`); n?.focus(); if (t.type === 'search') n.setSelectionRange(p, p); return; }
   } else return;
