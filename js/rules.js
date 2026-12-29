@@ -76,9 +76,10 @@ export function problems(doc, mid) {
 }
 
 /* ---------- Bastion turn ---------- */
-export const ctxOf = (doc, s) => ({
-  level: doc.members.find(m => m.id === s.o).level, vast: s.vast, opt: s.opt.slice(0, ROOM[s.key].opt ? ROOM[s.key].opt.n(s.vast) : 0).filter(Boolean),
-  // ฐานที่แชร์กัน: Defender ใช้ร่วมกันทั้งฐาน (R06) ส่วน Special Facility นับเฉพาะของเจ้าของห้อง
+/** mid = คนสั่ง (ฐานที่แชร์กันสั่งห้องของเพื่อนได้ คิดตาม Level ของคนสั่ง) */
+export const ctxOf = (doc, s, mid = s.o) => ({
+  level: doc.members.find(m => m.id === mid).level, vast: s.vast, opt: s.opt.slice(0, ROOM[s.key].opt ? ROOM[s.key].opt.n(s.vast) : 0).filter(Boolean),
+  // ฐานที่แชร์กัน: Defender ใช้ร่วมกันทั้งฐาน (R06) ส่วนผลที่นับ Special Facility อื่น นับเฉพาะของเจ้าของห้อง
   defenders: defCount(doc),
   smithy: doc.specials.some(x => x.key === 'smithy' && x.o === s.o), haunted: doc.specials.filter(x => x.o === s.o && isHaunted(x)).length,
 });
@@ -87,11 +88,14 @@ export function defaults(order) {
   for (const f of order.in || []) v[f.k] = f.t === 'sel' ? f.opts[0][0] : f.t === 'num' ? f.def : f.t === 'chk' ? false : '';
   return v;
 }
+const OPTIONAL = /ถ้ามี|ผู้ร่วมแสดง/;
 /** คิด Order 1 อย่าง: { days, turns, gp, warn, show } */
-export function orderCost(doc, s, i, v) {
-  const o = ROOM[s.key].orders[i], c = ctxOf(doc, s);
+export function orderCost(doc, s, i, v, mid = s.o) {
+  const o = ROOM[s.key].orders[i], c = ctxOf(doc, s, mid);
   const days = (o.days ? o.days(v, c) : 7) * (s.curse ? 2 : 1);
   const warn = [o.min && c.level < o.min ? `ต้อง Character Level ${o.min} ขึ้นไป` : '', o.warn ? o.warn(v, c) : ''].filter(Boolean);
+  // ช่องที่ต้องกรอก ไม่งั้นโพสต์จะไม่มีชื่อของ
+  for (const f of o.in || []) if (f.t === 'text' && !OPTIONAL.test(f.l) && !['names', 'name'].includes(f.k) && !String(v[f.k] || '').trim()) warn.push(`ยังไม่ได้ระบุ "${f.l}"`);
   if (o.fx === 'barrack') {
     const cap = s.vast ? 25 : 12, have = doc.defenders.filter(d => d.src === s.id).reduce((n, d) => n + d.n, 0);
     if (have + Number(v.n) > cap) warn.push(`ค่ายนี้รับได้ ${cap} คน ตอนนี้มี ${have} คน`);
@@ -104,11 +108,11 @@ export function orderCost(doc, s, i, v) {
   return { o, days, turns: Math.max(1, Math.ceil(days / TURN)), gp: o.gp ? o.gp(v, c) : 0, warn, show: o.show ? o.show(v, c) : '' };
 }
 /** plan = [{ id, sid, i, v }] → สรุปทั้งรอบ */
-export function turnCost(doc, plan, extra = 0) {
+export function turnCost(doc, plan, extra = 0, mid) {
   const per = {}, lines = [];
   for (const p of plan) {
-    const s = doc.specials.find(x => x.id === p.sid); if (!s) continue;
-    const k = orderCost(doc, s, p.i, p.v);
+    const s = doc.specials.find(x => x.id === p.sid); if (!s || !ROOM[s.key].orders[p.i]) continue;
+    const k = orderCost(doc, s, p.i, p.v, mid);
     // start = turn ที่เริ่ม Order นี้ ห้องที่เสียหาย (shut) ต้องข้าม turn แรก
     const at = per[p.sid] ?? (s.shut || 0); per[p.sid] = at + k.turns; lines.push({ p, s, start: at + 1, ...k });
   }
@@ -138,7 +142,8 @@ export function turnText(doc, mid, t, { dt = '', gp = '', note = '', events = nu
   for (const l of t.lines) {
     const d = detail(doc, l);
     if (refs) { const o = (refs[l.s.id] = refs[l.s.id] || { n: roomName(l.s), l: [], t: 0, g: 0 }); o.l.push(L.length, L.length + 1); o.t += l.turns; o.g += l.void ? 0 : l.gp; }
-    L.push(`**${roomName(l.s)}${isHaunted(l.s) ? ' 👻' : ''}** ${l.o.o ? l.o.o + ': ' : ''}${l.o.n}${d ? ' (' + d + ')' : ''}`);
+    const of = l.s.o !== mid && doc.members.find(m => m.id === l.s.o);
+    L.push(`**${roomName(l.s)}${isHaunted(l.s) ? ' 👻' : ''}**${of ? ` (ห้องของ ${of.char})` : ''} ${l.o.o ? l.o.o + ': ' : ''}${l.o.n}${d ? ' (' + d + ')' : ''}`);
     L.push(`-# ${l.turns} turn${l.void ? ' · ❌ ไม่มีผลเพราะเหตุการณ์ผีสิง' : l.gp ? ` · ${l.gp > 0 ? 'จ่าย' : 'ได้'} ${fmt(Math.abs(l.gp))} GP` : ''}${l.twice && !l.void ? ' · ✨ ผีใจดีช่วย ได้ของหรือ GP ที่ผลิต 2 เท่า' : ''}${l.show ? ' · ' + l.show : ''}${l.o.dice && !l.void ? ' · 🎲 ทอยใน thread ด้วย Avrae' : ''}${l.o.dm ? ' · รอ DM' : ''}`);
   }
   if (events && events.length) L.push('', ...events);

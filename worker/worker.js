@@ -152,7 +152,7 @@ async function fromRoster(store, uid, m, old) {
 const newMember = (user, b) => { const m = cleanMember(b || {}); return { id: newId(), uid: user.uid, dname: str(user.name, 60), avatar: url(user.avatar), ...m, freeLevel: m.level, freeUsed: 0, freeDone: false }; };
 /** จดบันทึก พร้อมจำว่าบรรทัดไหนเป็นของห้องไหน (ประวัติของห้อง) */
 function addLog(doc, o, l, past = []) {
-  const text = str(l.text, 6000), rooms = [...new Map([...past, ...doc.specials, ...doc.basics].filter(r => r.o === o).map(r => [r.id, r])).values()], refs = mention(l.rooms || {}, rooms, text, l.kind === 'turn' ? 4 : 0);
+  const text = str(l.text, 6000), rooms = [...new Map([...past, ...doc.specials, ...doc.basics].filter(r => r.o === o || l.kind === 'turn').map(r => [r.id, r])).values()], refs = mention(l.rooms || {}, rooms, text, l.kind === 'turn' ? 4 : 0);
   doc.log.push({ id: newId(), o, ts: Date.now(), dt: 0, gp: 0, free: 0, ...l, text, rooms: refs });
 }
 /** ส่วนที่ขึ้นหัวโพสต์ใน Discord เปลี่ยนเมื่อไหร่ต้องแก้โพสต์ */
@@ -184,7 +184,7 @@ function applyPatch(doc, user, p) {
       const now = specials.find(r => r.id === old.id);
       if (!now || !now.haunted || now.key !== old.key) bad('haunted_locked', 409);
     }
-    if (!user.dm && who.hold && Object.values(olds).some(old => !specials.some(r => r.id === old.id && r.key === old.key))) bad('turn_held', 409); // turn ที่รอเลือกผลอ้างถึงห้องเหล่านี้อยู่
+    if (!user.dm && Object.values(olds).some(old => !specials.some(r => r.id === old.id && r.key === old.key) && (who.hold || doc.members.some(m => m.hold && m.hold.plan.some(p => p.sid === old.id))))) bad('turn_held', 409); // turn ที่รอเลือกผลอ้างถึงห้องเหล่านี้อยู่
     // ห้องใหม่: เซิร์ฟเวอร์ตัดสินว่าผีสิงหรือไม่
     const fresh = specials.filter(s => !olds[s.id] || olds[s.id].key !== s.key), says = [];
     doc.specials = [...doc.specials.filter(r => r.o !== mid), ...specials.filter(s => !fresh.includes(s))];

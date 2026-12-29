@@ -73,3 +73,6 @@ export function travel(p) {
 }
 export const miles = p => (p.mi ? `${p.dir}ของ Automarath ราว ${p.mi.toLocaleString('en-US')} ไมล์` : 'อยู่ใน Automarath');
 export const full = p => `${p.name} (${p.th})`;
+
+/** หน้าของที่ตั้งนี้ใน Halcyon Atlas ย่านในเมืองไม่มีหน้าของตัวเอง ให้ไปที่ Automarath */
+export const atlas = p => 'https://paxbuked.github.io/Halcyon-Chronicle-Atlas/#' + (p.mi ? p.name.toLowerCase().normalize('NFD').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') : 'automarath');

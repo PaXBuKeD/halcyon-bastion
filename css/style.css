@@ -24,6 +24,7 @@ textarea{resize:vertical}input[type=checkbox]{width:20px;height:20px;min-height:
 .load,.empty{padding:36px 0;color:var(--mut)}.empty h2{color:var(--ink)}
 
 #top{position:sticky;top:0;z-index:5;display:flex;flex-wrap:wrap;align-items:center;gap:6px 26px;padding:9px 20px;background:var(--bg);border-bottom:1px solid var(--line)}
+.hub{color:var(--mut);text-decoration:none;font-size:.9rem;min-height:40px;display:inline-flex;align-items:center;white-space:nowrap}.hub:hover{color:var(--ink);text-decoration:underline}.of{color:var(--brass);font-weight:600}.loc{color:inherit;text-decoration-color:var(--brass);text-underline-offset:4px}.loc:hover{color:var(--ink)}
 .mark{font-size:1.3rem;color:var(--ink);text-decoration:none;white-space:nowrap}.mark b{color:var(--brass);font-weight:400}
 #top nav{display:flex;gap:18px}#top nav a{color:var(--mut);text-decoration:none;padding:8px 0;font-weight:500;white-space:nowrap}#top nav a:hover,#top nav a.on{color:var(--ink)}#top nav a.on{box-shadow:inset 0 -2px var(--brass)}
 .who{margin-left:auto;display:flex;align-items:center;gap:10px}.who img,.mem img{width:30px;height:30px;border-radius:50%}.who em{font-style:normal;color:var(--brass);font-size:.8rem}

@@ -5,7 +5,7 @@ import { merge, moved, partsOf, same } from './merge.js';
 import { makeLive, COLORS } from './live.js';
 import { crewNeed, history, pastRooms, nameOf } from './story.js';
 import { makeGrowth } from './growview.js';
-import { PLACES, PLACE, travel, miles, full } from './places.js';
+import { PLACES, PLACE, travel, miles, full, atlas } from './places.js';
 import { planSvg, planPng, floorPngs, drawn, front, KIND, hue } from './plan.js';
 import { attention, wallState } from './layout.js';
 import { makeViewer } from './viewer.js';
@@ -149,13 +149,13 @@ function dlgThread() {
 const LOGS = { build: '🔨 ก่อสร้าง', turn: '🏡 Bastion turn', haunt: '👻 เหตุการณ์ผีสิง' };
 
 /* ---------- ที่ตั้ง ---------- */
-const placeHtml = d => { const p = PLACE[d.place]; return p ? `<p>${d.kind === 'mobile' ? 'ท่าประจำ: ' : ''}${esc(full(p))}</p><p class="far">${esc(miles(p))}${p.mi ? travel(p).map(t => ` <span>${esc(t)}</span>`).join('') : ''}</p>` : `<p>${esc(d.location || 'ยังไม่ได้เลือกที่ตั้ง')}</p>`; };
+const placeHtml = (d, link) => { const p = PLACE[d.place]; return p ? `<p>${d.kind === 'mobile' ? 'ท่าประจำ: ' : ''}${link ? `<a class="loc" href="${atlas(p)}" title="เปิดที่ตั้งใน Halcyon Atlas">${esc(full(p))}</a>` : esc(full(p))}</p><p class="far">${esc(miles(p))}${p.mi ? travel(p).map(t => ` <span>${esc(t)}</span>`).join('') : ''}</p>` : `<p>${esc(d.location || 'ยังไม่ได้เลือกที่ตั้ง')}</p>`; };
 const placeList = (kind, v) => `<fieldset class="places"><legend>${kind === 'mobile' ? 'ท่าประจำของเรือ' : 'ที่ตั้ง'}</legend><p class="mut">ที่ดินที่ The Halcyon Society จัดหาให้ได้ ระยะทางวัดจาก Automarath เมืองหลวงที่สมาคมตั้งอยู่</p><div class="pl">${PLACES.map(([g, L]) => [g, L.filter(p => kind !== 'mobile' || p.port)]).filter(x => x[1].length).map(([g, L]) => `<h4>${g}</h4>${L.map(p => `<label class="place"><input type="radio" name="place" required value="${p.id}"${p.id === v ? ' checked' : ''}><span><b>${esc(p.name)}</b> ${esc(p.th)}<small>${esc(p.d)}</small></span><span class="mi"><b>${p.mi ? `${fmt(p.mi)} ไมล์` : 'ในเมือง'}</b>${p.mi ? `<small>${travel(p).map(esc).join('<br>')}</small>` : ''}${p.ghost ? '<small>👻 เข้ากับฐานผีสิง</small>' : ''}</span></label>`).join('')}`).join('')}</div></fieldset>`;
 
 /* ---------- แถบบน ---------- */
 function drawTop() {
   const u = S.user;
-  $('#top').innerHTML = `<a class="mark" href="#/">Halcyon <b>Bastion</b></a>
+  $('#top').innerHTML = `<a class="hub" href="https://paxbuked.github.io/halcyon/">← เว็บทั้งหมด</a><a class="mark" href="#/">Halcyon <b>Bastion</b></a>
     <nav><a href="#/"${/^#\/(b|$)/.test(location.hash || '#/') ? ' class="on"' : ''}>ฐานทั้งหมด</a><a href="#/rooms"${location.hash.startsWith('#/rooms') ? ' class="on"' : ''}>ห้องพิเศษ</a><a href="#/help"${location.hash.startsWith('#/help') ? ' class="on"' : ''}>วิธีใช้</a><a href="${COMPENDIUM}" target="_blank" rel="noopener">กฎ R06</a></nav>
     <div class="who">${DEMO ? `<select data-act="demo-user" aria-label="ผู้ใช้ทดลอง"><option value="">ยังไม่เข้าสู่ระบบ</option>${opts(DEMO_USERS.map(x => [x.uid, x.name]), DEMO_USERS.find(x => u && x.name === u.name)?.uid)}</select>`
     : u ? `${u.avatar ? `<img src="${esc(u.avatar)}" alt="">` : ''}<span>${esc(u.name)}${u.dm ? ' <em>DM</em>' : ''}</span>${btn('logout', 'ออก', 'ghost sm')}` : btn('login', 'เข้าสู่ระบบด้วย Discord', 'main sm')}</div>
@@ -227,10 +227,12 @@ const roomFilter = () => `<div class="filter"><select data-s="fo" data-live aria
 /* ---------- หน้าฐาน ---------- */
 const TABS = [['home', 'ภาพรวม'], ['plan', 'ผัง'], ['rooms', 'ห้อง'], ['crew', 'Hireling'], ['turn', 'Bastion turn'], ['log', 'บันทึก']], SET = ['set', 'ตั้งค่า'];
 const own = r => !!me() && r.o === me();
+/** ห้องที่สั่ง Order ได้: ห้องของตัวเอง และห้องของเพื่อนที่บันทึกจริงแล้ว (ร่างของเพื่อนยังไม่นับ) */
+const usable = s => own(s) || (!!me() && S.doc.specials.some(x => x.id === s.id && x.key === s.key));
 const who = id => S.d.members.find(m => m.id === id);
 function drawBase() {
   const d = S.d, many = d.members.length > 1, dmPick = S.user?.dm;
-  $('#app').innerHTML = `<section class="title"><div><h1>${esc(d.name)}</h1>${placeHtml(d)}${d.tagline ? `<p class="tag">${esc(d.tagline)}</p>` : ''}</div>
+  $('#app').innerHTML = `<section class="title"><div><h1>${esc(d.name)}</h1>${placeHtml(d, true)}${d.tagline ? `<p class="tag">${esc(d.tagline)}</p>` : ''}</div>
       <dl>${d.members.map(m => `<div><dt>${many ? (m.id === d.founder ? 'ผู้ก่อตั้ง' : 'ร่วมฐาน') : 'เจ้าของ'}</dt><dd>${esc(m.char)} <small>Level ${m.level}</small></dd></div>`).join('')}<div><dt>Defender</dt><dd>${R.defCount(d)}</dd></div></dl></section>
     ${dmPick ? `<div class="dm"><label>DM แก้ในฐานะ <select data-act="as"><option value="">${d.me ? 'ตัวเอง' : 'ไม่แก้ (ดูอย่างเดียว)'}</option>${opts(d.members.filter(m => m.id !== d.me).map(m => [m.id, m.char]), S.as)}</select></label></div>` : ''}
     <nav class="tabs" role="tablist">${(me() ? [...TABS, SET] : TABS).map(([k, t]) => `<button role="tab" aria-selected="${S.tab === k}" data-act="tab" data-v="${k}">${t}</button>`).join('')}</nav>
@@ -408,12 +410,12 @@ setInterval(() => { if (S.d) drawTeam(); }, 30000);
 function tabTurn() {
   const d = S.d, m = me() && who(me());
   if (!m) return '<p class="empty">เฉพาะสมาชิกของฐานนี้สั่ง Bastion turn ได้ ดูผลที่ผ่านมาในแท็บบันทึก</p>';
-  const sp = d.specials.filter(own); S.plan = S.plan.filter(p => sp.some(s => s.id === p.sid));
+  const sp = d.specials.filter(usable).sort((a, b) => own(b) - own(a) || d.members.findIndex(m => m.id === a.o) - d.members.findIndex(m => m.id === b.o)); S.plan = S.plan.filter(p => sp.some(s => s.id === p.sid));
   const pend = (m.hold ? holdBox(m.hold) : '') + (m.pend || []).map(pendBox).join('');
-  if (!sp.length) return `${pend}<p class="empty">ยังไม่มี Special Facility ของตัวเอง เลือกห้องในแท็บห้องก่อน</p>`;
-  const t = R.turnCost(d, S.plan, S.extra);
+  if (!sp.length) return `${pend}<p class="empty">ฐานนี้ยังไม่มี Special Facility เลือกห้องในแท็บห้องก่อน</p>`;
+  const t = R.turnCost(d, S.plan, S.extra, m.id);
   const again = lastPlan(m);
-  return `${pend}${again.length && !S.plan.length && !m.hold ? `<div class="row again">${btn('again', 'สั่งเหมือน turn ที่แล้ว', 'main')}<span class="mut">${esc(again.map(p => `${R.roomName(findRoom(p.sid))}: ${ROOM[findRoom(p.sid).key].orders[p.i].n}`).join(' / '))}</span></div>` : ''}<div class="cols"><div>${sp.map(s => { const r = ROOM[s.key], L = t.lines.filter(l => l.s === s); return `<article class="rm" style="--k:${hue(s)}"><header><div><h3>${esc(R.roomName(s))}${R.isHaunted(s) ? ' 👻' : ''}</h3><p>${s.name ? esc(r.name) : esc(r.th)}</p></div><div class="meta"><span>${t.per[s.id] || 0} จาก ${t.turns} turn</span></div></header>${state(s, true)}
+  return `${pend}${again.length && !S.plan.length && !m.hold ? `<div class="row again">${btn('again', 'สั่งเหมือน turn ที่แล้ว', 'main')}<span class="mut">${esc(again.map(p => `${R.roomName(findRoom(p.sid))}: ${ROOM[findRoom(p.sid).key].orders[p.i].n}`).join(' / '))}</span></div>` : ''}<div class="cols"><div>${sp.map(s => { const r = ROOM[s.key], L = t.lines.filter(l => l.s === s); return `<article class="rm" style="--k:${hue(s)}"><header><div><h3>${esc(R.roomName(s))}${R.isHaunted(s) ? ' 👻' : ''}</h3><p>${s.name ? esc(r.name) : esc(r.th)}${own(s) ? '' : ` · <b class="of">ห้องของ ${esc(who(s.o)?.char || 'เพื่อน')}</b>`}</p></div><div class="meta"><span>${t.per[s.id] || 0} จาก ${t.turns} turn</span></div></header>${state(s, own(s))}
       ${L.map(l => `<div class="or"><div class="ot"><b>${tag(l.o.o)} ${esc(l.o.n)}</b><span>${l.turns} turn${l.gp ? ` · ${l.gp > 0 ? 'จ่าย' : 'ได้'} ${fmt(Math.abs(l.gp))} GP` : ''}</span>${btn('or-del', '×', 'ghost sm', `data-v="${l.p.id}" aria-label="ลบ Order"`)}</div><p>${esc(l.o.d)}</p>
         ${(l.o.in || []).length ? `<div class="ins">${l.o.in.map(f => orderField(l, f)).join('')}</div>` : ''}${l.show ? `<p class="show">${esc(l.show)}</p>` : ''}${l.o.dice ? '<p class="mut">🎲 ทอยใน thread ของ Bastion ด้วย Avrae</p>' : ''}${l.warn.map(w => `<p class="warn">${esc(w)}</p>`).join('')}</div>`).join('')}
       <div class="add">${again.some(p => p.sid === s.id) && !L.length ? btn('again', '↻ ซ้ำของเดิม', 'sm', `data-v="${s.id}"`) : ''}${r.orders.map((o, i) => btn('or-add', `${o.o ? o.o + ': ' : ''}${esc(o.n)}`, 'sm', `data-v="${s.id}|${i}"`)).join('')}</div></article>`; }).join('')}</div>
@@ -444,7 +446,7 @@ function pendBox(p) {
     ${p.t === 'warp' ? field('เปลี่ยนเป็น', `<select name="to">${opts(ROOMS.filter(r => r.level <= m.level && (!r.mobile || S.d.kind === 'mobile') && (r.multi || !sp.some(s => s.key === r.key))).map(r => [r.key, `${r.name} (Level ${r.level})`]), '')}</select>`, 'เลือกห้องที่ Character ผ่านเงื่อนไข') : ''}</div><div class="row"><button class="main">ยืนยัน</button></div></form>`;
 }
 /** Order ของ turn ที่แล้วที่ยังสั่งได้ หัวข้อค้นคว้าต้องใส่ใหม่ */
-const lastPlan = m => (m.last || []).filter(p => { const s = findRoom(p.sid), o = s && own(s) && ROOM[s.key]?.orders[p.i]; return o && o.fx !== 'cleanse' && o.fx !== 'garden'; }).map(p => { const v = { ...p.v }; if (ROOM[findRoom(p.sid).key].orders[p.i].o === 'Research') for (const k of ['topic', 'who']) if (k in v) v[k] = ''; return { ...p, v }; });
+const lastPlan = m => (m.last || []).filter(p => { const s = findRoom(p.sid), o = s && usable(s) && ROOM[s.key]?.orders[p.i]; return o && o.fx !== 'cleanse' && o.fx !== 'garden'; }).map(p => { const v = { ...p.v }; if (ROOM[findRoom(p.sid).key].orders[p.i].o === 'Research') for (const k of ['topic', 'who']) if (k in v) v[k] = ''; return { ...p, v }; });
 function orderField(l, f) {
   const pf = (l.o.in || []).find(x => x.pick);
   if (pf && f !== pf && AUTO.includes(f.k) && !l.p.man && known(pf.pick, l.p.v[pf.k])) return ''; // เมนูเติมให้แล้ว
@@ -461,7 +463,7 @@ function orderField(l, f) {
 }
 const AUTO = ['r', 'use', 'base', 'spell', 'price', 'l', 'mat'];
 const picker = makePicker({ dlg, close, toast, done: (id, v, own2) => { const p = S.plan.find(x => x.id === id); if (!p) return; const { cart, ...q } = v; delete p.cart; if (cart) p.cart = cart; Object.assign(p.v, q); p.man = !!own2 && Object.keys(p.v).some(k => AUTO.includes(k)); re(); } });
-const turnOut = () => R.turnText(S.d, me(), R.turnCost(S.d, S.plan, S.extra), S);
+const turnOut = () => R.turnText(S.d, me(), R.turnCost(S.d, S.plan, S.extra, me()), S);
 
 /* ---------- แท็บบันทึก ---------- */
 const day = ts => new Date(ts).toLocaleString('th-TH', { day: 'numeric', month: 'short', year: '2-digit', hour: '2-digit', minute: '2-digit' });
@@ -500,7 +502,7 @@ async function route() {
 async function join(id, code) {
   if (!S.user) return needLogin();
   const L = S.mine = (await call('GET', '/chars')).list;
-  dlg(`<form data-act="join" data-v="${esc(id)}|${esc(code)}"><h2>เข้าร่วม Bastion</h2><p>ห้องและ Bastion turn เป็นของใครของมัน ส่วน Basic Facility กำแพง และ Defender ใช้ร่วมกันในเนื้อเรื่อง</p>
+  dlg(`<form data-act="join" data-v="${esc(id)}|${esc(code)}"><h2>เข้าร่วม Bastion</h2><p>ทุกคนสั่ง Order ห้องพิเศษได้ทุกห้องในฐาน โดยทำ Bastion turn ด้วย DT และ GP ของตัวเอง ส่วนการแก้หรือรื้อห้องยังเป็นของเจ้าของห้อง</p>
     ${L.length ? `${charPick(L)}<div class="row end"><button class="main">เข้าร่วม</button></div>` : noChars()}</form>`);
 }
 
@@ -559,12 +561,12 @@ const A = {
   chip: v => { const i = v.indexOf('|'), s = findRoom(v.slice(0, i)), c = v.slice(i + 1); s.opt = s.opt.filter(Boolean); s.opt = s.opt.includes(c) ? s.opt.filter(x => x !== c) : [...s.opt, c]; re(); },
   vast: v => { const s = findRoom(v); s.vast = !s.vast; s.cells = s.cells.slice(0, capOf(s)); re(); },
   'or-add': v => { const [sid, i] = v.split('|'), s = findRoom(sid); S.plan.push({ id: nid(), sid, i: +i, v: R.defaults(ROOM[s.key].orders[i]) }); re(); }, 'or-del': v => { S.plan = S.plan.filter(p => p.id !== v); re(); },
-  item: v => { const [id, k] = v.split('|'), p = S.plan.find(x => x.id === id), s = findRoom(p.sid), o = ROOM[s.key].orders[p.i], f = o.in.find(x => x.k === k), level = who(s.o).level; picker.open({ line: id, k, pick: f.pick, opt: s.opt.filter(Boolean), level, cart: f.pick === 'cart' ? p.cart || parseCart(p.v.item) || [] : [], cap: f.pick === 'cart' && p.i === 0 ? (level >= 13 ? 5000 : level >= 9 ? 2000 : 500) : 0 }); },
+  item: v => { const [id, k] = v.split('|'), p = S.plan.find(x => x.id === id), s = findRoom(p.sid), o = ROOM[s.key].orders[p.i], f = o.in.find(x => x.k === k), level = who(me()).level; picker.open({ line: id, k, pick: f.pick, opt: s.opt.filter(Boolean), level, cart: f.pick === 'cart' ? p.cart || parseCart(p.v.item) || [] : [], cap: f.pick === 'cart' && p.i === 0 ? (level >= 13 ? 5000 : level >= 9 ? 2000 : 500) : 0 }); },
   pk: v => picker.act(v), 'pick-man': v => { S.plan.find(p => p.id === v).man = true; re(); },
   again: v => { S.plan.push(...lastPlan(who(me())).filter(p => !v || p.sid === v).map(p => ({ id: nid(), ...cp(p) }))); re(); toast('ใส่ Order ให้แล้ว ตรวจก่อนกดทำ turn'); },
   goto: v => { const [t, id] = v.split('|'), r = id && findRoom(id); S.tab = t; if (t === 'plan') { S.sel = id; S.tool = r && r.cells.length ? 'move' : 'draw'; if (r && r.f) S.floor = r.f; } re(); document.querySelector(['rooms', 'crew'].includes(t) && id ? `[data-room="${id}"]` : '.tabs')?.scrollIntoView({ block: 'start' }); },
   'turn-go': () => run(async () => {
-    const warn = [...new Set(R.turnCost(S.d, S.plan, S.extra).lines.flatMap(l => l.warn))]; if (warn.length && !confirm('มีข้อที่ควรตรวจก่อน:\n- ' + warn.join('\n- ') + '\n\nทำ turn เลยไหม?')) return;
+    const warn = [...new Set(R.turnCost(S.d, S.plan, S.extra, me()).lines.flatMap(l => l.warn.map(w => `${R.roomName(l.s)} (${l.o.n}): ${w}`)))]; if (warn.length && !confirm('มีข้อที่ควรตรวจก่อน:\n- ' + warn.join('\n- ') + '\n\nทำ turn เลยไหม?')) return;
     S.turnId = S.turnId || nid(); // กดซ้ำตอนเน็ตหลุดจะไม่ทำ turn ซ้ำ
     const id = S.turnId, { doc } = await call('POST', `/bastions/${S.d.id}/turn`, { id, as: S.as, plan: S.plan.map(({ sid, i, v }) => ({ sid, i, v })), extra: S.extra, note: S.note, dt: S.dt, gp: S.gp });
     S.turnId = ''; fresh(doc); S.plan = []; S.extra = 0; S.note = ''; S.dt = ''; S.gp = ''; turnDone(id);

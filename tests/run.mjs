@@ -41,12 +41,12 @@ await t('ค่า Order ตรงกับ Compendium', () => {
   assert.deepEqual([cost(d, 2, { r: 'uncommon' }).gp, cost(d, 2, { r: 'uncommon' }).turns], [200, 2]);
   assert.deepEqual([cost(d, 2, { r: 'common' }).gp, cost(d, 2, { r: 'common' }).turns], [50, 1]);
   assert.deepEqual([cost(d, 2, { r: 'uncommon', use: true }).gp, cost(d, 2, { r: 'uncommon', use: true }).turns], [100, 1]);
-  assert.equal(cost(doc1(5, [sp('arcane-study')]), 2).warn.length, 1);
+  assert.equal(cost(doc1(5, [sp('arcane-study')]), 2, { item: 'x' }).warn.length, 1); assert.deepEqual(cost(doc1(9, [sp('arcane-study')]), 2).warn, ['ยังไม่ได้ระบุ "Magic Item"']);
   d = doc1(9, [sp('smithy')]); assert.deepEqual([cost(d, 0, { price: 1500 }).gp, cost(d, 0, { price: 1500 }).days, cost(d, 0, { price: 1500 }).turns], [750, 150, 22]);
   d = doc1(5, [sp('armory')], { defenders: [{ n: 4 }] }); assert.equal(cost(d, 0).gp, 500);
   d = doc1(5, [sp('armory'), sp('smithy')], { defenders: [{ n: 4 }] }); assert.equal(cost(d, 0).gp, 250);
   assert.deepEqual([5, 9, 13, 17].map(l => cost(doc1(l, [sp('storehouse')]), 1, { price: 100 }).gp), [-110, -120, -150, -200]);
-  assert.equal(cost(doc1(5, [sp('storehouse')]), 0, { price: 501 }).warn.length, 1);
+  assert.equal(cost(doc1(5, [sp('storehouse')]), 0, { price: 501, item: 'x' }).warn.length, 1);
   assert.deepEqual([9, 13, 17].map(l => cost(doc1(l, [sp('stable')]), 1, { price: 100 }).gp), [-120, -150, -200]);
   assert.equal(cost(doc1(9, [sp('cabinet-of-curiosities')]), 0, { r: '6000' }).turns, 4);
   d = doc1(17, [sp('construct-forge')]); assert.deepEqual([cost(d, 0, { b: 'Shield Guardian' }).gp, cost(d, 0, { b: 'Shield Guardian' }).turns], [25000, 9]);
@@ -367,6 +367,21 @@ await t('Hireling: ชื่อแบบเก่าแปลงเป็นร�
   let D = (await api('a', 'POST', '/bastions', mk())).doc, m = mineOf(D); const { crew, ...old } = sp('library'); void crew; m.specials = [{ ...old, hire: 'Isolde, Bram' }]; m.member.folk = [{ id: 'folk1', name: 'Wick', role: '', note: '', img: 'javascript:alert(1)' }, { id: 'folk2', name: ' ' }];
   D = (await api('a', 'PATCH', '/bastions/' + D.id, { revs: D.revs, mine: m })).doc; assert.deepEqual([D.specials[0].crew.map(c => c.name), D.specials[0].hire, D.members[0].folk], [['Isolde', 'Bram'], undefined, [{ id: 'folk1', name: 'Wick', role: '', note: '', img: '' }]]); assert.match(R.postText(D), /Hireling: Isolde, Bram/); assert.ok(D.specials[0].born > 1e12);
   const born = D.specials[0].born; m = cp(mineOf(D)); m.specials[0].born = 5; m.specials[0].crew[0].role = 'บรรณารักษ์'; D = (await api('a', 'PATCH', '/bastions/' + D.id, { revs: D.revs, mine: m })).doc; assert.deepEqual([D.specials[0].crew[0].role, D.specials[0].born], ['บรรณารักษ์', born]);
+});
+await t('ฐานที่แชร์กัน: สั่งห้องของเพื่อนได้ทุกห้อง คิด Level ของคนสั่ง เหตุการณ์ผีสิงเกิดกับเจ้าของห้อง', async () => {
+  const S = await import('../js/story.js'); let D = (await api('a', 'POST', '/bastions', mk({ member: { cid: 'A', level: 17 } }))).doc, m = mineOf(D); const id = D.id, inv = D.invite;
+  m.specials = [sp('library'), sp('storehouse'), sp('smithy')]; D = (await api('a', 'PATCH', '/bastions/' + id, { revs: D.revs, mine: m })).doc;
+  assert.equal((await api('b', 'POST', `/bastions/${id}/turn`, { id: 'shared0', plan: [{ sid: D.specials[0].id, i: 0 }] })).s, 403); // ยังไม่ได้เข้าฐาน
+  let B = await api('b', 'POST', `/bastions/${id}/join`, { invite: inv, code: inv, member: { cid: 'B', level: 5 } }); assert.equal(B.s, 200); D = B.doc; const [lib, store, smith] = D.specials, b = D.me, own = lib.o;
+  assert.equal(R.orderCost(D, store, 0, { price: 600, item: 'x' }, b).warn.length, 1); assert.equal(R.orderCost(D, store, 0, { price: 600, item: 'x' }).warn.length, 0);
+  const rev = D.revs['m:' + own]; D = (await api('b', 'POST', `/bastions/${id}/turn`, { id: 'shared1', plan: [{ sid: lib.id, i: 0, v: { topic: 'q' } }, { sid: smith.id, i: 0, v: { item: 'Longsword', price: 30 } }] })).doc; const l = D.log.at(-1);
+  assert.deepEqual([l.o, l.dt, l.gp], [b, 7, 15]); assert.match(l.text, /\*\*Smithy\*\* \(ห้องของ A\)/); assert.equal(S.history(D, smith.id)[0].l.id, 'shared1'); assert.equal(D.revs['m:' + own], rev);
+  assert.equal((await api('a', 'POST', `/bastions/${id}/turn`, { id: 'shared2', plan: [{ sid: smith.id, i: 0, v: { item: 'x', price: 30 } }] })).s, 200); // เจ้าของยังสั่งห้องเดิมใน turn ของตัวเองได้
+  D = (await api('b', 'GET', '/bastions/' + id)).doc; const d = cp(D); d.specials[0].haunted = true; const P = [{ id: 'p', sid: lib.id, i: 0, v: {} }];
+  for (const [n, chk] of [[1, x => x.specials.some(s => s.curse)], [80, null], [40, x => x.specials.some(s => s.shut)]]) { const x = cp(d); T2.rig.push(1, n, 1); const r = T2.runTurn(x, b, P); T2.rig.length = 0; assert.match(r.text, /เกิดกับห้องของ A/); if (chk) assert.ok(chk(x), String(n)); }
+  const w = cp(d); T2.rig.push(1, 80, 4); T2.runTurn(w, b, P); T2.rig.length = 0; assert.deepEqual([w.members.find(q => q.id === own).pend.length, w.members.find(q => q.id === b).pend], [1, undefined]); // เจ้าของห้องเป็นคนเลือก
+  const g = cp(d); g.specials[0].haunted = false; g.specials[2].shut = 1; g.specials[2].ghost = 2; const r = T2.runTurn(g, b, [{ id: 'p', sid: smith.id, i: 0, v: { item: 'x', price: 30 } }]); assert.deepEqual([r.t.turns, g.specials[2].shut, g.specials[2].ghost], [2, 0, 0]);
+  assert.equal((await api('dm', 'DELETE', '/bastions/' + id)).s, 200);
 });
 await t('ประวัติของห้อง: บันทึกรู้ว่าบรรทัดไหนเป็นของห้องไหน แม้ห้องชื่อซ้ำหรือถูกรื้อ', async () => {
   const S = await import('../js/story.js'); let D = (await api('b', 'POST', '/bastions', mk())).doc, m = mineOf(D); m.specials = [sp('garden', { opt: ['อาหาร'] }), sp('garden', { opt: ['สมุนไพร'] }), sp('smithy')]; m.basics = [bs({ size: 'cramped' })];

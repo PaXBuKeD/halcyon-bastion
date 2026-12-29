@@ -806,11 +806,11 @@ function buildCost(old, now, mid, { mason = false } = {}) {
   const free = Math.min(left2, freeable);
   return { items, gp: items.reduce((s2, i) => s2 + i.gp, 0), days: freeable, together: jobs.length > 1, guildDays: items.filter((i) => i.guild).reduce((s2, i) => s2 + i.days, 0), free, dt: freeable - free, left: left2 };
 }
-var ctxOf = (doc, s2) => ({
-  level: doc.members.find((m) => m.id === s2.o).level,
+var ctxOf = (doc, s2, mid = s2.o) => ({
+  level: doc.members.find((m) => m.id === mid).level,
   vast: s2.vast,
   opt: s2.opt.slice(0, ROOM[s2.key].opt ? ROOM[s2.key].opt.n(s2.vast) : 0).filter(Boolean),
-  // ฐานที่แชร์กัน: Defender ใช้ร่วมกันทั้งฐาน (R06) ส่วน Special Facility นับเฉพาะของเจ้าของห้อง
+  // ฐานที่แชร์กัน: Defender ใช้ร่วมกันทั้งฐาน (R06) ส่วนผลที่นับ Special Facility อื่น นับเฉพาะของเจ้าของห้อง
   defenders: defCount(doc),
   smithy: doc.specials.some((x) => x.key === "smithy" && x.o === s2.o),
   haunted: doc.specials.filter((x) => x.o === s2.o && isHaunted(x)).length
@@ -820,10 +820,12 @@ function defaults(order) {
   for (const f of order.in || []) v[f.k] = f.t === "sel" ? f.opts[0][0] : f.t === "num" ? f.def : f.t === "chk" ? false : "";
   return v;
 }
-function orderCost(doc, s2, i, v) {
-  const o2 = ROOM[s2.key].orders[i], c = ctxOf(doc, s2);
+var OPTIONAL = /ถ้ามี|ผู้ร่วมแสดง/;
+function orderCost(doc, s2, i, v, mid = s2.o) {
+  const o2 = ROOM[s2.key].orders[i], c = ctxOf(doc, s2, mid);
   const days = (o2.days ? o2.days(v, c) : 7) * (s2.curse ? 2 : 1);
   const warn = [o2.min && c.level < o2.min ? `ต้อง Character Level ${o2.min} ขึ้นไป` : "", o2.warn ? o2.warn(v, c) : ""].filter(Boolean);
+  for (const f of o2.in || []) if (f.t === "text" && !OPTIONAL.test(f.l) && !["names", "name"].includes(f.k) && !String(v[f.k] || "").trim()) warn.push(`ยังไม่ได้ระบุ "${f.l}"`);
   if (o2.fx === "barrack") {
     const cap = s2.vast ? 25 : 12, have = doc.defenders.filter((d) => d.src === s2.id).reduce((n, d) => n + d.n, 0);
     if (have + Number(v.n) > cap) warn.push(`ค่ายนี้รับได้ ${cap} คน ตอนนี้มี ${have} คน`);
@@ -838,12 +840,12 @@ function orderCost(doc, s2, i, v) {
   if (o2.fx === "cleanse" && !v.room) warn.push("เลือกห้องที่จะไล่ผีก่อน");
   return { o: o2, days, turns: Math.max(1, Math.ceil(days / TURN)), gp: o2.gp ? o2.gp(v, c) : 0, warn, show: o2.show ? o2.show(v, c) : "" };
 }
-function turnCost(doc, plan, extra = 0) {
+function turnCost(doc, plan, extra = 0, mid) {
   const per = {}, lines = [];
   for (const p of plan) {
     const s2 = doc.specials.find((x) => x.id === p.sid);
-    if (!s2) continue;
-    const k = orderCost(doc, s2, p.i, p.v);
+    if (!s2 || !ROOM[s2.key].orders[p.i]) continue;
+    const k = orderCost(doc, s2, p.i, p.v, mid);
     const at = per[p.sid] ?? (s2.shut || 0);
     per[p.sid] = at + k.turns;
     lines.push({ p, s: s2, start: at + 1, ...k });
@@ -890,7 +892,8 @@ function turnText(doc, mid, t, { dt = "", gp: gp2 = "", note = "", events = null
       o2.t += l.turns;
       o2.g += l.void ? 0 : l.gp;
     }
-    L3.push(`**${roomName(l.s)}${isHaunted(l.s) ? " 👻" : ""}** ${l.o.o ? l.o.o + ": " : ""}${l.o.n}${d ? " (" + d + ")" : ""}`);
+    const of = l.s.o !== mid && doc.members.find((m) => m.id === l.s.o);
+    L3.push(`**${roomName(l.s)}${isHaunted(l.s) ? " 👻" : ""}**${of ? ` (ห้องของ ${of.char})` : ""} ${l.o.o ? l.o.o + ": " : ""}${l.o.n}${d ? " (" + d + ")" : ""}`);
     L3.push(`-# ${l.turns} turn${l.void ? " · ❌ ไม่มีผลเพราะเหตุการณ์ผีสิง" : l.gp ? ` · ${l.gp > 0 ? "จ่าย" : "ได้"} ${fmt(Math.abs(l.gp))} GP` : ""}${l.twice && !l.void ? " · ✨ ผีใจดีช่วย ได้ของหรือ GP ที่ผลิต 2 เท่า" : ""}${l.show ? " · " + l.show : ""}${l.o.dice && !l.void ? " · 🎲 ทอยใน thread ด้วย Avrae" : ""}${l.o.dm ? " · รอ DM" : ""}`);
   }
   if (events && events.length) L3.push("", ...events);
@@ -1752,6 +1755,7 @@ function resolve(doc, mid, me, kind, hit) {
   const L3 = mineOf(doc, mid), free = L3.filter((s2) => !isHaunted(s2)), ask = (o2) => {
     me.pend = [...me.pend || [], { id: nid(), ...o2 }].slice(-8);
   };
+  if (!L3.length && ["curse", "friend", "dead"].includes(kind)) return ["ไม่มีห้องให้เกิดผล"];
   if (kind === "curse") {
     const s2 = pick3(L3);
     s2.curse = 1;
@@ -1790,13 +1794,13 @@ function resolve(doc, mid, me, kind, hit) {
     const T2 = has(L3, "reliquary", "sacristy", "sanctuary", "sanctum"), H = L3.filter((s2) => isHaunted(s2) && !ROOM[s2.key].haunted);
     if (!T2.length || !H.length) return [`${top} (เลขคี่): เป็นนักไล่ผี`, T2.length ? "ไม่มีห้องที่ไล่ผีได้ เขาจึงเดินทางต่อ" : "แต่ฐานไม่มี Reliquary, Sacristy, Sanctuary หรือ Sanctum เขาจึงเดินทางต่อ"];
     ask({ t: "exorcist" });
-    return [`${top} (เลขคี่): เป็นนักไล่ผี เสนอไล่ผีให้ 1 ห้อง`, "เลือกห้องได้ที่แท็บ Bastion turn"];
+    return [`${top} (เลขคี่): เป็นนักไล่ผี เสนอไล่ผีให้ 1 ห้อง`, "เจ้าของห้องเลือกห้องได้ที่แท็บ Bastion turn"];
   }
   if (kind === "warp") {
     const n = die(4);
     if (n === 4) {
       ask({ t: "warp" });
-      return ["ทอย 1d4 ได้ 4: Special Facility 1 ห้องเปลี่ยนเป็นห้องอื่นที่มีคุณสมบัติ", "เลือกห้องได้ที่แท็บ Bastion turn"];
+      return ["ทอย 1d4 ได้ 4: Special Facility 1 ห้องเปลี่ยนเป็นห้องอื่นที่มีคุณสมบัติ", "เจ้าของห้องเลือกห้องได้ที่แท็บ Bastion turn"];
     }
     const T2 = L3.filter((s3) => sizeOf(s3) !== "vast" && !ROOM[s3.key].noplan);
     if (!T2.length) return [`ทอย 1d4 ได้ ${n}: ทุกห้องเป็น Vast อยู่แล้ว ไม่มีผล`];
@@ -1810,7 +1814,7 @@ function resolve(doc, mid, me, kind, hit) {
 }
 function cleanPlan(doc, mid, raw) {
   return (Array.isArray(raw) ? raw : []).slice(0, 60).map((p) => {
-    const s2 = p && doc.specials.find((x) => x.id === p.sid && x.o === mid), o2 = s2 && ROOM[s2.key].orders[p.i];
+    const s2 = p && doc.specials.find((x) => x.id === p.sid), o2 = s2 && ROOM[s2.key].orders[p.i];
     if (!o2 || !Number.isInteger(p.i)) return null;
     const v = defaults(o2), q = p.v || {};
     for (const f of o2.in || []) {
@@ -1840,31 +1844,32 @@ function runTurn(doc, mid, plan, { dice = [], picks = [], ...o2 } = {}) {
   }
 }
 function playTurn(doc, mid, plan, picks, { extra = 0, ...say2 }) {
-  const me = doc.members.find((m) => m.id === mid), t = turnCost(doc, plan, extra), E2 = [];
-  for (const s2 of mineOf(doc, mid)) s2.shut = 0;
+  const me = doc.members.find((m) => m.id === mid), t = turnCost(doc, plan, extra, mid), E2 = [];
+  const inUse = () => doc.specials.filter((s2) => s2.o === mid || t.lines.some((l) => l.s === s2));
+  for (const s2 of inUse()) if (s2.shut) s2.shut = 0;
   for (let T2 = 1; T2 <= t.turns; T2++) {
-    const here = t.lines.filter((l) => l.start === T2), spook = mineOf(doc, mid).filter((s2) => s2.ghost > 0), R3 = [], tag = t.turns > 1 ? `turn ${T2}: ` : "";
-    let on = false;
+    const here = t.lines.filter((l) => l.start === T2), spook = inUse().filter((s2) => s2.ghost > 0), R3 = [], tag = t.turns > 1 ? `turn ${T2}: ` : "";
+    let on = "";
     for (const l of here) {
       if (isHaunted(l.s)) {
         const n = die(6);
         R3.push(`${roomName(l.s)} ได้ ${n}`);
-        if (n === 1) on = true;
+        if (n === 1) on = on || l.s.o;
       }
       if (l.o.fx === "cleanse" && l.p.v.pay === "blood") {
-        on = true;
+        on = on || l.s.o;
         R3.push("ถวายเลือดที่ Ancient Altar");
       }
       if (l.s.ghost > 0 && ["Craft", "Harvest", "Trade"].includes(l.o.o)) l.twice = 1;
     }
     if (R3.length) E2.push(`-# ${tag}ทอยเช็คผีสิง 1d6: ${R3.join(", ")}${on ? "" : " → ไม่มีอะไรเกิดขึ้น"}`);
-    const ev = on ? rollTable(doc, mid, me, picks) : null;
+    const ev = on ? rollTable(doc, on, me, picks) : null;
     if (ev && ev.wait) return ev;
-    const kind = ev && ev.h[1], safe = kind === "storm" && has(mineOf(doc, mid), "lightning-generator").length;
+    const host = on && on !== mid && doc.members.find((m) => m.id === on), kind = ev && ev.h[1], safe = kind === "storm" && has(mineOf(doc, on), "lightning-generator").length;
     const hit = kind && VOID[kind] && !safe ? here.filter((l) => VOID[kind].includes(l.o.o)) : [];
     for (const l of hit) l.void = 1;
     for (const l of here) if (!l.void) applyLine(doc, l, me);
-    if (ev) E2.push(`👻 **${tag}${ev.h[2]}** (${ev.say})`, ...resolve(doc, mid, me, kind, hit).map((x) => `- ${x}`));
+    if (ev) E2.push(`👻 **${tag}${ev.h[2]}** (${ev.say})${host ? ` เกิดกับห้องของ ${host.char}` : ""}`, ...resolve(doc, on, host || me, kind, hit).map((x) => `- ${x}`));
     for (const s2 of spook) s2.ghost--;
   }
   t.pay = t.lines.reduce((n, l) => n + (l.void ? 0 : Math.max(0, l.gp)), 0);
@@ -2428,7 +2433,9 @@ var GUIDE = [
 - ทุกคนช่วยกันวาดผังได้ วาด ย้าย หรือสั่งจัดทั้งหลังให้ห้องของเพื่อนได้ด้วย และเห็นสดว่าใครกำลังแก้อะไร
 - สิ่งที่วาดเป็น **ร่าง** ก่อนเสมอ เพื่อนในฐานเห็นทันทีและเปิดใหม่ก็ยังอยู่ แต่ยังไม่คิดเงินและไม่โพสต์ลง Discord จนกว่าจะกด **บันทึกจริง**
 - ห้องใหม่และกำแพงของใคร คนนั้นต้องกดบันทึกจริงเอง ส่วนผังที่วาดร่วมกัน ใครกดก็ได้
-- รายละเอียดห้อง กำแพงป้องกัน และ Bastion turn แก้ได้เฉพาะของตัวเอง ใช้ DT ของตัวเอง ไม่ต้องรอกัน
+- **สั่ง Order ห้องของเพื่อนได้ทุกห้อง** ห้องละ 1 Order ต่อ 1 turn ของคุณ จ่าย DT กับ GP เอง ใช้ Level ของคุณ และของที่ได้เป็นของคุณ เพื่อนยังสั่งห้องเดียวกันใน turn ของเขาได้ ไม่ต้องรอกัน
+- รายละเอียดห้องและกำแพงป้องกันแก้หรือรื้อได้เฉพาะของตัวเอง
+- สั่งห้องผีสิงของเพื่อนแล้วเกิดเหตุการณ์ ผลจะเกิดกับห้องของเจ้าของห้อง และเจ้าของห้องเป็นคนเลือกถ้าผลให้เลือกห้อง
 - Defender ใช้ร่วมกันทั้งฐาน
 - Character ของ Player คนเดียวกันอยู่ฐานเดียวกันไม่ได้
 
@@ -2823,7 +2830,7 @@ var newMember = (user, b2) => {
   return { id: newId(), uid: user.uid, dname: str(user.name, 60), avatar: url(user.avatar), ...m, freeLevel: m.level, freeUsed: 0, freeDone: false };
 };
 function addLog(doc, o2, l, past = []) {
-  const text = str(l.text, 6e3), rooms = [...new Map([...past, ...doc.specials, ...doc.basics].filter((r) => r.o === o2).map((r) => [r.id, r])).values()], refs = mention(l.rooms || {}, rooms, text, l.kind === "turn" ? 4 : 0);
+  const text = str(l.text, 6e3), rooms = [...new Map([...past, ...doc.specials, ...doc.basics].filter((r) => r.o === o2 || l.kind === "turn").map((r) => [r.id, r])).values()], refs = mention(l.rooms || {}, rooms, text, l.kind === "turn" ? 4 : 0);
   doc.log.push({ id: newId(), o: o2, ts: Date.now(), dt: 0, gp: 0, free: 0, ...l, text, rooms: refs });
 }
 var face = (d) => JSON.stringify([d.name, d.place, d.kind, d.tagline, d.images[0], d.floors, d.members.map((m) => [m.char, m.level]), d.basics.map(({ note, born, ...r }) => r), d.specials.map(({ note, ghost, shut, stock, men, curse, born, crew, ...r }) => [r, crewNames({ crew: crew || [] })]), d.walls, d.defenders]);
@@ -2866,7 +2873,7 @@ function applyPatch(doc, user, p) {
       const now = specials.find((r) => r.id === old.id);
       if (!now || !now.haunted || now.key !== old.key) bad("haunted_locked", 409);
     }
-    if (!user.dm && who.hold && Object.values(olds).some((old) => !specials.some((r) => r.id === old.id && r.key === old.key))) bad("turn_held", 409);
+    if (!user.dm && Object.values(olds).some((old) => !specials.some((r) => r.id === old.id && r.key === old.key) && (who.hold || doc.members.some((m2) => m2.hold && m2.hold.plan.some((p2) => p2.sid === old.id))))) bad("turn_held", 409);
     const fresh = specials.filter((s2) => !olds[s2.id] || olds[s2.id].key !== s2.key), says = [];
     doc.specials = [...doc.specials.filter((r) => r.o !== mid), ...specials.filter((s2) => !fresh.includes(s2))];
     for (const s2 of fresh) {
