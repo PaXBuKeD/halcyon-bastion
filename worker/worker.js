@@ -429,15 +429,23 @@ async function post(req, env, store, user, id) {
   return { doc: pub((await store.get(id)).doc, user) };
 }
 
+/** ฐานตัวอย่าง (js/sample.js) sv = รุ่นของตัวอย่าง */
+const sampleDoc = () => { const d = JSON.parse(JSON.stringify(SAMPLE.doc)); Object.assign(d, { name: d.name + ' (ตัวอย่าง)', sv: SAMPLE.v, updated: Date.now() }); for (const m of d.members) Object.assign(m, { uid: 'sample', dname: 'ฐานตัวอย่าง', avatar: '' }); return d; };
+const sampleGrowth = async store => { for (const g of SAMPLE.growth) await store.putSnap(SAMPLE.doc.id, g.n, g.ts, g.meta, g.data); };
+/** ฐานตัวอย่างที่เคยเปิดไว้: เปลี่ยนเป็นรุ่นใหม่ให้เอง ใช้ thread เดิม */
+let fresh = false;
+async function freshSample(store) {
+  const row = await store.get(SAMPLE.doc.id); if (!row || row.doc.sv === SAMPLE.v) return;
+  const { invite, post: p, thread, pv, log } = row.doc, d = { ...sampleDoc(), invite, post: p, thread, pv: (pv || 0) + 1 };
+  for (const l of d.log) { const was = log.find(x => x.id === l.id); if (was && was.sent && was.text === l.text) l.sent = was.sent; }
+  if (await store.update(d, row.ver)) await sampleGrowth(store);
+}
+
 /** DM กดโพสต์วิธีใช้: ข้อความวิธีใช้ + ฐานตัวอย่างใน thread เดียวกัน กดซ้ำ = แก้ข้อความเดิม */
 async function guide(env, store, user) {
   if (!user || !user.dm) bad(user ? 'forbidden' : 'login', user ? 403 : 401); if (!env.DISCORD_WEBHOOK) bad('no_webhook', 503);
   const id = SAMPLE.doc.id;
-  if (!await store.get(id)) {
-    const doc = JSON.parse(JSON.stringify(SAMPLE.doc)); Object.assign(doc, { name: doc.name + ' (ตัวอย่าง)', invite: newId(16), post: {}, thread: '', pv: 1, updated: Date.now() });
-    for (const m of doc.members) Object.assign(m, { uid: 'sample', dname: 'ฐานตัวอย่าง', avatar: '' }); for (const l of doc.log) delete l.sent;
-    await store.insert(doc); for (const g of SAMPLE.growth) await store.putSnap(id, g.n, g.ts, g.meta, g.data);
-  }
+  if (!await store.get(id)) { await store.insert({ ...sampleDoc(), invite: newId(16), post: {}, thread: '', pv: 1 }); await sampleGrowth(store); }
   const doc = (await store.get(id)).doc, P = { thread: doc.post.thread || '', msg: doc.post.msg || '', guide: [...(doc.post.guide || [])] }, was = P.thread; let err = null;
   try { await postGuide(env, P, tagsOf(env, doc)); } catch (e) { err = e; console.error(e.message); }
   for (let i = 0; i < 6; i++) { // เก็บเลขข้อความไว้แม้ส่งไม่ครบ กดซ้ำจะได้ทำต่อ ไม่เปิดโพสต์ซ้ำ
@@ -466,6 +474,7 @@ async function handle(req, env, ctx) {
     const auth = /^Bearer (.+)$/.exec(req.headers.get('Authorization') || '');
     const user = auth ? await verify(auth[1], env.SESSION_SECRET, 'session') : null;
     const store = { ...await d1store(env.DB), chars: uid => roster(env, uid) }, at = /^\/bastions\/([a-z0-9]{4,20})(?:\/(\w+))?$/.exec(u.pathname) || [];
+    if (!fresh) { fresh = true; try { await freshSample(store); } catch (e) { fresh = false; console.error('sample ' + (e && e.message)); } }
     if (req.method === 'POST' && at[2] === 'post') return json(await post(req, env, store, user, at[1]));
     if (req.method === 'POST' && u.pathname === '/guide') return json(await guide(env, store, user));
     let body = {};
@@ -492,4 +501,4 @@ async function handle(req, env, ctx) {
 const room = (env, id) => env.LIVE.get(env.LIVE.idFromName(id));
 export const Live = makeLive({ cleanFloors, cleanSpecial, cleanBasic, cells, finish, isId, newId, str, verify, SIZES, store: env => d1store(env.DB) });
 
-export default { fetch: handle, _api: api, _sign: sign, _rig: rig /* เต๋าล็อกผลสำหรับเทสต์ */ };
+export default { fetch: handle, _api: api, _sign: sign, _fresh: freshSample, _rig: rig /* เต๋าล็อกผลสำหรับเทสต์ */ };

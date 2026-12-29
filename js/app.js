@@ -178,13 +178,17 @@ function dlgGuide() {
 const picture = d => {
   if (d.images[0]) return `<img src="${esc(d.images[0].url)}" alt="" loading="lazy" referrerpolicy="no-referrer">`;
   const f = front(d) || groundOf(d);
-  return planSvg(d, f, { labels: false, attrs: 'aria-hidden="true" preserveAspectRatio="xMidYMid slice"' });
+  return planSvg(d, f, { labels: false, ...(d.id === SAMPLE ? { roof: 'off' } : {}), attrs: 'aria-hidden="true" preserveAspectRatio="xMidYMid slice"' });
 };
+/** ฐานตัวอย่าง: แถบแยกต่างหาก ไม่ปนกับฐานของผู้เล่น */
+const SAMPLE = 'sampleelm', bare = d => d.name.replace(/ \(ตัวอย่าง\)$/, '');
+const sampleCard = d => `<a class="eg" href="#/b/${d.id}"><div class="pic">${picture(d)}</div><div><b class="mk">ตัวอย่าง</b><h2>${esc(bare(d))}</h2><p>ฐานนี้ทำไว้ให้ดูเป็นตัวอย่าง ไม่ใช่ของผู้เล่น กดเข้าไปดูผัง ห้อง Hireling และบันทึก Bastion turn ได้ก่อนเริ่มสร้างของตัวเอง</p><span class="go">เปิดดูตัวอย่าง</span></div></a>`;
 function drawList() {
-  const L = S.list || [], q = S.q.toLowerCase();
+  const every = S.list || [], eg = every.find(d => d.id === SAMPLE), L = every.filter(d => d !== eg), q = S.q.toLowerCase();
   const show = L.filter(d => (!q || [d.name, PLACE[d.place] ? full(PLACE[d.place]) : d.location, ...d.members.map(m => m.char + ' ' + m.dname)].join(' ').toLowerCase().includes(q)) && (!S.fk || d.specials.some(s => s.key === S.fk)));
   const used = [...new Set(L.flatMap(d => d.specials.map(s => s.key)))].map(k => [k, ROOM[k]?.name || k]).sort((a, b) => a[1].localeCompare(b[1]));
   $('#app').innerHTML = `<section class="head"><div><h1>แบบแปลนของสมาคม</h1><p>Bastion ทุกแห่งของสมาชิก The Halcyon Society เปิดดูผัง ห้อง และเรื่องราวของฐานเพื่อนได้ทุกแห่ง</p></div>${btn('new', 'สร้าง Bastion', 'main')}</section>
+    ${eg ? sampleCard(eg) + `<h2 class="sec">ฐานของผู้เล่น</h2>` : ''}
     ${L.length ? `<div class="filter"><input type="search" placeholder="ค้นชื่อฐาน Character หรือที่ตั้ง" aria-label="ค้นหา" data-s="q" data-live value="${esc(S.q)}"><select data-s="fk" data-live aria-label="กรองตามห้อง"><option value="">มีห้องอะไรก็ได้</option>${opts(used, S.fk)}</select></div>` : ''}
     <div class="cards">${show.map(d => `<a class="card" href="#/b/${d.id}"><div class="pic">${picture(d)}</div>
       <div class="tb"><h2>${esc(d.name)}</h2>${placeHtml(d)}
@@ -232,7 +236,7 @@ const usable = s => own(s) || (!!me() && S.doc.specials.some(x => x.id === s.id 
 const who = id => S.d.members.find(m => m.id === id);
 function drawBase() {
   const d = S.d, many = d.members.length > 1, dmPick = S.user?.dm;
-  $('#app').innerHTML = `<section class="title"><div><h1>${esc(d.name)}</h1>${placeHtml(d, true)}${d.tagline ? `<p class="tag">${esc(d.tagline)}</p>` : ''}</div>
+  $('#app').innerHTML = `${d.id === SAMPLE ? '<p class="egbar"><b class="mk">ตัวอย่าง</b> ฐานนี้ทำไว้ให้ดูเป็นตัวอย่าง ไม่ใช่ของผู้เล่น</p>' : ''}<section class="title"><div><h1>${esc(d.id === SAMPLE ? bare(d) : d.name)}</h1>${placeHtml(d, true)}${d.tagline ? `<p class="tag">${esc(d.tagline)}</p>` : ''}</div>
       <dl>${d.members.map(m => `<div><dt>${many ? (m.id === d.founder ? 'ผู้ก่อตั้ง' : 'ร่วมฐาน') : 'เจ้าของ'}</dt><dd>${esc(m.char)} <small>Level ${m.level}</small></dd></div>`).join('')}<div><dt>Defender</dt><dd>${R.defCount(d)}</dd></div></dl></section>
     ${dmPick ? `<div class="dm"><label>DM แก้ในฐานะ <select data-act="as"><option value="">${d.me ? 'ตัวเอง' : 'ไม่แก้ (ดูอย่างเดียว)'}</option>${opts(d.members.filter(m => m.id !== d.me).map(m => [m.id, m.char]), S.as)}</select></label></div>` : ''}
     <nav class="tabs" role="tablist">${(me() ? [...TABS, SET] : TABS).map(([k, t]) => `<button role="tab" aria-selected="${S.tab === k}" data-act="tab" data-v="${k}">${t}</button>`).join('')}</nav>

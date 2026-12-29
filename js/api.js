@@ -21,8 +21,8 @@ const grown = () => JSON.parse(ls.get('hb_growth') || '{}');
 async function demoCall(method, path, body) {
   const { default: w } = await import('../worker/worker.js');
   mem = mem || JSON.parse(ls.get('hb_demo') || '{}');
-  if (ls.get('hb_sample') !== '5') { // ฐานตัวอย่างรุ่นใหม่ แทนของเดิมเฉพาะที่ยังไม่เคยแก้
-    const { default: x } = await import('./sample.js'), had = mem[x.doc.id]; if (had ? had.doc.updated === x.doc.updated : !ls.get('hb_sample')) { mem[x.doc.id] = { ver: x.ver, doc: x.doc }; const g = grown(); g[x.doc.id] = x.growth; ls.set('hb_growth', JSON.stringify(g)); } ls.set('hb_sample', '5'); ls.set('hb_demo', JSON.stringify(mem)); }
+  if (ls.get('hb_sample') !== '6') { // ฐานตัวอย่างรุ่นใหม่ แทนของเดิมเฉพาะที่ยังไม่เคยแก้
+    const { default: x } = await import('./sample.js'), had = mem[x.doc.id]; if (had ? had.doc.updated === x.doc.updated : !ls.get('hb_sample')) { mem[x.doc.id] = { ver: x.ver, doc: x.doc }; const g = grown(); g[x.doc.id] = x.growth; ls.set('hb_growth', JSON.stringify(g)); } ls.set('hb_sample', '6'); ls.set('hb_demo', JSON.stringify(mem)); }
   const save = () => ls.set('hb_demo', JSON.stringify(mem)), cp = o => JSON.parse(JSON.stringify(o));
   const st = {
     chars: async uid => (DEMO_CHARS[uid] || []).map(([name, cls, level], i) => ({ id: `demo${uid}${i}`, name, cls, level })),

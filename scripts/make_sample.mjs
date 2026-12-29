@@ -13,14 +13,14 @@ let row = null; const cp = o => JSON.parse(JSON.stringify(o));
 const store = { chars: async () => [{ id: 'demo10', name: 'Maren Holloway' }], list: async () => (row ? [cp(row)] : []), get: async () => cp(row), insert: async d => { row = { ver: 1, doc: cp(d) }; }, update: async d => { row = { ver: row.ver + 1, doc: cp(d) }; return true; } };
 const user = { uid: '1', name: 'ผู้เล่น A', avatar: '' }, api = (m, p, b) => worker._api(store, user, m, p, cp(b || {}));
 const base = {
-  name: 'บ้านเงาเอล์ม', place: 'elmshade-wood', kind: 'land', tagline: 'บ้านไม้สองชั้นที่มีกลิ่นสมุนไพรทั้งปี และมีโพรงถ้ำซ่อนอยู่หลังห้องเก็บของใต้ดิน', images: [],
-  story: `บ้านหลังนี้เคยเป็นที่พักของหัวหน้าคนงานตัดไม้จาก Elmsgate (เอล์มสเกต) พอคนงานย้ายไปตัดไม้ลึกเข้าไปใน Elmshade Wood (ป่าเอล์มเชด) บ้านก็ถูกทิ้งร้าง จน Maren Holloway (มาเรน ฮอลโลเวย์) มาเจอระหว่างเดินทางกลับจากภารกิจ และให้ The Halcyon Society ช่วยจัดการเรื่องที่ดินให้
+  name: 'บ้านเงาเอล์ม', place: 'elmshade-wood', kind: 'land', tagline: 'บ้านไม้สองชั้นริมลำธาร มีโรงงานช่าง ห้องสมุด และเรือนกระจก', images: [],
+  story: `Maren Holloway (มาเรน ฮอลโลเวย์) เจอบ้านหลังนี้ตอนหาที่หลบฝนระหว่างทางกลับจากภารกิจ เดิมเป็นที่พักของหัวหน้าคนงานตัดไม้จาก Elmsgate (เอล์มสเกต) แต่ไม่มีใครอยู่มาหลายปี หลังคารั่วและครัวใช้ไม่ได้ ส่วนโครงบ้านยังดีอยู่ Maren จึงขอให้ The Halcyon Society ช่วยเรื่องที่ดิน แล้วซ่อมมาทีละห้อง
 
-ชั้นล่างเป็นส่วนที่ทุกคนใช้ร่วมกัน ประตูหน้าเปิดเข้าโถงระหว่างห้องรับแขกกับห้องสมุด เดินต่อไปถึงโรงงานช่าง ห้องอาหาร และครัว ฝั่งตะวันออกมีเรือนกระจกต่อจากตัวบ้าน ส่วนแปลงสมุนไพรอยู่ทางตะวันตกในรั้วไม้ที่กันกวางไว้ได้บ้างไม่ได้บ้าง
+จากถนนข้ามสะพานมาก็ถึงประตูหน้า เข้าโถงแล้วห้องรับแขกอยู่ซ้ายมือ ห้องสมุดอยู่ขวามือ ด้านหลังเป็นโรงงานช่าง ห้องอาหาร และครัว สุดทางเดินเปิดไปเรือนกระจกได้ ส่วนแปลงสมุนไพรอยู่ข้างบ้านทางตะวันตก ล้อมรั้วไว้เพราะกวางชอบมากิน
 
-ชั้นบนเป็นห้องนอนกับมุมอ่านหนังสือ เปิดประตูออกไปเป็นระเบียงหินที่มองเห็นยอดเอล์มทั้งแนว
+ชั้นบนมีห้องนอนสองห้องกับมุมอ่านหนังสือ และมีระเบียงอยู่เหนือประตูหน้า
 
-ตอนขยายห้องเก็บของใต้ดิน คนงานขุดทะลุไปเจอโพรงถ้ำที่มีแอ่งน้ำใสและเห็ดเรืองแสง ปลายอีกด้านมีบันไดลิงขึ้นไปโผล่กลางป่า Maren ใช้เป็นทางลับออกจากบ้าน และยังไม่ได้บอกใครว่ารอยเท้าเล็ก ๆ ริมแอ่งน้ำนั้นไม่ใช่ของคนในบ้าน`,
+ตอนขุดห้องเก็บของใต้ดิน คนงานเจอโพรงถ้ำที่มีแอ่งน้ำ ปลายโพรงมีทางขึ้นไปโผล่ในป่าหลังบ้าน Maren เก็บไว้เป็นทางออกสำรอง เดือนก่อนมีรอยเท้าเด็กอยู่ริมแอ่งน้ำ ตอนนี้ยังหาไม่ได้ว่าเป็นของใคร`,
 };
 const rect = (x, y, w, h) => { const o = []; for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) o.push(`${x + i},${y + j}`); return o; };
 const T = v => v.map(x => Math.round(x * 10));
@@ -33,83 +33,104 @@ const box = (x, y, w, h) => [x, y, x + w, y, x + w, y + h, x, y + h];
 let D = (await api('POST', '/bastions', { base, member: { cid: 'demo10', level: 9 } })).doc;
 const F1 = D.floors[0].id, F2 = 'smpfloor2', B1 = 'smpbase1';
 
-/* ---------- รอบป่า (ตามไปทุกชั้นบนดิน) ---------- */
-const plants = [];
-const row2 = (m, pts, step, size) => { for (let i = 1; i < pts.length; i++) { const [a, b] = [pts[i - 1], pts[i]], d = Math.hypot(b[0] - a[0], b[1] - a[1]); for (let t = 0; t < d; t += step) plants.push(S(m, a[0] + ((b[0] - a[0]) * t) / d + (rnd() - 0.5) * 1.1, a[1] + ((b[1] - a[1]) * t) / d + (rnd() - 0.5) * 1.1, size * (0.8 + rnd() * 0.45), Math.floor(rnd() * 360), 0)); } };
-row2('tree', [[-13, 7], [-9.5, 0], [-8.5, -4], [-2, -5.6], [6, -5.2], [13, -5.6], [18, -4.2]], 1.9, 2.1);
-row2('pine', [[-14.5, 11], [-12.6, 2.5], [-11.2, -5.5], [-2, -8], [8, -8.2], [17, -7.6]], 2.4, 1.8);
-row2('bush', [[-11, 12], [-9.2, 6], [-7.6, -1.6]], 2.3, 1);
-row2('bush', [[-4, -3.6], [4, -3.4], [12, -3.7]], 2.7, 0.9);
-row2('flower', [[-1.2, 10.3], [3.3, 10.3]], 0.9, 0.55); row2('flower', [[6.9, 10.3], [11, 10.3]], 0.9, 0.55);
-const ground = [
+const O = (m, x, y, w, r = 0) => ({ ...S(m, x, y, w, r), e: 1 }); // ประตูและหน้าต่างที่ติดขอบห้อง
+const P = (f, p, x = {}) => L('none', p, { z: 1, f: 't' + f, ...x }); // พื้นไม่มีเส้น ชั้นบนมองลงมาเห็น
+const RF = (m, y, x0, y0, x1, y1, r = 0) => ({ id: id(), k: 'r', m, y, r, p: T([x0, y0, x1, y1]) });
+/* ---------- นอกบ้าน ---------- */
+const FR = [-13, -7, 25, 20], top = x => [0, 0, 0, -1, -1, -2, -2, -2, -2, -3, -3, -3, -3, -3, -4, -4, -4, -4, -4, -4, -4, -4, -4, -4, -3, -3, -3, -3, -3, -2, -2, -2, -2, -2, -2, -1, -1, 0][x + 13], side = y => (y < 3 ? -10 : y < 8 ? -11 : -12), wild = (x, y) => (y < top(x) || x < side(y) || (x >= 23 && y < 9)) && y < 12;
+const plants = [], clear = [[-9.7, -5.2, 1.5], [-9.7, -3.8, 1.6], [2, -5.3, 1.4], [0, -5.3, 1.4], [4, -5.3, 1.4]];
+for (let i = 0; i < 6000 && plants.length < 96; i++) {
+  const k = rnd(), w = 1.5 + rnd() * 0.9, h = w * 0.62, x = FR[0] + h + rnd() * (FR[2] - FR[0] - 2 * h), y = FR[1] + h + rnd() * 18;
+  if (!wild(Math.floor(x), Math.floor(y)) || clear.some(c => Math.hypot(c[0] - x, c[1] - y) < c[2]) || plants.some(a => Math.hypot(a.p[0] / 10 - x, a.p[1] / 10 - y) < (a.w / 10 + w) * 0.42)) continue;
+  plants.push(S(k > 0.94 ? 'autumn' : k > 0.4 ? 'tree' : 'pine', x, y, w, Math.floor(rnd() * 360), 0));
+}
+const bridge = [ // สะพานตรงกับประตูหน้า ไม้กระดานขวางทางเดิน
+  P('stone', box(4.3, 12.2, 3.4, 0.9)), P('stone', box(4.3, 15.9, 3.4, 0.9)), P('wood', box(4.8, 12.2, 2.4, 4.6)),
+  ...[4.6, 7.15].flatMap(x => [P('dark', box(x, 12.1, 0.25, 4.8)), ...[12, 13.5, 15.1, 16.6].map(y => P('dark', box(x - 0.1, y, 0.45, 0.4)))]),
 ];
 const outside = [
-  L('wood', box(15.6, 11, 4.2, 2.6), { z: 1, f: 'wood' }), // สะพาน
-  L('fence', [-3.6, 5.6, -2, 5.6, -2, -0.6, -7.6, -0.6, -7.6, 5.6, -5.4, 5.6]),
-  S('well', 13.6, 9.4, 1.6, 0, 0), S('fire', -3, 13.6, 1.5, 0, 0), S('rock', -4.8, 13, 1, 40, 0), S('rock', -1.3, 13.2, 0.9, 110, 0), S('rock', -3.2, 15.4, 0.9, 200, 0),
-  S('rock', 15.4, 3.2, 1.2, 20, 0), S('rock', 16.3, 7.4, 0.9, 80, 0), S('rock', 20.6, 1, 1.4, 150, 0), S('crystal', -12.4, -8.6, 1.3, 0, 0),
-  S('lamp', 3.6, 11, 1, 0, 0), S('lamp', 6.6, 11, 1, 0, 0), S('boat', 18.3, 7.3, 2.6, 82, 0), S('crate', 12.7, 1.2, 0.9, 10, 0), S('barrel', 12.8, 2.4, 0.8, 0, 0),
-  TX('Elmshade Wood', -6, -9.6, 1.5, 0), TX('ลำธาร', 20.4, 9, 0.9, 0), TX('ไป Elmsgate', 8.4, 18.4, 0.9, 0), TX('ทางลับจากถ้ำ', -14.2, -3.8, 0.8, 0), S('ladder', -14.2, -5.2, 1.1, 0, 0),
+  P('cobble', box(5, 10.3, 2, 1.9)), P('cobble', box(5, 16.8, 2, 0.6)), P('dirt', box(-3.5, 2.4, 3.4, 1.2)), ...bridge,
+  P('wood', box(14.7, 10.9, 1.2, 2.3)), S('boat', 17.4, 12.9, 2.6, 4, 0), S('ropecoil', 15.3, 12.8, 0.6, 0, 0), // ท่าเรือ
+  P('dark', box(3.5, 9, 5, 1.3)), S('porchsteps', 6, 10.6, 2, 0, 0), S('bench', 4.4, 9.5, 1.3, 0, 0), S('plant', 7.9, 9.6, 0.8, 0, 0),
+  L('fence', [-3.5, 3.8, -3.5, 5.5, -8.5, 5.5, -8.5, 0.5, -3.5, 0.5, -3.5, 2.2]),
+  S('lumber', -1.4, 0.9, 1.6, 0, 0), S('lumber', -1.5, -0.2, 1.4, 0, 0), S('stump', -2.7, 1.5, 0.8, 0, 0), S('wheelbarrow', -2.2, 4.7, 1.1, 60, 0), S('wagon', -1.6, 7, 2.2, 90, 0),
+  S('fire', -5.4, 9.2, 1.2, 0, 0), S('log', -5.4, 7.7, 1.6, 0, 0), S('log', -7.1, 9.3, 1.6, 90, 0), S('log', -3.7, 9.3, 1.6, 90, 0),
+  ...[[8, 11.2], [9.6, 11], [11.2, 10.7]].map(([x, y]) => S('steps', x, y, 1.5, 0, 0)), S('well', 12.8, 9.8, 1.6, 0, 0), S('bucket', 13.9, 10.1, 0.5, 0, 0),
+  ...[[18.6, 0.6], [21, 0.4], [18.8, 3], [21.2, 2.8], [18.6, 5.4], [21, 5.3]].map(([x, y]) => S('fruittree', x, y, 1.8, Math.floor(rnd() * 360), 0)), S('beehive', 19.9, 7.3, 0.9, 0, 0), S('beehive', 21.2, 7.4, 0.9, 0, 0), S('basket', 19.9, 4.2, 0.7, 0, 0),
+  S('clothesline', 14.3, -1.4, 2.4, 0, 0), S('coop', 14.3, 7, 1.5, 0, 0), S('picnic', 18.2, 9.6, 1.8, 15, 0),
+  ...[[-5.5, 13.7], [-1.5, 12.7], [10.5, 12.6], [13.4, 12.6], [22, 11.7], [1.5, 16.4], [14.6, 15.4], [18, 15.4], [9.6, 16.5]].map(([x, y]) => S('reeds', x, y, 0.9, 0, 0)), ...[[1.2, 13.8], [2.2, 14.9], [10.2, 15], [21.5, 13.2]].map(([x, y], i) => S('lily', x, y, 0.8, i * 70, 0)),
+  ...[[-6.6, 13.8, 1.1], [-4.7, 16.3, 1], [3, 12.6, 0.8], [9, 12.5, 0.7], [20.5, 15.4, 1.1], [13.7, 15.9, 0.9], [-2.6, 16.6, 0.7]].map(([x, y, w], i) => S('rock', x, y, w, i * 80, 0)),
+  ...[[1.3, 9.7], [2.6, 9.6], [9.5, 9.6], [10.7, 9.6]].map(([x, y], i) => S(i % 2 ? 'bluebell' : 'flower', x, y, 0.7, i * 50, 0)), ...[[-10.6, 18.9], [-4.6, 19.2], [1.6, 19.3], [10.4, 19.2], [17, 19.1], [23, 19.2], [22.8, 16]].map(([x, y], i) => S(i % 3 ? 'tree' : 'bush', x, y, i % 3 ? 1.7 : 1.1, i * 40, 0)),
+  S('sign', 8.6, 16.6, 0.9, 0, 0), S('lamppost', 4, 17, 0.9, 0, 0), S('lamppost', 4, 11.8, 0.9, 0, 0), S('lamppost', 8, 11.9, 0.9, 0, 0),
+  TX('Elmshade Wood', 2, -5.2, 1, 0), TX('ไป Elmsgate', 21, 18.1, 0.8, 0), TX('ทางออกจากถ้ำ', -9.7, -3.8, 0.6, 0), S('ladder', -9.7, -5.2, 1.1, 0, 0),
 ];
-/* ---------- ชั้น 1: ตัวบ้าน 10 × 9 ช่อง ---------- */
+/* ---------- ชั้น 1 ---------- */
 const house1 = [
-  L('wall', box(0, 0, 10, 9), { z: 1, f: 'wood' }), L('wood', box(3.4, 9, 3.2, 1.2), { z: 1, f: 'wood' }), // ตัวบ้านและชานหน้าบ้าน
-  S('ddoor', 5, 9, 2), S('door', 0, 7, 1, 90), S('window', 1.6, 9, 1), S('window', 8.4, 9, 1), S('window', 0, 1.6, 1, 90), S('window', 5.8, 0, 1), S('window', 2, 0, 1),
-  S('anvil', 0.8, 0.8, 1), S('gear', 3.2, 0.8, 1), S('table', 2, 3.2, 1.7), S('crate', 0.7, 3.2, 0.8),
-  S('table', 6, 3.05, 2), S('chair', 5.1, 0.8, 0.6), S('chair', 6.9, 0.8, 0.6, 0), S('hearth', 8.6, 0.55, 1.1), S('barrel', 9.6, 1.6, 0.6),
-  S('hearth', 0.6, 8.2, 1.1, 270), S('round', 3.1, 5.8, 1.4), S('shelf', 9.55, 5.9, 1.6, 90), S('shelf', 9.55, 7.6, 1.6, 90), S('shelf', 7, 5.4, 1.6), S('chair', 7, 8.2, 0.7, 180),
-  S('rug', 5, 7.6, 1.7, 90),
-  S('bush', 10.7, 1.2, 0.8, 30), S('flower', 11.4, 2.2, 0.6), S('mushroom', 10.6, 6.6, 0.7), S('flower', 11.4, 7.2, 0.6, 40), S('window', 12, 2, 1.4, 90), S('window', 12, 6, 1.4, 90),
-  S('bush', -6.4, 1, 0.7), S('bush', -5.2, 1, 0.7, 60), S('bush', -4, 1, 0.7, 120), S('flower', -6.4, 3.8, 0.55), S('flower', -5.2, 3.8, 0.55, 30), S('flower', -4, 3.8, 0.55, 60),
+  L('metal', box(12, 1, 4, 4), { z: 1 }), L('wall', [0, 0, 12, 0, 12, 5, 11, 5, 11, 9, 1, 9, 1, 5, 0, 5], { z: 1, f: 'twood' }),
+  S('ddoor', 6, 9, 2, 180), O('ddoor', 0, 3, 2, 270), O('door', 2.5, 4, 1), O('arch', 6, 4, 2), O('door', 8, 1.5, 1, 90), O('door', 10, 1.5, 1, 90), S('door', 11, 0, 1), O('arch', 5, 7.5, 1, 90), O('door', 7, 7.5, 1, 90), O('door', 12, 4.5, 1, 90), O('door', 14, 5, 1, 180),
+  O('window', 2, 0, 2), O('window', 6, 0, 2), O('window', 9, 0, 1), O('bay', 3, 9, 2, 180), O('bay', 9, 9, 2, 180), O('window', 1, 7, 1, 270), O('window', 11, 7.5, 1, 90), O('window', 14, 1, 3), O('window', 16, 3, 3, 90),
+  S('workbench', 1, 0.6, 1.6), S('toolbox', 2.4, 0.5, 0.6), S('loom', 3.3, 0.8, 1.1), S('table', 2.1, 2.1, 1.5), S('mannequin', 3.5, 2.1, 0.7), S('crate', 3.5, 3.5, 0.8), S('grindstone', 0.6, 1.5, 0.7),
+  S('chair', 4.9, 0.95, 0.6), S('chair', 6, 0.95, 0.6), S('chair', 7.1, 0.95, 0.6), S('longtable', 6, 1.75, 3), S('chair', 4.9, 2.55, 0.6, 180), S('chair', 6, 2.55, 0.6, 180), S('chair', 7.1, 2.55, 0.6, 180), S('plant', 4.5, 3.5, 0.7), S('cupboard', 7.55, 3.4, 0.9, 90),
+  S('stove', 8.6, 0.5, 0.9), S('sink', 9.5, 0.45, 0.8), S('butcher', 9, 1.6, 0.6), S('bench', 8.9, 2.4, 1.4), S('icebox', 11.5, 0.6, 0.8), S('sack', 10.5, 0.5, 0.7),
+  S('plant', 0.5, 4.5, 0.7), S('runner', 6, 7.2, 2.8, 90), S('coatrack', 5.45, 5.4, 0.7), S('clock', 6.6, 5.4, 0.7),
+  S('rug', 3, 6.9, 2.2), S('fireplace', 3, 5.5, 1.6), S('sofa', 3, 8.1, 1.7, 180), S('coffee', 3, 7, 1), S('armchair', 1.7, 6.2, 0.9, 300), S('armchair', 4.3, 6.2, 0.9, 60), S('gramophone', 1.5, 8.4, 0.7),
+  S('shelf', 7.95, 5.4, 1.6), S('shelf', 9.7, 5.4, 1.6), S('shelf', 10.55, 6.3, 1.4, 90), S('rugblue', 9, 7.4, 2.2), S('desk', 9, 7.1, 1.4), S('chair', 9, 7.75, 0.6, 180), S('globe', 10.5, 8.5, 0.7), S('books', 7.5, 6.4, 0.6), S('lamp', 7.5, 8.5, 0.6),
+  S('flowerbed', 13.2, 1.6, 1.6), S('veggie', 15, 1.6, 1.5), S('fruittree', 14, 3, 1.5), S('fern', 15.5, 3, 0.8), S('fern', 12.5, 2.9, 0.8), S('flowerbed', 15.1, 4.4, 1.4), S('wateringcan', 12.6, 3.7, 0.5),
+  ...[1.7, 3, 4.3].flatMap((y, i) => [S(i % 2 ? 'flowerbed' : 'veggie', -7, y, 1.7), S(i % 2 ? 'veggie' : 'flowerbed', -5, y, 1.7)]),
+  RF('shingle', 'gable', -0.3, -0.3, 4, 5.3, 90), RF('shingle', 'gable', 0.7, 5, 5, 9.4, 90), RF('shingle', 'gable', 7, 5, 11.3, 9.4, 90), RF('shingle', 'shed', 3.4, 8.8, 8.6, 10.5), RF('glass', 'gable', 11.9, 0.9, 16.1, 5.1, 90),
 ];
-/* ---------- ชั้น 2: ห้องนอนและระเบียงหิน ---------- */
+/* ---------- ชั้น 2 ---------- */
 const house2 = [
-  L('wall', box(0, 0, 10, 5), { z: 1, f: 'wood' }), L('fence', [0, 5, 0, 9, 10, 9, 10, 5], { f: 'stone' }),
-  S('slide', 4, 5, 2), S('window', 1, 0, 1), S('window', 6, 0, 1), S('window', 0, 3, 1, 90), S('window', 8, 5, 1), S('chimney', 0.9, 8.4, 0.9),
-  S('bed', 0.75, 0.95, 1.6), S('bed', 5.75, 0.95, 1.6), S('chest', 3.4, 0.6, 0.8), S('shelf', 4.4, 0.45, 1.2), S('shelf', 0.45, 4.1, 1.6, 90), S('round', 2.4, 3.9, 1.2), S('rug', 2.4, 3.9, 2), S('shelf', 6.4, 4.6, 1.6), S('chest', 9.4, 0.6, 0.8), S('lamp', 3.8, 3.2, 0.7),
-  S('round', 7.4, 7, 1.5), S('bush', 0.8, 5.8, 0.8), S('flower', 9.3, 8.4, 0.6), S('flower', 9.3, 7.6, 0.6, 40), S('flower', 9.3, 6.8, 0.6, 80), S('chair', 3.4, 7.4, 0.7, 180), S('chair', 4.8, 7.4, 0.7, 180),
-  TX('มุมอ่านหนังสือ', 2.4, 2.75, 0.45), TX('ระเบียงหิน', 5, 8.4, 0.6),
+  L('wall', box(4, 0, 8, 5), { z: 1, f: 'twood' }), L('fence', [5, 5, 5, 8.7, 7, 8.7, 7, 5]),
+  O('door', 5.5, 2, 1, 180), O('door', 7.5, 2, 1, 180), S('slide', 6, 5, 2, 180), O('window', 5, 0, 1), O('window', 7, 0, 1), S('window', 9, 0, 1), S('window', 4, 3.5, 1, 270), S('window', 9.5, 5, 2, 180), S('window', 12, 1, 1, 90),
+  S('bed', 4.85, 0.95, 1.5), S('nightstand', 5.7, 0.4, 0.5), S('single', 6.6, 0.95, 1.5), S('chest', 7.55, 0.5, 0.7),
+  S('shelf', 8.9, 0.45, 1.6), S('dresser', 11.3, 0.5, 1), S('desk', 4.6, 3.4, 1.3, 270), S('stool', 5.3, 3.4, 0.5), S('plant', 4.5, 4.5, 0.7),
+  S('rugcircle', 8.2, 3.5, 2.2), S('armchair', 7.5, 3.5, 0.9, 270), S('armchair', 8.9, 3.5, 0.9, 90), S('tea', 8.2, 3.5, 0.6), S('shelf', 9, 2.35, 1.2),
+  S('telescope', 5.6, 7.3, 1), S('stool', 6.4, 7.4, 0.5), S('plant', 6.6, 5.5, 0.7),
+  RF('slate', 'hip', 3.7, -0.3, 12.3, 5.3), S('stack', 10.8, 1.2, 0.9),
 ];
 /* ---------- ใต้ดิน ---------- */
+const sh = (p, d = 4) => p.map((v, i) => (i % 2 ? v : v + d));
 const under = [
-  G('cave', [3.4, 1.5, 0.4, 2.6, -3.4, 4, -7, 3.2], 1.8, { o: 1 }), G('cave', [-7, -1, -11.4, -0.4, -13, 3, -11.4, 7, -7, 7.6, -4.4, 5.2, -4.6, 1.4], 1, { z: 1, o: 1 }), G('cave', [-12, 0.4, -14, -2.4, -14.2, -4.8], 1.7, { o: 1 }),
-  G('water', [-11.4, 3.2, -9.4, 1.8, -7.4, 3, -7.6, 5.4, -10, 6], 1, { z: 1, o: 1 }), G('moss', [-6.6, 6.4, -8.6, 7], 0.9, { o: 1 }), G('moss', [-11.8, 0.9, -10, 0.1], 0.8, { o: 1 }),
-  S('mushroom', -6, 6, 1), S('mushroom', -5.4, 4.6, 0.7), S('mushroom', -8.6, 0.2, 0.9), S('mushroom', -12, 4.6, 0.8), S('stalag', -6, 0.6, 1.2), S('stalag', -11.2, 6.2, 1), S('crystal', -12.1, 2, 1.2), S('crystal', -13.1, -1.6, 0.9),
-  S('ore', -3.4, 0.6, 1.3), S('ore', -15.4, -1.4, 1.1), S('beam', 0.6, 2.5, 1.9, 70), S('beam', -3.2, 3.9, 1.9, 95), S('ladder', -14.2, -5.2, 1.1), S('torch', 3.6, 1.3, 0.8), S('torch', 6.6, 1.3, 0.8), S('boat', -9, 4.4, 1.9, 25),
-  S('barrel', 4.6, 2.5, 0.8), S('barrel', 5.4, 2.5, 0.8), S('crate', 4.6, 3.5, 0.8), TX('แอ่งน้ำใส', -9.4, 3.1, 0.6), TX('ทางลับขึ้นไปในป่า', -11.2, -5.6, 0.6),
+  G('cave', [5, 1.5, 3, 1.7, 0.6, 3.6, -3, 3.2], 1.8, { o: 1 }), G('cave', sh([-7, -1, -11.4, -0.4, -13, 3, -11.4, 7, -7, 7.6, -4.4, 5.2, -4.6, 1.4]), 1, { z: 1, o: 1 }), G('cave', sh([-12, 0.4, -13.6, -2.4, -13.7, -4.8]), 1.7, { o: 1 }),
+  G('water', sh([-11.4, 3.2, -9.4, 1.8, -7.4, 3, -7.6, 5.4, -10, 6]), 1, { z: 1, o: 1 }), G('moss', sh([-6.6, 6.4, -8.6, 7]), 0.9, { o: 1 }), 
+  ...[['mushroom', -6, 6, 1], ['mushroom', -5.4, 4.6, 0.7], ['mushroom', -8.6, 0.2, 0.9], ['mushroom', -12, 4.6, 0.8], ['stalag', -6, 0.6, 1.2], ['stalag', -11.2, 6.2, 1], ['crystal', -12.1, 2, 1.2], ['crystal', -13, -1.4, 0.8], ['lily', -9.8, 4.6, 0.8]].map(([m, x, y, w]) => S(m, x + 4, y, w)),
+  S('beam', 4.2, 1.6, 1.8, 90), S('beam', 0.4, 3.5, 1.8, 60), S('ladder', -9.7, -5.2, 1.1), S('torch', 6.5, 1.25, 0.6), S('torch', 10, 1.25, 0.6),
+  O('door', 8.5, 2, 1), S('keg', 9.5, 2.6, 0.9), S('crate', 8.5, 3.5, 0.8), S('sack', 9.4, 3.5, 0.8), TX('แอ่งน้ำ', -5.4, 3.3, 0.6), TX('ทางขึ้นไปในป่า', -7.4, -5.2, 0.5),
 ];
 const H = (name, role, note) => ({ id: id(), name, role, note, img: '' });
 const me = D.me, sp = (key, name, cells, f, x) => ({ id: id(), key, vast: false, name: '', opt: [], crew: [], note: '', haunted: false, roll: '', f, cells, ...x, ...(name ? { name } : {}) });
 const bs = (type, size, free, cells, f, x = {}) => ({ id: id(), type, size, free, name: '', note: '', cells, f, ...x });
 const specials = [
-  sp('workshop', '', rect(0, 0, 4, 4), F1, { opt: ["Carpenter's Tools", "Woodcarver's Tools", "Leatherworker's Tools", "Weaver's Tools", "Tinker's Tools", "Glassblower's Tools"], crew: [H('Bram', 'หัวหน้าช่าง', 'ช่างไม้ที่เคยทำงานกับทีมตัดไม้ชุดเดิมของบ้านหลังนี้ รู้ว่าเสาต้นไหนแข็งแรงจริง'), H('Odette', 'ช่างหนัง', 'พูดน้อย วัดทุกอย่างสามครั้งก่อนตัด'), H('Finch', 'ลูกมือ', 'อายุน้อยที่สุดในบ้าน แอบทำของเล่นไม้ไว้ใต้โต๊ะทำงาน')], note: 'ห้องที่เสียงดังที่สุดในบ้าน ทุกคนตกลงกันว่าห้ามใช้ค้อนก่อนเก้าโมงเช้า' }),
-  sp('library', '', rect(6, 5, 4, 4), F1, { crew: [H('Isolde', 'บรรณารักษ์', 'จดชื่อทุกคนที่ยืมหนังสือ แม้จะเป็นเจ้าของบ้าน')], note: 'หนังสือครึ่งหนึ่งเป็นบันทึกพืชและสัตว์ในป่า อีกครึ่งเป็นนิยายที่ Isolde ไม่ยอมรับว่าเป็นของตัวเอง' }),
-  sp('greenhouse', '', rect(10, 0, 2, 8), F1, { crew: [H('Tansy', 'คนดูแลเรือนกระจก', 'คุยกับต้นไม้ และยืนยันว่าต้นไม้ตอบ')], note: 'ต้นไม้วิเศษอยู่สุดทางเดิน ผลสุกทุกเช้าก่อนแดดส่องถึง' }),
-  sp('garden', 'แปลงสมุนไพร', rect(-7, 0, 4, 4), F1, { opt: ['สมุนไพร'], crew: [H('Tobin', 'คนสวน', 'ทำสงครามกับกวางมาสองฤดูแล้ว คะแนนยังเสมอ')], note: 'อยู่ในรั้วไม้ข้างบ้าน กวางยังแอบเข้ามากินเป็นประจำ' }),
+  sp('workshop', '', rect(0, 0, 4, 4), F1, { opt: ["Carpenter's Tools", "Woodcarver's Tools", "Leatherworker's Tools", "Weaver's Tools", "Tinker's Tools", "Glassblower's Tools"], crew: [H('Bram', 'หัวหน้าช่าง', 'เคยอยู่ทีมตัดไม้ที่ใช้บ้านหลังนี้ งานซ่อมบ้านทั้งหมดก็เป็นฝีมือ Bram'), H('Odette', 'ช่างหนัง', 'ทำเกราะหนัง กระเป๋า และรองเท้า'), H('Finch', 'ลูกมือ', 'มาฝึกงานกับ Bram ได้ครึ่งปี')], note: 'ประตูฝั่งตะวันตกเปิดออกไปลานกองไม้' }),
+  sp('library', '', rect(7, 5, 4, 4), F1, { crew: [H('Isolde', 'บรรณารักษ์', 'ใครยืมหนังสือไปต้องลงชื่อกับ Isolde ก่อน')], note: 'ส่วนใหญ่เป็นหนังสือเรื่องพืชและสัตว์ในป่า' }),
+  sp('greenhouse', '', rect(12, 1, 4, 4), F1, { crew: [H('Tansy', 'คนดูแลเรือนกระจก', 'เก็บผลไม้จากต้นกลางห้องให้ทุกเช้า')], note: 'เข้าได้จากสุดทางเดินชั้น 1' }),
+  sp('garden', 'แปลงสมุนไพร', rect(-8, 1, 4, 4), F1, { opt: ['สมุนไพร'], crew: [H('Tobin', 'คนสวน', 'ปลูกสมุนไพรและคอยซ่อมรั้วที่กวางพัง')], note: 'ทางเข้ารั้วอยู่ฝั่งเดียวกับ Workshop' }),
 ];
 const basics = [
-  bs('dining', 'roomy', 'roomy', rect(4, 0, 4, 4), F1, { note: 'โต๊ะยาวตัวเดียวที่นั่งได้ครบทั้งบ้าน' }), bs('kitchen', 'cramped', '', rect(8, 0, 2, 2), F1), bs('parlor', 'roomy', '', rect(0, 5, 4, 4), F1, { note: 'เตาผิงหินของเดิมจากสมัยคนงานตัดไม้' }),
-  bs('bedroom', 'cramped', 'cramped', rect(0, 0, 2, 2), F2, { name: 'ห้อง Maren' }), bs('bedroom', 'cramped', '', rect(5, 0, 2, 2), F2, { name: 'ห้องรับรอง' }), bs('storage', 'cramped', '', rect(4, 2, 2, 2), B1, { name: 'ห้องเก็บของ' }),
+  bs('dining', 'roomy', 'roomy', rect(4, 0, 4, 4), F1, { tx: 'parquet', note: 'โต๊ะยาวนั่งได้หกคน' }), bs('kitchen', 'cramped', '', rect(8, 0, 2, 2), F1, { tx: 'stone' }), bs('parlor', 'roomy', '', rect(1, 5, 4, 4), F1, { tx: 'dark', note: 'เตาผิงเป็นของเดิมที่มากับบ้าน' }),
+  bs('bedroom', 'cramped', 'cramped', rect(4, 0, 2, 2), F2, { tx: 'dark', name: 'ห้อง Maren' }), bs('bedroom', 'cramped', '', rect(6, 0, 2, 2), F2, { tx: 'dark', name: 'ห้องรับรอง' }), bs('storage', 'cramped', '', rect(8, 2, 2, 2), B1, { tx: 'stone', name: 'ห้องเก็บของ' }),
 ];
+const tile = (m, c) => c.map(k => `${k},${m}`), mud = rect(10, 0, 2, 2), hall1 = [...rect(0, 4, 12, 1), ...rect(5, 5, 2, 4), ...rect(8, 2, 2, 2)], up2 = [...rect(8, 0, 4, 2), ...rect(4, 2, 6, 2), ...rect(4, 4, 8, 1), ...rect(11, 2, 1, 2)], deck = rect(5, 5, 2, 4), cellar = rect(5, 1, 7, 1);
+const UP = ['10,2,n', '10,3,n'], DOWN = ['11,2,s', '11,3,s'];
 const floors = [
-  { id: B1, name: 'ใต้ดิน 1', b: 1, halls: rect(3, 1, 7, 1), stairs: ['8,2,s', '8,3,s'], doors: ['4,2,n'], art: under },
-  { id: F1, name: 'ชั้น 1', halls: [...rect(0, 4, 10, 1), ...rect(4, 5, 2, 4)], stairs: ['8,2,s', '8,3,s', '9,2,n', '9,3,n'], doors: ['2,4,n', '6,4,n', '4,6,w', '6,6,w', '10,4,w', '8,1,w'], art: [...ground, ...outside, ...plants, ...house1] },
-  { id: F2, name: 'ชั้น 2', halls: [], stairs: ['9,2,n', '9,3,n'], doors: ['1,2,n', '5,2,n'], art: house2 },
+  { id: B1, name: 'ใต้ดิน 1', b: 1, halls: cellar, ht: tile('stone', cellar), stairs: DOWN, doors: [], art: under },
+  { id: F1, name: 'ชั้น 1', halls: [...hall1, ...mud], ht: [...tile('wood', hall1), ...tile('stone', mud)], stairs: [...DOWN, ...UP], doors: [], art: [...outside, ...plants, ...house1] },
+  { id: F2, name: 'ชั้น 2', halls: [...up2, ...deck], ht: [...tile('wood', up2), ...tile('dark', deck)], stairs: UP, doors: [], art: house2 },
 ];
 // พื้นที่ทั้งหมดลงช่อง
 for (const f of floors) for (const a of f.art.filter(x => x.k === 'g')) f.art = paintLand(f.art.filter(x => x !== a), snapFree(a, (g, x, y) => hits(g, x, y)), a.m, a.o === 1 ? 1 : 0, id);
 const send = async (mine, more = {}) => { D = (await api('PATCH', '/bastions/' + D.id, { revs: D.revs, mine, ...more })).doc; };
-const member = { ...D.members[0], folk: [H('Old Wick', 'แขกประจำ', 'นักเล่าเรื่องที่แวะมาพักทุกต้นเดือน และยังไม่เคยเล่าเรื่องเดิมซ้ำ')] }, own = k => D[k].map(({ o, ...x }) => x);
+const member = { ...D.members[0], folk: [H('Old Wick', 'แขกประจำ', 'นักเล่าเรื่องจาก Elmsgate แวะมาพักเดือนละครั้ง')] }, own = k => D[k].map(({ o, ...x }) => x);
 { // พื้นที่รอบบ้าน: แผ่นผังพอดีกับที่ใช้ ไม่มีช่องว่างเหลือ
-  const F = [-18, -12, 22, 20], C2 = (x0, y0, x1, y1) => { const o = []; for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) o.push(`${x},${y}`); return o; }, inn = c => { const [x, y] = c.split(',').map(Number); return x >= F[0] && x < F[2] && y >= F[1] && y < F[3]; };
-  const line = (P, n) => { const o = new Set(); for (let i = 1; i < P.length; i++) strokeCells(P[i - 1], P[i], n).forEach(c => o.add(c)); return [...o].filter(inn); }, put = (m, c) => { floors[1].art = paintLand(floors[1].art, c.filter(inn), m, 0, id); };
-  put('grass', C2(...F)); const top = x => (x < -10 ? -4 : x < -6 ? -5 : x < 3 ? -6 : x < 9 ? -7 : x < 15 ? -6 : -5), side = y => (y < 0 ? -11 : y < 4 ? -12 : y < 9 ? -13 : y < 14 ? -14 : y < 17 ? -16 : -18);
-  put('forest', C2(...F).filter(c => { const [x, y] = c.split(',').map(Number); return y < top(x) || x < side(y); }));
-  put('water', line([[20, -12], [20, -7], [18, -4], [18, 4], [17, 7], [17, 12], [18, 15], [18, 20]], 3));
-  put('road', [...C2(4, 9, 6, 20), ...C2(6, 12, 22, 14), ...C2(-5, 6, 0, 7)].filter(c => { const [x] = c.split(',').map(Number); return x < 22; }));
-  floors[1].fr = F;
+  const all = rect(FR[0], FR[1], FR[2] - FR[0], FR[3] - FR[1]), inn = c => { const [x, y] = c.split(',').map(Number); return x >= FR[0] && x < FR[2] && y >= FR[1] && y < FR[3]; };
+  const put = (m, c) => { floors[1].art = paintLand(floors[1].art, c.filter(inn), m, 0, id); }, bank = x => (x < -5 ? 14 : x < 14 ? 13 : 12);
+  put('grass', all); put('forest', all.filter(c => wild(...c.split(',').map(Number))));
+  put('road', all.filter(c => ['17', '18'].includes(c.split(',')[1])));
+  for (let x = FR[0]; x < FR[2]; x++) put('water', rect(x, bank(x), 1, 3));
+  floors[1].fr = FR;
 }
-upgrade({ floors }); for (const a of floors[1].art) if (a.e && a.p[1] === 40) a.r = 180; // เปิดออกทางเดิน ไม่ชนโต๊ะ
+upgrade({ floors });
 await send({ member, specials, basics, walls: [], log: [] }, { floors });
 const bad = R.problems(D, me); if (bad.length) throw new Error(JSON.stringify(bad));
 /* ---------- บันทึก: ก่อสร้าง 1 รอบ (เซิร์ฟเวอร์จดให้ตอนบันทึก) และ Bastion turn 1 รอบ ---------- */
@@ -125,11 +146,12 @@ const early = is('workshop', 'library', 'dining', 'ห้อง Maren'), mid2 = 
 for (const r of [...row.doc.specials, ...row.doc.basics]) r.born = early(r) ? T1 : mid2(r) ? T2 : T3;
 const stage = (keep, lv, base) => {
   const d = JSON.parse(JSON.stringify(row.doc)), off = [...d.specials, ...d.basics].filter(r => !keep(r)); d.members[0].level = lv; if (!base) d.floors = d.floors.filter(f => !f.b);
-  for (const f of d.floors) for (const r of off.filter(x => x.f === f.id)) { const set = new Set(r.cells), wide = new Set(r.cells); if (r.key === 'garden') for (let y = -1; y < 5; y++) for (let x = -8; x < -2; x++) wide.add(`${x},${y}`);
-    f.art = f.art.filter(a => (a.k === 's' || a.k === 't') ? !(isOpen(a) ? onRoom(set, a) || (r.key === 'greenhouse' && a.p[0] === 120) : wide.has(a.p.map(v => Math.floor(v / 10)).join(','))) : !(r.key === 'garden' && a.k === 'l' && a.m === 'fence' && Math.max(...a.p.filter((_, i) => i % 2 === 0)) <= 0)); }
-  d.floors.forEach(f => { f.stairs = base || f.b ? f.stairs : f.stairs.filter(c => !c.startsWith('8,') || f.name !== 'ชั้น 1'); });
+  for (const f of d.floors) for (const r of off.filter(x => x.f === f.id)) { const set = new Set(r.cells), wide = new Set(r.cells); if (r.key === 'garden') for (let y = 0; y < 6; y++) for (let x = -9; x < -3; x++) wide.add(`${x},${y}`);
+    f.art = f.art.filter(a => (a.k === 's' || a.k === 't') ? !(isOpen(a) ? onRoom(set, a) || (r.key === 'greenhouse' && a.p[0] >= 120 && a.p[1] <= 50) : wide.has(a.p.map(v => Math.floor(v / 10)).join(','))) : !(r.key === 'garden' && a.k === 'l' && a.m === 'fence' && Math.max(...a.p.filter((_, i) => i % 2 === 0)) <= 0) && !(r.key === 'greenhouse' && ((a.k === 'r' && a.m === 'glass') || (a.k === 'l' && a.m === 'metal')))); }
+  d.floors.forEach(f => { f.stairs = base || f.b ? f.stairs : f.stairs.filter(c => !c.startsWith('11,') || f.name !== 'ชั้น 1'); });
   for (const k of ['specials', 'basics']) d[k] = d[k].filter(keep); return d;
 };
 row.growth = [[T1, stage(early, 5, false)], [T2, stage(mid2, 9, false)], [T3, row.doc]].map(([ts, d], i) => ({ n: i + 1, ts, meta: metaOf(d), data: snapOf(d) }));
+row.v = 2; // เพิ่มเลขเมื่อเปลี่ยนฐานตัวอย่าง เว็บจริงจะเปลี่ยนตามเอง
 writeFileSync(new URL('../js/sample.js', import.meta.url), '// สร้างด้วย scripts/make_sample.mjs ใช้เฉพาะโหมดทดลอง\nexport default ' + JSON.stringify(row) + ';\n');
 console.log(c.gp, 'GP free', c.free, '| turn', t.dt, 'DT', t.gp, 'GP | art', row.doc.floors.map(f => f.art.length), JSON.stringify(row).length, 'bytes');

@@ -42,6 +42,12 @@ textarea{resize:vertical}input[type=checkbox]{width:20px;height:20px;min-height:
 .dots{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:8px 0;min-height:38px;font-size:.82rem;order:-1}.tb h2{order:-3}.tb p{order:-2}
 .dots i{width:14px;height:14px;border:1.5px solid #2a1f15}.dots .my{margin-left:auto;font-weight:700;color:#7a4c06}
 
+.eg{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);color:#dcecf7;text-decoration:none;background:linear-gradient(#ffffff0d 1px,transparent 1px) 0 0/20px 20px,linear-gradient(90deg,#ffffff0d 1px,transparent 1px) 0 0/20px 20px,#173a57;border:2px dashed #7db4d8;margin-bottom:30px}
+.eg:hover{border-color:#cbe6f7}.eg .pic{aspect-ratio:1.75;border:0;border-right:2px dashed #7db4d8}.eg>div+div{padding:22px 26px;display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:10px}.eg h2{font-family:Chonburi,serif;font-weight:400;font-size:1.7rem;color:#fff}.eg p{max-width:44ch}
+.mk{background:#ffd76a;color:#1c2b38;padding:3px 12px;font-size:.95rem}.go{border:1.5px solid #cbe6f7;border-radius:6px;padding:8px 16px;font-weight:600;color:#fff}.eg:hover .go{background:#cbe6f7;color:#173a57}
+.sec{font-family:Chonburi,serif;font-weight:400;margin-bottom:14px}.egbar{background:#173a57;color:#dcecf7;border:2px dashed #7db4d8;padding:8px 14px;margin-bottom:14px}.egbar .mk{margin-right:8px}
+@media(max-width:700px){.eg{grid-template-columns:1fr}.eg .pic{border-right:0;border-bottom:2px dashed #7db4d8}.eg>div+div{padding:16px 18px}}
+
 .title{background:var(--paper);color:#2a1f15;border:6px solid var(--paper);outline:1.5px solid #2a1f15;outline-offset:-6px;display:grid;grid-template-columns:1fr auto}
 .title>div{padding:18px 22px}.title p{color:#5f4c39}.title .tag{color:#2a1f15;font-weight:500;margin-top:6px}.title h1{overflow-wrap:anywhere}
 .title dl{border-left:1.5px solid #2a1f15;min-width:230px}.title dl div{padding:7px 18px}.title dl div+div{border-top:1.5px solid #2a1f15}.title dt{font-size:.78rem;color:#6b5843}.title dd{font-weight:600}.title dd small{color:#5f4c39}
