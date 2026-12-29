@@ -33,7 +33,7 @@ async function copy(t) {
 }
 const dlg = html => { const d = $('#dlg'); d.innerHTML = html; if (!d.open) d.showModal(); d.scrollTop = 0; };
 const close = () => $('#dlg').close();
-const run = async fn => { if (S.busy) return; S.busy = true; try { await fn(); } catch (e) { if (!e.code) console.error(e); if (e.code === 'login' && S.user) { S.user = null; drawTop(); toast('หมดเวลาเข้าสู่ระบบแล้ว กดเข้าสู่ระบบใหม่ที่มุมขวาบน', true); } else toast(e.message, true); } finally { S.busy = false; } };
+const run = async fn => { if (S.busy) return; S.busy = true; const slow = setTimeout(() => document.body.classList.add('wait'), 350); try { await fn(); } catch (e) { if (!e.code) console.error(e); if (e.code === 'login' && S.user) { S.user = null; drawTop(); toast('หมดเวลาเข้าสู่ระบบแล้ว กดเข้าสู่ระบบใหม่ที่มุมขวาบน', true); } else toast(e.message, true); } finally { S.busy = false; clearTimeout(slow); document.body.classList.remove('wait'); } };
 const tag = k => (k ? `<span class="k" style="--k:${KIND[k]}">${k}</span>` : '');
 const btn = (act, t, cls = '', x = '') => `<button type="button" class="${cls}" data-act="${act}" ${x}>${t}</button>`;
 const field = (l, inner, hint = '') => `<label class="f"><span>${l}</span>${inner}${hint ? `<small>${hint}</small>` : ''}</label>`;
@@ -499,9 +499,10 @@ async function route() {
   if (p !== 'b') { tie.leave(); ed.leave(); view.leave(); S.doc = S.d = null; S.as = ''; S.plan = []; }
   drawTop(); $('#dlg').open && close();
   try {
+    if (S.lost) { S.user = (await call('GET', '/me')).user; S.lost = false; if (my !== nav) return; } // เปิดหน้าตอนเน็ตหลุด ถามใหม่ว่าใครล็อกอินอยู่
     if (p === 'b' && id) { if (S.doc?.id !== id) { S.tab = 'home'; S.sel = ''; S.as = ''; S.plan = []; S.doc = S.d = null; tie.leave(); ed.leave(); view.leave(); $('#app').innerHTML = '<p class="load">กำลังเปิดแบบแปลน…</p>'; const { doc } = await call('GET', '/bastions/' + id); if (my !== nav) return; setDoc(doc); document.title = S.doc.name + ' · Halcyon Bastion'; scrollTo(0, 0); if (S.user && (S.doc.me || S.user.dm)) tie.join(id); else tie.leave(); } } else if (p === 'join') { await join(id, code); const l = S.list || (await call('GET', '/bastions')).list; if (my !== nav) return; S.list = l; } else if (p === 'help') { document.title = 'วิธีใช้ · Halcyon Bastion'; scrollTo(0, 0); } else if (p === 'rooms') document.title = 'ห้องพิเศษ · Halcyon Bastion'; else { const l = (await call('GET', '/bastions')).list; if (my !== nav) return; S.list = l; document.title = 'Halcyon Bastion'; }
     draw();
-  } catch (e) { if (my !== nav) return; document.title = 'Halcyon Bastion'; $('#app').innerHTML = `<div class="empty"><h2>${esc(e.message)}</h2><p><a href="#/">กลับไปดูฐานทั้งหมด</a></p></div>`; drawBar(); }
+  } catch (e) { if (my !== nav) return; document.title = 'Halcyon Bastion'; $('#app').innerHTML = `<div class="empty"><h2>${esc(e.message)}</h2>${e.code === 'network' ? `<p>${btn('retry', 'ลองใหม่', 'main')}</p>` : ''}<p><a href="#/">กลับไปดูฐานทั้งหมด</a></p></div>`; drawBar(); }
 }
 async function join(id, code) {
   if (!S.user) return needLogin();
@@ -515,9 +516,10 @@ const rm = (k, id) => { S.d[k] = S.d[k].filter(r => r.id !== id); };
 const re = () => {
   if (S.d && me()) ed.settle();
   // วาดหน้าใหม่โดยคืนโฟกัสให้ปุ่มเดิม และจำตำแหน่งแถบที่เลื่อนได้
-  const a = document.activeElement, key = a?.dataset?.act && a.closest('#app') ? `[data-act="${a.dataset.act}"][data-v="${CSS.escape(a.dataset.v || '')}"]` : '', sc = $('.pane')?.scrollTop;
+  const a = document.activeElement, inApp = a?.dataset?.act && a.closest('#app'), key = inApp ? `[data-act="${a.dataset.act}"]${'v' in a.dataset ? `[data-v="${CSS.escape(a.dataset.v)}"]` : ':not([data-v])'}` : '', at = inApp ? [...document.querySelectorAll('#app button')].indexOf(a) : -1, sc = $('.pane')?.scrollTop;
   if (me()) ed.tidy(); drawBase(); drawBar();
-  if (key) $('#app ' + key)?.focus({ preventScroll: true }); if (sc && $('.pane')) $('.pane').scrollTop = sc;
+  if (key) { const all = [...document.querySelectorAll('#app button')]; ($('#app ' + key + ':not(:disabled)') || (at < 0 ? null : all.slice(at).find(b => !b.disabled) || all.slice(0, at).reverse().find(b => !b.disabled)))?.focus({ preventScroll: true }); } // ปุ่มเดิมหายไปแล้ว ไปปุ่มที่อยู่ใกล้ที่สุด
+  if (sc && $('.pane')) $('.pane').scrollTop = sc;
 };
 async function png(d, roof) { const b = await planPng(d, roof); if (!b) return toast('ยังไม่ได้วางห้องลงผัง', true); const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = `bastion-${S.d.id}.png`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); }
 const A = {
@@ -526,7 +528,7 @@ const A = {
     let doc; try { ({ doc } = await call('POST', '/guide', {})); } catch (e) { close(); throw e.code === 'no_webhook' ? Object.assign(new Error('ยังไม่ได้ตั้งค่า webhook ของ Tally ดูวิธีใน README'), { code: 'no_webhook' }) : e; }
     close(); S.tab = 'home'; S.as = ''; setDoc(doc); await publish(); location.hash = '#/b/' + doc.id; toast(S.doc.posted ? 'โพสต์แล้ว กดเปิด thread เพื่อปักหมุด' : 'โพสต์วิธีใช้แล้ว แต่ตัวอย่างยังไม่ครบ กดส่งอัปเดตไป Discord อีกครั้ง', !S.doc.posted);
   }),
-  close, login: () => login(), logout, new: () => run(dlgNew), pick: dlgPick, save: askSave,
+  retry: () => route(), close, login: () => login(), logout, new: () => run(dlgNew), pick: dlgPick, save: askSave,
   undo: () => { if (!confirm(tie.on && S.doc.members.length > 1 ? 'ทิ้งร่างผังที่ทุกคนช่วยกันวาดไว้ตั้งแต่บันทึกจริงครั้งล่าสุด?\nห้องและกำแพงใหม่ที่เพื่อนยังไม่ได้บันทึกจะยังอยู่' : 'ทิ้งทุกอย่างที่ยังไม่ได้บันทึก?')) return; if (tie.on) { S.d = { ...cp(S.doc), ...partsOf(S.d) }; ed.reset(); tie.drop(); } else setDoc(S.doc); re(); },
   'save-go': () => save(),
   tab: v => { S.tab = v; re(); }, floor: v => { S.floor = v; if (S.tool === 'move' && S.sel && findRoom(S.sel)?.f !== v) S.sel = ''; re(); }, tool: v => { S.tool = v; S.ed.art = ''; re(); }, ed: v => ed.act(v), view: v => view.act(v), thread: dlgThread, publish: () => publish(true),
@@ -572,8 +574,10 @@ const A = {
   'turn-go': () => run(async () => {
     const warn = [...new Set(R.turnCost(S.d, S.plan, S.extra, me()).lines.flatMap(l => l.warn.map(w => `${R.roomName(l.s)} (${l.o.n}): ${w}`)))]; if (warn.length && !confirm('มีข้อที่ควรตรวจก่อน:\n- ' + warn.join('\n- ') + '\n\nทำ turn เลยไหม?')) return;
     S.turnId = S.turnId || nid(); // กดซ้ำตอนเน็ตหลุดจะไม่ทำ turn ซ้ำ
-    const id = S.turnId, { doc } = await call('POST', `/bastions/${S.d.id}/turn`, { id, as: S.as, plan: S.plan.map(({ sid, i, v }) => ({ sid, i, v })), extra: S.extra, note: S.note, dt: S.dt, gp: S.gp });
-    S.turnId = ''; fresh(doc); S.plan = []; S.extra = 0; S.note = ''; S.dt = ''; S.gp = ''; turnDone(id);
+    const id = S.turnId, { doc, dup } = await call('POST', `/bastions/${S.d.id}/turn`, { id, as: S.as, plan: S.plan.map(({ sid, i, v }) => ({ sid, i, v })), extra: S.extra, note: S.note, dt: S.dt, gp: S.gp });
+    S.turnId = ''; fresh(doc); const did = dup ? (who(me()).hold?.plan || who(me()).last || []).map(p => p.sid + p.i) : null, late = did ? S.plan.filter(p => { const n = did.indexOf(p.sid + p.i); if (n >= 0) did.splice(n, 1); return n < 0; }) : [];
+    if (late.length) { S.plan = late; turnDone(id); return toast('turn ที่กดก่อนเน็ตหลุดสำเร็จไปแล้วตามผลนี้ ส่วน Order ที่เพิ่มทีหลังยังไม่ได้ทำ', true); }
+    S.plan = []; S.extra = 0; S.note = ''; S.dt = ''; S.gp = ''; turnDone(id);
   }),
   'hold-pick': k => run(async () => {
     const h = who(me()).hold; fresh((await call('POST', `/bastions/${S.d.id}/choose`, { as: S.as, pid: h.id, use: k, n: h[k] })).doc); turnDone(h.id);
@@ -590,7 +594,7 @@ const A = {
 document.addEventListener('click', e => { const b = e.target.closest('[data-act]'); if (!b || /^(SELECT|INPUT|FORM)$/.test(b.tagName) || b.disabled) return; A[b.dataset.act]?.(b.dataset.v); });
 document.addEventListener('submit', e => {
   const f = e.target, a = f.dataset.act; if (!a) return; e.preventDefault(); const q = new FormData(f), member = { cid: q.get('cid'), level: +q.get('level') };
-  if (a === 'create') run(async () => { const { doc } = await call('POST', '/bastions', { base: { name: q.get('name'), place: q.get('place'), kind: q.get('kind') }, member, hauntedStart: !!q.get('haunted') }); close(); S.tab = 'home'; setDoc(doc); publish(); location.hash = '#/b/' + doc.id; });
+  if (a === 'create') run(async () => { S.newId = S.newId || nid(); const { doc } = await call('POST', '/bastions', { id: S.newId, base: { name: q.get('name'), place: q.get('place'), kind: q.get('kind') }, member, hauntedStart: !!q.get('haunted') }); S.newId = ''; close(); S.tab = 'home'; setDoc(doc); publish(); location.hash = '#/b/' + doc.id; });
   if (a === 'crew') { const [room, id] = f.dataset.v.split('|'), L = crewOf(room), v = Object.fromEntries(['name', 'role', 'note', 'img'].map(k => [k, String(q.get(k) || '').trim()])); if (!v.name) return; const c = L.find(x => x.id === id); if (c) Object.assign(c, v); else L.push({ id: nid(), ...v }); close(); re(); }
   if (a === 'place') { S.d.place = q.get('place'); close(); re(); }
   if (a === 'choose') run(async () => { fresh((await call('POST', `/bastions/${S.d.id}/choose`, { as: S.as, pid: f.dataset.v, room: q.get('room') || '', to: q.get('to') || '' })).doc); re(); toast('บันทึกแล้ว ดูผลในแท็บบันทึก'); publish(); });
@@ -631,6 +635,6 @@ addEventListener('beforeunload', e => { if (S.d && unsafe()) e.preventDefault();
 
 (async () => {
   const err = takeLogin();
-  try { S.user = (await call('GET', '/me')).user; if (!DEMO && !S.user) store.del('hb_token'); } catch (e) { toast(e.message, true); } // เน็ตหลุดไม่ใช่หมดเวลา เก็บการเข้าสู่ระบบไว้
+  try { S.user = (await call('GET', '/me')).user; if (!DEMO && !S.user) store.del('hb_token'); } catch (e) { S.lost = true; toast(e.message, true); } // เน็ตหลุดไม่ใช่หมดเวลา เก็บการเข้าสู่ระบบไว้
   await route(); if (err) toast(err, true);
 })();

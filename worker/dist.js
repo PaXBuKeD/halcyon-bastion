@@ -2962,12 +2962,17 @@ async function api(store, user, method, path2, body = {}) {
   }
   if (!user) bad("login", 401);
   if (method === "POST" && !id) {
+    const nid2 = isId(body.id) && body.id.length >= 8 && body.id !== sample_default.doc.id ? body.id : newId(), had = await store.get(nid2);
+    if (had) {
+      if (had.doc.members.some((m2) => m2.id === had.doc.founder && m2.uid === user.uid)) return { doc: pub(had.doc, user) };
+      bad("bad_id", 409);
+    }
     const mine = (await store.list()).filter((r) => r.doc.members.some((m2) => m2.uid === user.uid)).length;
     if (mine >= MAX_PER_USER) bad("too_many", 409);
     const m = newMember(user, await fromRoster(store, user.uid, body.member));
     const now = Date.now();
     const doc = {
-      id: newId(),
+      id: nid2,
       ...cleanBase(body.base || {}),
       hauntedStart: !!body.hauntedStart,
       founder: m.id,
@@ -3011,9 +3016,9 @@ async function api(store, user, method, path2, body = {}) {
       applyPatch(doc, user, body);
     } else if (method === "POST" && sub === "turn") {
       const m = memberOf(doc, user, body.as), tid = isId(body.id) ? body.id : bad("bad_id");
-      if (doc.log.some((l) => l.id === tid)) return { doc: pub(doc, user) };
+      if (doc.log.some((l) => l.id === tid)) return { doc: pub(doc, user), dup: true };
       if (m.hold) {
-        if (m.hold.id === tid) return { doc: pub(doc, user) };
+        if (m.hold.id === tid) return { doc: pub(doc, user), dup: true };
         bad("turn_held", 409);
       }
       const plan = cleanPlan(doc, m.id, body.plan);

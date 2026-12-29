@@ -383,6 +383,12 @@ await t('ฐานที่แชร์กัน: สั่งห้องขอ
   const g = cp(d); g.specials[0].haunted = false; g.specials[2].shut = 1; g.specials[2].ghost = 2; const r = T2.runTurn(g, b, [{ id: 'p', sid: smith.id, i: 0, v: { item: 'x', price: 30 } }]); assert.deepEqual([r.t.turns, g.specials[2].shut, g.specials[2].ghost], [2, 0, 0]);
   assert.equal((await api('dm', 'DELETE', '/bastions/' + id)).s, 200);
 });
+await t('เน็ตหลุดแล้วกดซ้ำ: สร้างฐานไม่ซ้ำ และ turn ที่ทำไปแล้วบอกว่าซ้ำ', async () => {
+  const x = mk({ id: 'newbase123' }), a = await api('a', 'POST', '/bastions', x), b = await api('a', 'POST', '/bastions', x); assert.deepEqual([a.doc.id, b.doc.id, b.doc.created], ['newbase123', 'newbase123', a.doc.created]);
+  assert.equal((await api('b', 'POST', '/bastions', x)).error, 'bad_id'); const z = (await api('a', 'POST', '/bastions', mk({ id: 'sampleelm' }))).doc; assert.notEqual(z.id, 'sampleelm'); await api('a', 'DELETE', '/bastions/' + z.id);
+  const m = mineOf(a.doc); m.specials = [sp('library')]; const D = (await api('a', 'PATCH', '/bastions/newbase123', { revs: a.doc.revs, mine: m })).doc, go = () => api('a', 'POST', '/bastions/newbase123/turn', { id: 'dupturn1', plan: [{ sid: D.specials[0].id, i: 0 }] });
+  assert.equal((await go()).dup, undefined); const r = await go(); assert.deepEqual([r.dup, r.doc.log.filter(l => l.id === 'dupturn1').length], [true, 1]); await api('a', 'DELETE', '/bastions/newbase123');
+});
 await t('ประวัติของห้อง: บันทึกรู้ว่าบรรทัดไหนเป็นของห้องไหน แม้ห้องชื่อซ้ำหรือถูกรื้อ', async () => {
   const S = await import('../js/story.js'); let D = (await api('b', 'POST', '/bastions', mk())).doc, m = mineOf(D); m.specials = [sp('garden', { opt: ['อาหาร'] }), sp('garden', { opt: ['สมุนไพร'] }), sp('smithy')]; m.basics = [bs({ size: 'cramped' })];
   D = (await api('b', 'PATCH', '/bastions/' + D.id, { revs: D.revs, mine: m })).doc; const [g1, g2, sm] = D.specials, [b1] = D.basics; assert.match(S.history(D, b1.id)[0].text, /สร้าง Bedroom/); assert.equal(S.history(D, b1.id)[0].g, 500);

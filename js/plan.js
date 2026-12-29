@@ -188,8 +188,8 @@ export async function planPng(doc, roof = 'see') {
     await img.decode(); imgs.push([f, img]);
   }
   const W = Math.max(...imgs.map(i => i[1].width), 480) + 48, H = 76 + imgs.reduce((s, i) => s + i[1].height + 56, 0);
-  const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
-  const g = cv.getContext('2d'); g.fillStyle = '#15100c'; g.fillRect(0, 0, W, H);
+  const k = Math.min(1, Math.sqrt(16e6 / (W * H)), 16000 / H), cv = document.createElement('canvas'); cv.width = Math.floor(W * k); cv.height = Math.floor(H * k); // Safari บน iPhone ทำภาพเกิน 16 ล้านพิกเซลไม่ได้
+  const g = cv.getContext('2d'); g.scale(k, k); g.fillStyle = '#15100c'; g.fillRect(0, 0, W, H);
   g.fillStyle = '#e8893a'; g.font = '30px Chonburi, serif'; g.fillText(doc.name, 24, 48, W - 48);
   let y = 76;
   for (const [f, img] of imgs) { g.fillStyle = '#f3e9d9'; g.font = '600 18px "IBM Plex Sans Thai", sans-serif'; g.fillText(f.name, 24, y + 20); g.drawImage(img, 24, y + 32); y += img.height + 56; }
