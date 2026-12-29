@@ -467,7 +467,7 @@ await t('โพสต์วิธีใช้: เฉพาะ DM เปิด�
 await t('ฐานตัวอย่าง: รุ่นเก่าบนเว็บจริงเปลี่ยนเป็นรุ่นใหม่เอง ใช้ thread เดิม และไม่โพสต์บันทึกซ้ำ', async () => {
   const { default: X } = await import('../js/sample.js'), old = JSON.parse(JSON.stringify(X.doc)); Object.assign(old, { name: 'เก่า', invite: 'abcd', pv: 3, thread: 'th', post: { thread: '1', v: 3 } }); old.log.forEach(l => { l.sent = '9'; }); old.log[0].text = 'ข้อความเก่า';
   let row = { ver: 1, doc: old }, n = 0, snaps = 0; const st = { get: async () => row && JSON.parse(JSON.stringify(row)), update: async (d, v) => { assert.equal(v, row.ver); row = { ver: v + 1, doc: d }; n++; return true; }, putSnap: async () => { snaps++; } };
-  await worker._fresh(st); assert.equal(n, 1); assert.equal(snaps, 3); assert.match(row.doc.name, /บ้านเงาเอล์ม \(ตัวอย่าง\)/); assert.deepEqual([row.doc.thread, row.doc.pv, row.doc.invite, row.doc.sv], ['th', 4, 'abcd', X.v]); assert.deepEqual(row.doc.log.map(l => !!l.sent), [false, true]); assert.ok(row.doc.members.every(m => m.uid === 'sample'));
+  await worker._fresh(st); assert.equal(n, 1); assert.equal(snaps, 3); assert.match(row.doc.name, /Holloway House \(ตัวอย่าง\)/); assert.deepEqual([row.doc.thread, row.doc.pv, row.doc.invite, row.doc.sv], ['th', 4, 'abcd', X.v]); assert.deepEqual(row.doc.log.map(l => !!l.sent), [true, true]); assert.ok(row.doc.members.every(m => m.uid === 'sample'));
   await worker._fresh(st); assert.equal(n, 1); row = null; await worker._fresh(st); assert.equal(n, 1);
 });
 await t('Character เลือกได้เฉพาะของตัวเอง ชื่อมาจากทะเบียน และฐานเก่าใช้ชื่อเดิมต่อได้', async () => {

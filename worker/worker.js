@@ -437,7 +437,7 @@ let fresh = false;
 async function freshSample(store) {
   const row = await store.get(SAMPLE.doc.id); if (!row || row.doc.sv === SAMPLE.v) return;
   const { invite, post: p, thread, pv, log } = row.doc, d = { ...sampleDoc(), invite, post: p, thread, pv: (pv || 0) + 1 };
-  for (const l of d.log) { const was = log.find(x => x.id === l.id); if (was && was.sent && was.text === l.text) l.sent = was.sent; }
+  for (const l of d.log) { const was = log.find(x => x.id === l.id); if (was && was.sent) l.sent = was.sent; } // บันทึกที่โพสต์แล้วแก้ย้อนหลังไม่ได้ ไม่โพสต์ซ้ำ
   if (await store.update(d, row.ver)) await sampleGrowth(store);
 }
 

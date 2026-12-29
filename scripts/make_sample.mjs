@@ -13,7 +13,7 @@ let row = null; const cp = o => JSON.parse(JSON.stringify(o));
 const store = { chars: async () => [{ id: 'demo10', name: 'Maren Holloway' }], list: async () => (row ? [cp(row)] : []), get: async () => cp(row), insert: async d => { row = { ver: 1, doc: cp(d) }; }, update: async d => { row = { ver: row.ver + 1, doc: cp(d) }; return true; } };
 const user = { uid: '1', name: 'ผู้เล่น A', avatar: '' }, api = (m, p, b) => worker._api(store, user, m, p, cp(b || {}));
 const base = {
-  name: 'บ้านเงาเอล์ม', place: 'elmshade-wood', kind: 'land', tagline: 'บ้านไม้สองชั้นริมลำธาร มีโรงงานช่าง ห้องสมุด และเรือนกระจก', images: [],
+  name: 'Holloway House', place: 'elmshade-wood', kind: 'land', tagline: 'บ้านไม้สองชั้นริมลำธาร มีโรงงานช่าง ห้องสมุด และเรือนกระจก', images: [],
   story: `Maren Holloway (มาเรน ฮอลโลเวย์) เจอบ้านหลังนี้ตอนหาที่หลบฝนระหว่างทางกลับจากภารกิจ เดิมเป็นที่พักของหัวหน้าคนงานตัดไม้จาก Elmsgate (เอล์มสเกต) แต่ไม่มีใครอยู่มาหลายปี หลังคารั่วและครัวใช้ไม่ได้ ส่วนโครงบ้านยังดีอยู่ Maren จึงขอให้ The Halcyon Society ช่วยเรื่องที่ดิน แล้วซ่อมมาทีละห้อง
 
 จากถนนข้ามสะพานมาก็ถึงประตูหน้า เข้าโถงแล้วห้องรับแขกอยู่ซ้ายมือ ห้องสมุดอยู่ขวามือ ด้านหลังเป็นโรงงานช่าง ห้องอาหาร และครัว สุดทางเดินเปิดไปเรือนกระจกได้ ส่วนแปลงสมุนไพรอยู่ข้างบ้านทางตะวันตก ล้อมรั้วไว้เพราะกวางชอบมากิน
@@ -152,6 +152,6 @@ const stage = (keep, lv, base) => {
   for (const k of ['specials', 'basics']) d[k] = d[k].filter(keep); return d;
 };
 row.growth = [[T1, stage(early, 5, false)], [T2, stage(mid2, 9, false)], [T3, row.doc]].map(([ts, d], i) => ({ n: i + 1, ts, meta: metaOf(d), data: snapOf(d) }));
-row.v = 2; // เพิ่มเลขเมื่อเปลี่ยนฐานตัวอย่าง เว็บจริงจะเปลี่ยนตามเอง
+row.v = 3; // เพิ่มเลขเมื่อเปลี่ยนฐานตัวอย่าง เว็บจริงจะเปลี่ยนตามเอง
 writeFileSync(new URL('../js/sample.js', import.meta.url), '// สร้างด้วย scripts/make_sample.mjs ใช้เฉพาะโหมดทดลอง\nexport default ' + JSON.stringify(row) + ';\n');
 console.log(c.gp, 'GP free', c.free, '| turn', t.dt, 'DT', t.gp, 'GP | art', row.doc.floors.map(f => f.art.length), JSON.stringify(row).length, 'bytes');
