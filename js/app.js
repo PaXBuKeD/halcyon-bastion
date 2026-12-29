@@ -400,7 +400,7 @@ const tie = makeLive({
   S, me: () => me(), dragging: () => ed.busy(), busy: () => ed.busy() || typing(), rebase: (a, b) => ed.rebase(a, b),
   redraw: () => { if (S.as && !S.doc.members.some(m => m.id === S.as)) { S.as = ''; S.plan = []; if ($('#dlg').open) close(); toast('คนที่คุณแก้แทนอยู่ออกจากฐานนี้แล้ว', true); } if (!S.d.floors.some(f => f.id === S.floor)) S.floor = groundOf(S.d).id; re(); }, official: async () => (await call('GET', '/bastions/' + S.doc.id)).doc,
   trouble: (code, hit) => toast(hit ? clashText(hit) : `ร่างนี้ยังส่งให้เพื่อนไม่ได้: ${new ApiError(code).message}`, true),
-  gone: () => { S.doc = S.d = null; tie.leave(); toast('ฐานนี้ถูกลบแล้ว', true); location.hash = '#/'; }, out: () => { const id = S.doc?.id; setTimeout(() => S.doc?.id === id && !S.busy && call('GET', '/bastions/' + id).then(r => outside(r.doc)).catch(() => {}), 800); }, info: only => { if (!S.d) return; ed.drawPeers(); drawTeam(); if (!only) drawBar(); },
+  gone: () => { if (!S.doc) return; S.doc = S.d = null; tie.leave(); toast('ฐานนี้ถูกลบแล้ว', true); location.hash = '#/'; }, out: () => { const id = S.doc?.id; setTimeout(() => S.doc?.id === id && !S.busy && call('GET', '/bastions/' + id).then(r => outside(r.doc)).catch(() => {}), 800); }, info: only => { if (!S.d) return; ed.drawPeers(); drawTeam(); if (!only) drawBar(); },
 });
 const TOOL = { move: 'จัดผัง', draw: 'วาดห้อง', arr: 'จัดห้องทั้งหลัง', wall: 'สร้างกำแพงป้องกัน', hall: 'ปูพื้น', roof: 'ทำหลังคา', stair: 'วางบันได', door: 'ใส่ประตูหรือหน้าต่าง', erase: 'ลบของ', ground: 'ระบายภูมิประเทศ', scene: 'สุ่มภูมิประเทศ', stamp: 'วางของตกแต่ง', text: 'เขียนข้อความ' };
 const ago = t => { const s = Math.max(0, Math.round((Date.now() - t) / 1000)); return s < 60 ? 'เมื่อกี้' : s < 3600 ? `${Math.floor(s / 60)} นาทีก่อน` : s < 86400 ? `${Math.floor(s / 3600)} ชม. ก่อน` : day(t); };
@@ -591,15 +591,15 @@ const A = {
   png: () => run(() => png(S.d, S.tab === 'plan' ? S.ed?.roof : 'see')),
   invite: () => copy(`${location.href.split('#')[0]}#/join/${S.d.id}/${S.d.invite}`),
   'invite-new': () => run(async () => { S.doc.invite = S.d.invite = (await call('POST', `/bastions/${S.d.id}/invite`)).doc.invite; toast('เปลี่ยนลิงก์แล้ว ลิงก์เดิมใช้ไม่ได้อีก'); }),
-  leave: () => { if (confirm('แยกตัวออกจากฐานนี้? ห้อง กำแพง และบันทึกของคุณจะออกไปด้วยและหายจากหน้านี้')) run(async () => { await call('POST', `/bastions/${S.d.id}/leave`); location.hash = '#/'; }); },
+  leave: () => { if (confirm('แยกตัวออกจากฐานนี้? ห้อง กำแพง และบันทึกของคุณจะออกไปด้วยและหายจากหน้านี้')) run(async () => { await call('POST', `/bastions/${S.d.id}/leave`); S.doc = S.d = null; tie.leave(); location.hash = '#/'; }); },
   kick: v => { if (confirm(`นำ ${who(v).char} ออก? ห้องและกำแพงของเขาจะหายไปจากฐานนี้`)) run(async () => { const { doc } = await call('POST', `/bastions/${S.d.id}/leave`, { mid: v }); S.as = ''; fresh(doc); re(); }); },
-  del: () => { if (confirm(`ลบ ${S.d.name} ถาวร? กู้คืนไม่ได้`)) run(async () => { await call('DELETE', '/bastions/' + S.d.id); location.hash = '#/'; }); },
+  del: () => { if (confirm(`ลบ ${S.d.name} ถาวร? กู้คืนไม่ได้`)) run(async () => { await call('DELETE', '/bastions/' + S.d.id); S.doc = S.d = null; tie.leave(); location.hash = '#/'; }); },
 };
 document.addEventListener('click', e => { const b = e.target.closest('[data-act]'); if (!b || /^(SELECT|INPUT|FORM)$/.test(b.tagName) || b.disabled) return; A[b.dataset.act]?.(b.dataset.v); });
 document.addEventListener('submit', e => {
   const f = e.target, a = f.dataset.act; if (!a) return; e.preventDefault(); const q = new FormData(f), member = { cid: q.get('cid'), level: +q.get('level') };
   if (a === 'create') run(async () => { S.newId = S.newId || nid(); const { doc } = await call('POST', '/bastions', { id: S.newId, base: { name: q.get('name'), place: q.get('place'), kind: q.get('kind') }, member, hauntedStart: !!q.get('haunted') }); S.newId = ''; close(); S.tab = 'home'; setDoc(doc); publish(); location.hash = '#/b/' + doc.id; });
-  if (a === 'crew') { const [room, id] = f.dataset.v.split('|'), L = crewOf(room), v = Object.fromEntries(['name', 'role', 'note', 'img'].map(k => [k, String(q.get(k) || '').trim()])); if (!v.name) return; const c = L.find(x => x.id === id); if (c) Object.assign(c, v); else L.push({ id: nid(), ...v }); close(); re(); }
+  if (a === 'crew') { const [room, id] = f.dataset.v.split('|'); if (room && !findRoom(room)) { close(); return toast('ห้องนี้ถูกรื้อไปแล้ว', true); } const L = crewOf(room), v = Object.fromEntries(['name', 'role', 'note', 'img'].map(k => [k, String(q.get(k) || '').trim()])); if (!v.name) return; const c = L.find(x => x.id === id); if (c) Object.assign(c, v); else L.push({ id: nid(), ...v }); close(); re(); }
   if (a === 'place') { S.d.place = q.get('place'); close(); re(); }
   if (a === 'choose') run(async () => { fresh((await call('POST', `/bastions/${S.d.id}/choose`, { as: S.as, pid: f.dataset.v, room: q.get('room') || '', to: q.get('to') || '' })).doc); re(); toast('บันทึกแล้ว ดูผลในแท็บบันทึก'); publish(); });
   if (a === 'pk-own') picker.own(q);
