@@ -27,11 +27,11 @@ class Err extends Error { constructor(status, code) { super(code); this.status =
 const bad = (code, status = 400) => { throw new Err(status, code); };
 
 /* ---------- ตรวจและทำความสะอาดข้อมูล ---------- */
-const str = (v, max) => String(v == null ? '' : v).replace(/[\u0000-\u0008\u000b-\u001f]/g, '').slice(0, max);
+const str = (v, max) => String(v == null ? '' : v).replace(/[\u0000-\u0008\u000b-\u001f\u202a-\u202e\u2066-\u2069]/g, '').slice(0, max).toWellFormed().replace(/\ufffd/g, ''); // ตัดกลางอีโมจิแล้วเหลือครึ่งตัว Discord ไม่รับ
 const int = (v, lo, hi, def = lo) => { const n = Math.floor(Number(v)); return Number.isFinite(n) ? Math.min(hi, Math.max(lo, n)) : def; };
 const isId = v => typeof v === 'string' && /^[a-z0-9]{4,20}$/.test(v);
 const arr = (v, max) => (Array.isArray(v) ? v.slice(0, max) : []);
-const url = v => { const s = str(v, 600).trim(); return /^https:\/\/[^\s"'<>]+$/.test(s) ? s : ''; };
+const url = v => { const s = str(v, 600).trim(); return /^https:\/\/[^\s"'<>\\]+$/.test(s) && URL.canParse(s) && new URL(s).hostname.includes('.') ? s : ''; };
 const newId = (n = 10) => { const a = crypto.getRandomValues(new Uint8Array(n)); return Array.from(a, b => 'abcdefghijkmnpqrstuvwxyz23456789'[b % 32]).join(''); };
 function cells(v, max) {
   const out = new Set();

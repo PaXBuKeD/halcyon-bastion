@@ -2463,7 +2463,7 @@ var UA = "DiscordBot (https://github.com/PaXBuKeD/halcyon-bastion, 1.0)";
 var GOLD = 14723402;
 var COLOR = { build: 4624591, turn: 6464850, haunt: 10123485 };
 var TITLE = { build: "🔨 ก่อสร้าง", turn: "🏡 Bastion turn", haunt: "👻 เหตุการณ์ผีสิง" };
-var cut = (s2, n) => s2.length > n ? s2.slice(0, n - 1) + "…" : s2;
+var cut = (s2, n) => s2.length > n ? s2.slice(0, n - 1).replace(/[\ud800-\udbff]$/, "") + "…" : s2;
 var wait = (ms) => new Promise((r) => setTimeout(r, ms));
 var tagsOf = (env, doc) => [doc.members.length > 1 ? env.TAG_SHARED : env.TAG_SOLO, doc.kind === "mobile" && env.TAG_MOBILE, (doc.specials.some(isHaunted) || doc.hauntedStart && !doc.specials.length) && env.TAG_HAUNTED].filter(Boolean);
 async function retag(env, thread, body) {
@@ -2493,7 +2493,7 @@ async function hook(env, method, path2, query, payload, files = []) {
     }
     if (r.ok) return r.status === 204 ? {} : r.json();
     const j = await r.json().catch(() => ({}));
-    throw Object.assign(new Error(`Discord ${r.status} ${j.code || ""} ${j.message || ""}`), { gone: r.status === 404 || [10003, 10008].includes(j.code) });
+    throw Object.assign(new Error(`Discord ${r.status} ${j.code || ""} ${j.message || ""}`), { status: r.status, gone: r.status === 404 || [10003, 10008].includes(j.code) });
   }
 }
 function headPayload(doc, link, files = []) {
@@ -2545,7 +2545,7 @@ async function sync(store, env, id, files = null) {
   try {
     if (files) {
       const payload = headPayload(doc, link, files);
-      for (let i = 0; i < 2; i++) try {
+      for (let i = 0; i < 3; i++) try {
         if (P2.thread && P2.msg) await hook(env, "PATCH", "/messages/" + P2.msg, { thread_id: P2.thread }, payload, files);
         else if (P2.thread) P2.msg = (await hook(env, "POST", "", { wait: "true", thread_id: P2.thread }, payload, files)).id;
         else {
@@ -2557,7 +2557,11 @@ async function sync(store, env, id, files = null) {
         P2.v = doc.pv || 0;
         break;
       } catch (e) {
-        if (!e.gone || i || !P2.thread) throw e;
+        if (e.status === 400 && payload.embeds[0].thumbnail) {
+          delete payload.embeds[0].thumbnail;
+          continue;
+        }
+        if (!e.gone || i > 1 || !P2.thread) throw e;
         P2.thread = P2.msg = "";
         P2.guide = [];
       }
@@ -2620,7 +2624,7 @@ var Err = class extends Error {
 var bad = (code, status = 400) => {
   throw new Err(status, code);
 };
-var str = (v, max) => String(v == null ? "" : v).replace(/[\u0000-\u0008\u000b-\u001f]/g, "").slice(0, max);
+var str = (v, max) => String(v == null ? "" : v).replace(/[\u0000-\u0008\u000b-\u001f\u202a-\u202e\u2066-\u2069]/g, "").slice(0, max).toWellFormed().replace(/\ufffd/g, "");
 var int = (v, lo, hi, def = lo) => {
   const n = Math.floor(Number(v));
   return Number.isFinite(n) ? Math.min(hi, Math.max(lo, n)) : def;
@@ -2629,7 +2633,7 @@ var isId = (v) => typeof v === "string" && /^[a-z0-9]{4,20}$/.test(v);
 var arr = (v, max) => Array.isArray(v) ? v.slice(0, max) : [];
 var url = (v) => {
   const s2 = str(v, 600).trim();
-  return /^https:\/\/[^\s"'<>]+$/.test(s2) ? s2 : "";
+  return /^https:\/\/[^\s"'<>\\]+$/.test(s2) && URL.canParse(s2) && new URL(s2).hostname.includes(".") ? s2 : "";
 };
 var newId = (n = 10) => {
   const a = crypto.getRandomValues(new Uint8Array(n));

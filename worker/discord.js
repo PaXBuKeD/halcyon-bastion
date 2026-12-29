@@ -5,7 +5,7 @@ import { GUIDE, GUIDE_TITLE, GUIDE_EXAMPLE } from '../js/guide.js';
 const UA = 'DiscordBot (https://github.com/PaXBuKeD/halcyon-bastion, 1.0)';
 const GOLD = 0xe0a94a, COLOR = { build: 0x4690cf, turn: 0x62a552, haunt: 0x9a78dd };
 const TITLE = { build: '🔨 ก่อสร้าง', turn: '🏡 Bastion turn', haunt: '👻 เหตุการณ์ผีสิง' };
-const cut = (s, n) => (s.length > n ? s.slice(0, n - 1) + '…' : s);
+const cut = (s, n) => (s.length > n ? s.slice(0, n - 1).replace(/[\ud800-\udbff]$/, '') + '…' : s);
 const wait = ms => new Promise(r => setTimeout(r, ms));
 
 /** แท็กของ thread ตามสภาพของฐาน (ID อยู่ใน wrangler.toml) */
@@ -26,7 +26,7 @@ async function hook(env, method, path, query, payload, files = []) {
     if (r.status === 429 && i < 2) { const j = await r.json().catch(() => ({})); await wait(Math.min(4000, (Number(j.retry_after) || 1) * 1000 + 100)); continue; }
     if (r.ok) return r.status === 204 ? {} : r.json();
     const j = await r.json().catch(() => ({}));
-    throw Object.assign(new Error(`Discord ${r.status} ${j.code || ''} ${j.message || ''}`), { gone: r.status === 404 || [10003, 10008].includes(j.code) });
+    throw Object.assign(new Error(`Discord ${r.status} ${j.code || ''} ${j.message || ''}`), { status: r.status, gone: r.status === 404 || [10003, 10008].includes(j.code) });
   }
 }
 
@@ -61,12 +61,13 @@ export async function sync(store, env, id, files = null) {
   try {
     if (files) {
       const payload = headPayload(doc, link, files);
-      for (let i = 0; i < 2; i++) try {
+      for (let i = 0; i < 3; i++) try {
         if (P.thread && P.msg) await hook(env, 'PATCH', '/messages/' + P.msg, { thread_id: P.thread }, payload, files);
         else if (P.thread) P.msg = (await hook(env, 'POST', '', { wait: 'true', thread_id: P.thread }, payload, files)).id;
         else { const r = await hook(env, 'POST', '', { wait: 'true' }, { ...payload, thread_name: cut(doc.name, 95), ...(tagsOf(env, doc).length ? { applied_tags: tagsOf(env, doc) } : {}) }, files); P.thread = r.channel_id; P.msg = r.id; P.face = look; }
         P.v = doc.pv || 0; break;
-      } catch (e) { if (!e.gone || i || !P.thread) throw e; P.thread = P.msg = ''; P.guide = []; } // thread หรือหัวโพสต์ถูกลบไปแล้ว สร้างใหม่
+      } catch (e) { if (e.status === 400 && payload.embeds[0].thumbnail) { delete payload.embeds[0].thumbnail; continue; } // Discord ไม่รับลิงก์ภาพหน้าปก โพสต์ต่อโดยไม่มีภาพนั้น
+        if (!e.gone || i > 1 || !P.thread) throw e; P.thread = P.msg = ''; P.guide = []; } // thread หรือหัวโพสต์ถูกลบไปแล้ว สร้างใหม่
     }
     if (P.thread) for (const l of doc.log.filter(x => !x.sent).sort((a, b) => a.ts - b.ts).slice(0, 10)) { await hook(env, 'POST', '', { wait: 'true', thread_id: P.thread }, logPayload(doc, l)); sent.push(l.id); }
     if (P.thread && !P.guide?.length && P.face !== look && await retag(env, P.thread, { name: cut(doc.name, 95), applied_tags: tagsOf(env, doc) })) P.face = look; // แก้ไม่สำเร็จไม่กระทบโพสต์ ลองใหม่ครั้งหน้า
