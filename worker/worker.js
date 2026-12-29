@@ -192,7 +192,7 @@ function applyPatch(doc, user, p) {
     if (says.length) addLog(doc, mid, { kind: 'haunt', text: 'ห้องใหม่ของฐานผีสิง\n' + says.join('\n') });
     doc.basics = [...doc.basics.filter(r => r.o !== mid), ...mine(m.basics, 60, (r, o) => cleanBasic(r, o, before.basics.find(b => b.id === r.id)))];
     // ลบบันทึกได้ แต่เพิ่มหรือแก้ข้อความเองไม่ได้
-    const kept = new Set(arr(m.log, 400).map(l => l && l.id));
+    const kept = new Set(arr(m.log, 20000).map(l => l && l.id));
     for (const l of doc.log) if (l.o === mid && before.log.some(x => x.id === l.id) && !kept.has(l.id)) { l.gone = 1; who.freeUsed = Math.max(0, who.freeUsed - l.free); }
     doc.log = doc.log.filter(l => !l.gone);
     const wf = {};
@@ -483,7 +483,7 @@ async function handle(req, env, ctx) {
     if (req.method === 'POST' || req.method === 'PATCH') {
       const t = await req.text();
       if (t.length > 1e6) bad('too_big', 413);
-      try { body = JSON.parse(t || '{}') || {}; } catch { bad('bad_json'); }
+      try { body = JSON.parse(t || '{}'); } catch { bad('bad_json'); } if (!body || typeof body !== 'object' || Array.isArray(body)) bad('bad_json');
     }
     const gone = req.method === 'DELETE' && !at[2] && at[1] ? await store.get(at[1]) : null;
     const out = await api(store, user, req.method, u.pathname, body);

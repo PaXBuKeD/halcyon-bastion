@@ -2884,7 +2884,7 @@ function applyPatch(doc, user, p) {
     }
     if (says.length) addLog(doc, mid, { kind: "haunt", text: "ห้องใหม่ของฐานผีสิง\n" + says.join("\n") });
     doc.basics = [...doc.basics.filter((r) => r.o !== mid), ...mine(m.basics, 60, (r, o2) => cleanBasic(r, o2, before.basics.find((b2) => b2.id === r.id)))];
-    const kept = new Set(arr(m.log, 400).map((l) => l && l.id));
+    const kept = new Set(arr(m.log, 2e4).map((l) => l && l.id));
     for (const l of doc.log) if (l.o === mid && before.log.some((x) => x.id === l.id) && !kept.has(l.id)) {
       l.gone = 1;
       who.freeUsed = Math.max(0, who.freeUsed - l.free);
@@ -3283,10 +3283,11 @@ async function handle(req, env, ctx) {
       const t = await req.text();
       if (t.length > 1e6) bad("too_big", 413);
       try {
-        body = JSON.parse(t || "{}") || {};
+        body = JSON.parse(t || "{}");
       } catch {
         bad("bad_json");
       }
+      if (!body || typeof body !== "object" || Array.isArray(body)) bad("bad_json");
     }
     const gone = req.method === "DELETE" && !at[2] && at[1] ? await store.get(at[1]) : null;
     const out = await api(store, user, req.method, u.pathname, body);
