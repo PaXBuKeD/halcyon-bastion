@@ -6,8 +6,8 @@ import { upgrade } from './open.js';
 
 const cp = o => JSON.parse(JSON.stringify(o));
 export const COLORS = ['#e8590c', '#7048e8', '#0c8599', '#c2255c', '#2f9e44', '#1971c2', '#a5620c', '#862e9c'];
-/** ctx = { S, me, busy (กำลังลากหรือพิมพ์), dragging, rebase, redraw, official, trouble, gone, info } */
-export function makeLive({ S, me, busy, dragging, rebase, redraw, official, trouble, gone, info }) {
+/** ctx = { S, me, busy (กำลังลากหรือพิมพ์), dragging, rebase, redraw, official, trouble, gone, out, info } */
+export function makeLive({ S, me, busy, dragging, rebase, redraw, official, trouble, gone, out, info }) {
   let ws = null, id = '', sid = '', v = 0, seen = null, sent = null, ready = false, tries = 0, timer = 0, beat = 0, inbox = null, stuck = '', at = {}, atT = 0, applying = false;
   const L = { feed: [], who: [], at: {}, flash: {} };
   const post = o => ws?.readyState === 1 && ws.send(JSON.stringify(o));
@@ -17,7 +17,7 @@ export function makeLive({ S, me, busy, dragging, rebase, redraw, official, trou
   function open() {
     const w = ws = new WebSocket(API_URL.replace(/^http/, 'ws') + `/bastions/${id}/live`);
     w.onopen = () => post({ t: 'hi', token: store.get('hb_token') }); w.onmessage = e => { if (w === ws && e.data !== 'pong') hear(JSON.parse(e.data)); };
-    w.onclose = e => { if (w !== ws) return; ready = false; sent = null; L.who = []; L.at = {}; info(); if (e.code === 4003 || e.code === 4004) { ws = null; return; } timer = setTimeout(() => id && open(), Math.min(30000, 1000 * 2 ** tries++)); };
+    w.onclose = e => { if (w !== ws) return; const was = ready; ready = false; sent = null; L.who = []; L.at = {}; info(); if (e.code === 4003 || e.code === 4004) { ws = null; if (was && e.code === 4003) out(); return; } timer = setTimeout(() => id && open(), Math.min(30000, 1000 * 2 ** tries++)); };
     clearInterval(beat); beat = setInterval(() => { if (ws?.readyState === 1) ws.send('ping'); }, 30000);
   }
   function hear(m) {

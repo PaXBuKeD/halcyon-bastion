@@ -70,12 +70,16 @@ function adopt(doc, base = S.doc) {
   upgrade(doc); const r = merge(base, S.d, doc, me()); ed.rebase(base, doc); S.doc = doc; S.d = r.doc; if (!S.d.floors.some(f => f.id === S.floor)) S.floor = groundOf(S.d).id; return r.hit;
 }
 const clashText = hit => `${hit.slice(0, 4).join(', ')} ชนกับของที่เพื่อนวางไว้ เว็บย้ายกลับที่เดิมหรือเก็บออกจากผังให้ ตรวจแล้วบันทึกอีกครั้ง`;
+/** เราไม่ได้เป็นสมาชิกของฐานนี้แล้ว (DM นำออก หรือแยกตัวจากอีกแท็บ): เปิดดูต่อได้อย่างเดียว */
+function outside(doc) {
+  if (S.doc?.id !== doc.id || !S.doc.me || doc.me) return; tie.leave(); if ($('#dlg').open) $('#dlg').close(); S.as = ''; S.plan = []; setDoc(doc); if (S.tab === 'set') S.tab = 'home'; re(); toast('คุณไม่ได้เป็นสมาชิกของฐานนี้แล้ว เปิดดูได้อย่างเดียว', true);
+}
 /** ฐานที่แชร์กัน: ดึงงานของเพื่อนมาใส่ผังที่เปิดอยู่เป็นระยะ ไม่ขัดจังหวะตอนกำลังลากหรือพิมพ์ */
 async function live() {
   const d = S.doc, idle = () => S.doc === d && !S.busy && !document.hidden && !$('#dlg').open && !tie.on && !ed.busy() && !/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName);
   if (!d || !me() || d.members.length < 2 || !idle()) return;
   try {
-    if ((await call('GET', `/bastions/${d.id}/rev`)).updated === d.updated) return; const { doc } = await call('GET', '/bastions/' + d.id); if (!idle()) return; // กำลังทำอะไรอยู่ รอรอบหน้า
+    if ((await call('GET', `/bastions/${d.id}/rev`)).updated === d.updated) return; const { doc } = await call('GET', '/bastions/' + d.id); if (d.me && !doc.me) return outside(doc); if (!idle()) return; // กำลังทำอะไรอยู่ รอรอบหน้า
     const hit = adopt(doc); re(); toast(hit.length ? clashText(hit) : 'เพื่อนเพิ่งแก้ฐาน เว็บอัปเดตให้แล้ว', !!hit.length);
   } catch { /* รอบหน้าลองใหม่ */ }
 }
@@ -396,7 +400,7 @@ const tie = makeLive({
   S, me: () => me(), dragging: () => ed.busy(), busy: () => ed.busy() || typing(), rebase: (a, b) => ed.rebase(a, b),
   redraw: () => { if (!S.d.floors.some(f => f.id === S.floor)) S.floor = groundOf(S.d).id; re(); }, official: async () => (await call('GET', '/bastions/' + S.doc.id)).doc,
   trouble: (code, hit) => toast(hit ? clashText(hit) : `ร่างนี้ยังส่งให้เพื่อนไม่ได้: ${new ApiError(code).message}`, true),
-  gone: () => { S.doc = S.d = null; tie.leave(); toast('ฐานนี้ถูกลบแล้ว', true); location.hash = '#/'; }, info: only => { if (!S.d) return; ed.drawPeers(); drawTeam(); if (!only) drawBar(); },
+  gone: () => { S.doc = S.d = null; tie.leave(); toast('ฐานนี้ถูกลบแล้ว', true); location.hash = '#/'; }, out: () => { const id = S.doc?.id; setTimeout(() => S.doc?.id === id && !S.busy && call('GET', '/bastions/' + id).then(r => outside(r.doc)).catch(() => {}), 800); }, info: only => { if (!S.d) return; ed.drawPeers(); drawTeam(); if (!only) drawBar(); },
 });
 const TOOL = { move: 'จัดผัง', draw: 'วาดห้อง', arr: 'จัดห้องทั้งหลัง', wall: 'สร้างกำแพงป้องกัน', hall: 'ปูพื้น', roof: 'ทำหลังคา', stair: 'วางบันได', door: 'ใส่ประตูหรือหน้าต่าง', erase: 'ลบของ', ground: 'ระบายภูมิประเทศ', scene: 'สุ่มภูมิประเทศ', stamp: 'วางของตกแต่ง', text: 'เขียนข้อความ' };
 const ago = t => { const s = Math.max(0, Math.round((Date.now() - t) / 1000)); return s < 60 ? 'เมื่อกี้' : s < 3600 ? `${Math.floor(s / 60)} นาทีก่อน` : s < 86400 ? `${Math.floor(s / 3600)} ชม. ก่อน` : day(t); };
