@@ -2864,7 +2864,7 @@ function applyPatch(doc, user, p) {
     check("m:" + mid);
     const m = p.mine;
     Object.assign(who, cleanMember(m.member || {}));
-    if (m.member.freeDone) who.freeDone = true;
+    if (m.member?.freeDone) who.freeDone = true;
     if (self && self.id === mid) {
       who.dname = str(user.name, 60);
       who.avatar = url(user.avatar);

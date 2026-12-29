@@ -174,7 +174,7 @@ function applyPatch(doc, user, p) {
   if (p.mine) {
     check('m:' + mid);
     const m = p.mine;
-    Object.assign(who, cleanMember(m.member || {})); if (m.member.freeDone) who.freeDone = true;
+    Object.assign(who, cleanMember(m.member || {})); if (m.member?.freeDone) who.freeDone = true;
     if (self && self.id === mid) { who.dname = str(user.name, 60); who.avatar = url(user.avatar); }
     const taken = new Set([...doc.basics, ...doc.specials].filter(r => r.o !== mid).map(r => r.id));
     const mine = (v, max, fn) => arr(v, max).filter(withId()).map(r => (taken.has(r.id) ? bad('bad_id') : fn(r, mid)));

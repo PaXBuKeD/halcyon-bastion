@@ -91,7 +91,7 @@ async function push(extra = {}, tries = 0) {
   if (ch.includes('floors')) p.floors = d.floors;
   if (ch.includes('defenders')) p.defenders = d.defenders;
   if (ch.includes('plan')) p.plan = moved(S.doc, d, m);
-  if (ch.includes('mine')) Object.assign(p, { mine: mine(d, m), mason: !!S.mason, dt: S.dt, gp: S.gp });
+  if (ch.includes('mine')) Object.assign(p, { mine: { ...mine(d, m), log: d.log.filter(l => l.o === m).map(l => ({ id: l.id })) }, mason: !!S.mason, dt: S.dt, gp: S.gp });
   const sent = cp(d);
   try { const { doc } = await call('PATCH', '/bastions/' + d.id, p); fresh(doc, sent); } catch (e) {
     if (!['conflict', 'overlap', 'floor_in_use'].includes(e.code) || tries > 3) throw e;
@@ -239,13 +239,13 @@ const own = r => !!me() && r.o === me();
 const usable = s => own(s) || (!!me() && S.doc.specials.some(x => x.id === s.id && x.key === s.key));
 const who = id => S.d.members.find(m => m.id === id);
 function drawBase() {
-  const d = S.d, many = d.members.length > 1, dmPick = S.user?.dm;
+  const d = S.d, many = d.members.length > 1, dmPick = S.user?.dm; if (S.tab === 'set' && !me()) S.tab = 'home';
   $('#app').innerHTML = `${d.id === SAMPLE ? '<p class="egbar"><b class="mk">ตัวอย่าง</b> ฐานนี้ทำไว้ให้ดูเป็นตัวอย่าง ไม่ใช่ของผู้เล่น</p>' : ''}<section class="title"><div><h1>${esc(d.id === SAMPLE ? bare(d) : d.name)}</h1>${placeHtml(d, true)}${d.tagline ? `<p class="tag">${esc(d.tagline)}</p>` : ''}</div>
       <dl>${d.members.map(m => `<div><dt>${many ? (m.id === d.founder ? 'ผู้ก่อตั้ง' : 'ร่วมฐาน') : 'เจ้าของ'}</dt><dd>${esc(m.char)} <small>Level ${m.level}</small></dd></div>`).join('')}<div><dt>Defender</dt><dd>${R.defCount(d)}</dd></div></dl></section>
     ${dmPick ? `<div class="dm"><label>DM แก้ในฐานะ <select data-act="as"><option value="">${d.me ? 'ตัวเอง' : 'ไม่แก้ (ดูอย่างเดียว)'}</option>${opts(d.members.filter(m => m.id !== d.me).map(m => [m.id, m.char]), S.as)}</select></label></div>` : ''}
     <nav class="tabs" role="tablist">${(me() ? [...TABS, SET] : TABS).map(([k, t]) => `<button role="tab" aria-selected="${S.tab === k}" data-act="tab" data-v="${k}">${t}</button>`).join('')}</nav>
     <div id="team" aria-live="off"></div>
-    <div id="tab">${{ home: tabHome, plan: tabPlan, rooms: tabRooms, crew: tabCrew, turn: tabTurn, log: tabLog, set: tabSet }[S.tab === 'set' && !me() ? (S.tab = 'home') : S.tab]()}</div>`;
+    <div id="tab">${{ home: tabHome, plan: tabPlan, rooms: tabRooms, crew: tabCrew, turn: tabTurn, log: tabLog, set: tabSet }[S.tab]()}</div>`;
   { const n = $('.tabs'), t = n.querySelector('[aria-selected=true]'); if (t && t.offsetLeft + t.offsetWidth > n.offsetLeft + n.clientWidth) n.scrollLeft = t.offsetLeft - n.offsetLeft - 40; } // จอแคบ: แท็บที่เปิดอยู่ต้องมองเห็น
   drawTeam(); tie.here({ tab: S.tab, f: S.floor, tool: S.tool, sel: S.tab === 'plan' ? S.sel : '' });
   if (S.tab === 'plan') ed.wire(); else ed.leave();
