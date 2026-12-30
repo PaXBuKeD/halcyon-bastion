@@ -590,7 +590,7 @@ const A = {
   'hold-pick': k => run(async () => {
     const h = who(me()).hold; fresh((await call('POST', `/bastions/${S.d.id}/choose`, { as: S.as, pid: h.id, use: k, n: h[k] })).doc); turnDone(h.id);
   }),
-  'log-copy': v => copy(S.d.log.find(l => l.id === v).text),
+  'log-copy': v => { const l = S.d.log.find(x => x.id === v); return l ? copy(l.text) : toast('บันทึกนี้ถูกลบไปแล้ว', true); },
   'log-del': v => { const l = S.d.log.find(x => x.id === v); if (!confirm('ลบบันทึกนี้? ห้องและ Defender ที่ได้จากรายการนี้ยังอยู่เหมือนเดิม และโพสต์ใน Discord ไม่ถูกลบ')) return; void l; rm('log', v); re(); },
   png: () => run(() => png(S.d, S.tab === 'plan' ? S.ed?.roof : 'see')),
   invite: () => copy(`${location.href.split('#')[0]}#/join/${S.d.id}/${S.d.invite}`),
@@ -599,7 +599,10 @@ const A = {
   kick: v => { if (confirm(`นำ ${who(v).char} ออก? ห้องและกำแพงของเขาจะหายไปจากฐานนี้`)) run(async () => { const { doc } = await call('POST', `/bastions/${S.d.id}/leave`, { mid: v }); S.as = ''; fresh(doc); re(); }); },
   del: () => { if (confirm(`ลบ ${S.d.name} ถาวร? กู้คืนไม่ได้`)) run(async () => { await call('DELETE', '/bastions/' + S.d.id); S.doc = S.d = null; tie.leave(); location.hash = '#/'; }); },
 };
-document.addEventListener('click', e => { const b = e.target.closest('[data-act]'); if (!b || /^(SELECT|INPUT|FORM)$/.test(b.tagName) || b.disabled) return; A[b.dataset.act]?.(b.dataset.v); });
+const ROOMY = new Set(['sel', 'hist', 'uncurse', 'bs-up', 'bs-down', 'bs-del', 'sp-del', 'chip', 'vast', 'or-add', 'crew-edit', 'crew-del']);
+document.addEventListener('click', e => { const b = e.target.closest('[data-act]'); if (!b || /^(SELECT|INPUT|FORM)$/.test(b.tagName) || b.disabled) return; const act = b.dataset.act, v = b.dataset.v;
+  if (ROOMY.has(act) && v && !v.startsWith('|') && !findRoom(v.split('|')[0])) { if ($('#dlg').open) close(); toast('ห้องนี้ถูกรื้อไปแล้ว', true); return re(); } // เพื่อนเพิ่งรื้อหรือออกจากฐาน
+  A[act]?.(v); });
 document.addEventListener('submit', e => {
   const f = e.target, a = f.dataset.act; if (!a) return; e.preventDefault(); const q = new FormData(f), member = { cid: q.get('cid'), level: +q.get('level') };
   if (a === 'create') run(async () => { S.newId = S.newId || nid(); const { doc } = await call('POST', '/bastions', { id: S.newId, base: { name: q.get('name'), place: q.get('place'), kind: q.get('kind') }, member, hauntedStart: !!q.get('haunted') }); S.newId = ''; close(); S.tab = 'home'; setDoc(doc); publish(); location.hash = '#/b/' + doc.id; });
