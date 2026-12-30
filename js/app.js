@@ -265,7 +265,7 @@ function tabHome() {
   const d = S.d, url = /^https:/.test(d.thread) ? d.thread : '';
   return `<div class="cols"><div>
     ${d.images.some(i => okImg(i.url)) ? `<div class="gal">${d.images.filter(i => okImg(i.url)).map(i => `<figure><img src="${esc(i.url)}" alt="${esc(i.cap)}" loading="lazy" referrerpolicy="no-referrer">${i.cap ? `<figcaption>${esc(i.cap)}</figcaption>` : ''}</figure>`).join('')}</div>` : ''}
-    ${front(d) ? `${view.html()}<p class="foot">ลากหรือกด Space ค้างแล้วขยับเมาส์เพื่อเลื่อน · ล้อเมาส์หรือสองนิ้วเพื่อซูม · หน้านี้ดูอย่างเดียว ไม่แก้ผัง ${btn('tab', 'ดูการเติบโตของฐาน', 'ghost sm', 'data-v="log"')}</p>` : `<p class="empty">ยังไม่ได้วาดผัง ${me() ? btn('tab', 'ไปวาดผัง', 'sm', 'data-v="plan"') : ''}</p>`}
+    ${front(d) ? `${view.html()}<p class="foot"><span class="mouse">ลากหรือกด Space ค้างแล้วขยับเมาส์เพื่อเลื่อน · ล้อเมาส์เพื่อซูม</span><span class="finger">ใช้สองนิ้วเลื่อนและซูมผัง หรือกดเต็มจอเพื่อลากด้วยนิ้วเดียว</span> · หน้านี้ดูอย่างเดียว ไม่แก้ผัง ${btn('tab', 'ดูการเติบโตของฐาน', 'ghost sm', 'data-v="log"')}</p>` : `<p class="empty">ยังไม่ได้วาดผัง ${me() ? btn('tab', 'ไปวาดผัง', 'sm', 'data-v="plan"') : ''}</p>`}
     ${d.story ? `<div class="story">${esc(d.story)}</div>` : ''}
     </div><aside>${me() ? todo() : ''}
     <section class="box"><h2>ห้องพิเศษ <small>${d.specials.length}</small></h2>${d.specials.map(x => `<p class="lg" style="--k:${hue(x)}">${esc(R.roomName(x))}${R.isHaunted(x) ? ' 👻' : ''}</p>`).join('') || `<p class="mut">ยังไม่มี ${me() ? btn('tab', 'ไปเลือกห้อง', 'sm', 'data-v="rooms"') : ''}</p>`}</section>

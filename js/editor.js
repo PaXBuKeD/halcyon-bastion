@@ -9,6 +9,7 @@ import * as L from './layout.js';
 import { cellsOf, landMap, paintLand, strokeCells, floodLand, snapFree, toRuns, fitLand } from './land.js';
 import { isOpen, snapOpen, besideOf, clash, loose, onLine } from './open.js';
 import { typing, roofPick } from './viewer.js';
+import { makeGlide, twoFinger } from './glide.js';
 import { openFloor, bucket, patch, footprint, built, slabs } from './floor.js';
 import { ROOFS, ROOFING, roofSvg } from './roof.js';
 import { arrange, loops, STYLES, stylesFor } from './arrange.js';
@@ -183,23 +184,21 @@ export function makeEditor({ S, me, own, who, toast, refresh, askText, peers = (
       <div class="desk">${e ? `<nav class="rail" aria-label="เครื่องมือ">${MODES.map((m, i) => `<button data-act="ed" data-v="mode|${m[0]}" title="${m[1]} (กด ${(i + 1) % 10})" aria-pressed="${modeOf(S.tool) === m}"><svg viewBox="0 0 24 24" aria-hidden="true">${m[2]}</svg>${m[1]}<kbd>${(i + 1) % 10}</kbd></button>`).join('')}</nav>` : ''}
         <div class="big" id="plan" data-tool="${S.tool}"></div>
         <aside class="pane">${e ? panel() : `<h3>ห้องใน${esc(f.name)}</h3>${here.map(r => `<p class="lg" style="--k:${hue(r)}">${esc(nameOf(r))}</p>`).join('') || '<p class="mut">ยังไม่ได้วางห้อง</p>'}<div class="stack">${b('png', 'บันทึกภาพผัง', 'sm')}</div>`}</aside></div>
-      <p class="foot">1 ช่อง = 5 ฟุต · ล้อเมาส์หรือสองนิ้วเพื่อซูม${e ? ' · กดเลข 1-9 และ 0 เปลี่ยนโหมด · กด Space ค้างแล้วขยับเมาส์เพื่อเลื่อน · คลิกขวาเปิดเมนู · ลูกศรขยับ, Shift + ลูกศรปรับขนาดห้อง' : ' · ลากเพื่อเลื่อน'}</p></div>`;
+      <p class="foot">1 ช่อง = 5 ฟุต · ล้อเมาส์หรือสองนิ้วเพื่อซูม${e ? ' · กดเลข 1-9 และ 0 เปลี่ยนโหมด · กด Space ค้างแล้วขยับเมาส์เพื่อเลื่อน · คลิกขวาเปิดเมนู · ลูกศรขยับ, Shift + ลูกศรปรับขนาดห้อง' : '<span class="mouse"> · ลากเพื่อเลื่อน</span><span class="finger"> · นิ้วเดียวปัดเลื่อนหน้าเว็บ กดเต็มจอเพื่อลากผังด้วยนิ้วเดียว</span>'}</p></div>`;
   }
 
   /* ---------- มุมมอง ---------- */
-  let box, svg, W = 1, H = 1;
+  let box, svg, lid, W = 1, H = 1;
   function fit() {
     const b = frameOf(S.d), w = b[2] - b[0] + 1.2, h = b[3] - b[1] + 1.2, z = Math.min(56, Math.max(2.5, Math.min(W / w, H / h)));
     E.view = { z, x: (b[0] + b[2]) / 2 - W / z / 2, y: (b[1] + b[3]) / 2 - H / z / 2 };
   }
-  function look() {
-    const v = E.view, x = v.x * C, y = v.y * C, w = (W / v.z) * C, h = (H / v.z) * C;
-    svg.setAttribute('viewBox', `${x} ${y} ${w} ${h}`);
-    const e = svg.querySelector('#edge'); if (e) e.innerHTML = edges(); drawPeers();
-  }
+  let glide = null, ez = 0;
+  const trim = () => { ez = E.view.z; lid.querySelector('#edge').innerHTML = edges(); drawPeers(); }; // เส้นขอบและชื่อเพื่อนหนาเท่าเดิมทุกระยะซูม
+  function look() { glide.move(); if (ez !== E.view.z) trim(); }
   /** เมาส์และห้องที่เพื่อนกำลังแก้ สีประจำตัวของแต่ละคน */
   function drawPeers() {
-    const g = svg?.querySelector('#peers'); if (!g || !E.view) return; const k = C / E.view.z, f = floor().id, P = peers();
+    const g = lid?.querySelector('#peers'); if (!g || !E.view) return; const k = C / E.view.z, f = floor().id, P = peers();
     const box2 = (id, col, dash) => { const r = find(id); if (!r || r.f !== f || !r.cells.length) return ''; const q = r.cells.map(c => c.split(',').map(Number)), x0 = Math.min(...q.map(c => c[0])), y0 = Math.min(...q.map(c => c[1])), x1 = Math.max(...q.map(c => c[0])) + 1, y1 = Math.max(...q.map(c => c[1])) + 1; return `<rect x="${x0 * C - 2 * k}" y="${y0 * C - 2 * k}" width="${(x1 - x0) * C + 4 * k}" height="${(y1 - y0) * C + 4 * k}" rx="${4 * k}" fill="${col}" fill-opacity=".12" stroke="${col}" stroke-width="${3 * k}"${dash ? ` stroke-dasharray="${8 * k} ${5 * k}"` : ''}/>`; };
     g.innerHTML = P.rooms.map(r => box2(r.id, r.col)).join('') + P.at.filter(p => p.f === f).map(p => (p.sel ? box2(p.sel, p.col, true) : '') + (p.x == null ? '' : `<g transform="translate(${p.x * C} ${p.y * C}) scale(${k})"><path d="M0 0L0 17L4.6 13L8 20L11 18.6L7.8 11.8L13.6 11.4Z" fill="${p.col}" stroke="#fff" stroke-width="1.4"/><text x="16" y="25" font-size="13" font-weight="700" fill="${p.col}" stroke="#fff" stroke-width="3.5" paint-order="stroke">${esc(p.name)}</text></g>`)).join('');
   }
@@ -229,8 +228,8 @@ export function makeEditor({ S, me, own, who, toast, refresh, askText, peers = (
     const f = floor(), ref = refOf(f), on = ref && E.ghost[gkey(f)], dark = earth();
     const low = on && !f.b && !ref.b ? `<g opacity=".3">${under((ref.art || []).filter(a => (a.k === 'g' || a.k === 'c') && !isShared(a)))}</g>` : '';
     const q = frameOf(S.d), at4 = `x="${q[0] * C}" y="${q[1] * C}" width="${(q[2] - q[0]) * C}" height="${(q[3] - q[1]) * C}"`;
-    box.innerHTML = `<svg id="svg" role="img" aria-label="ผัง ${esc(f.name)}">${DEFS}<clipPath id="sheet"><rect ${at4}/></clipPath><rect ${at4} fill="${dark ? 'url(#earth)' : PAPER}"/><rect ${at4} fill="url(#grid)" opacity="${dark ? 0.3 : 1}"/><g clip-path="url(#sheet)">${low}${content(S.d, f, { sel: S.sel, roof: E.roof })}</g><g id="edge"></g>${on ? `<g class="below" pointer-events="none">${blueprint(S.d, ref, { dark })}</g>` : ''}<g id="mk">${marks()}</g><g id="gh"></g><g id="peers" pointer-events="none"></g></svg>`;
-    svg = box.firstChild; look();
+    box.innerHTML = `<svg id="svg" role="img" aria-label="ผัง ${esc(f.name)}">${DEFS}<clipPath id="sheet"><rect ${at4}/></clipPath><rect ${at4} fill="${dark ? 'url(#earth)' : PAPER}"/><rect ${at4} fill="url(#grid)" opacity="${dark ? 0.3 : 1}"/><g clip-path="url(#sheet)">${low}${content(S.d, f, { sel: S.sel, roof: E.roof })}</g></svg><svg class="top" aria-hidden="true"><g id="edge"></g>${on ? `<g class="below" pointer-events="none">${blueprint(S.d, ref, { dark })}</g>` : ''}<g id="mk">${marks()}</g><g id="gh"></g><g id="peers" pointer-events="none"></g></svg>`;
+    svg = box.firstChild; lid = box.lastChild; glide = makeGlide([svg, lid], () => E.view, W, H); glide.settle(); trim();
   }
 
   /* ---------- การลาก ---------- */
@@ -253,11 +252,11 @@ export function makeEditor({ S, me, own, who, toast, refresh, askText, peers = (
     box = document.querySelector('#plan'); if (!box) return;
     W = box.clientWidth; H = box.clientHeight;
     const key = S.d.id + floor().id; if (!E.view || E.vfor !== S.d.id) { fit(); E.vfor = S.d.id; } else if (E.vw && E.vw !== W) { E.view.x += (E.vw - W) / E.view.z / 2; E.view.y += (E.vh - H) / E.view.z / 2; }
-    E.vw = W; E.vh = H; void key; paint();
+    E.vw = W; E.vh = H; void key; paint(); twoFinger(box, !me() && !E.full);
     const at = e => { const r = box.getBoundingClientRect(), px = e.clientX - r.left, py = e.clientY - r.top, x = E.view.x + px / E.view.z, y = E.view.y + py / E.view.z; return { px, py, x, y, c: [Math.floor(x), Math.floor(y)], u: [x * 10, y * 10] }; };
-    const ghost = s => { svg.querySelector('#gh').innerHTML = s; };
+    const ghost = s => { lid.querySelector('#gh').innerHTML = s; };
     const ptr = new Map(); let op = null, pinch = null, last = null; box.onpointerleave = () => { last = null; onPoint(null); if (['door', 'stamp'].includes(S.tool) && !op) ghost(''); };
-    const pan = p => { const v = { ...E.view }; return { move: q => { E.view.x = v.x - (q.px - p.px) / v.z; E.view.y = v.y - (q.py - p.py) / v.z; look(); }, up() {} }; };
+    const pan = p => { const v = { ...E.view }; return { move: q => { E.view.x = v.x - (q.px - p.px) / v.z; E.view.y = v.y - (q.py - p.py) / v.z; look(); }, up() {}, off() { E.view = v; look(); } }; };
     const rectOp = (p, color, fn) => { let q = p; const show = () => { const x = Math.min(p.c[0], q.c[0]), y = Math.min(p.c[1], q.c[1]), w = Math.abs(p.c[0] - q.c[0]) + 1, h = Math.abs(p.c[1] - q.c[1]) + 1; ghost(`<rect x="${x * C}" y="${y * C}" width="${w * C}" height="${h * C}" fill="${color}" fill-opacity=".3" stroke="${color}" stroke-width="2"/><text x="${(x + w / 2) * C}" y="${y * C - 6}" font-size="15" font-weight="700" text-anchor="middle" fill="${color}">${w}×${h}</text>`); }; show(); return { move: n => { q = n; show(); }, up: () => { const cs = Math.abs(p.c[0] - q.c[0]) * Math.abs(p.c[1] - q.c[1]) > 2500 ? null : cellsIn(p.c, q.c); if (!cs) { ghost(''); return toast('ลากกรอบใหญ่เกินไป แบ่งวาดทีละส่วน', true); } if (cs.some(c => c.split(',').some(v => Math.abs(v) >= R.REACH))) { ghost(''); return toast('ไกลเกินขอบกระดาน', true); } fn(cs, p, q); } }; };
     const show = a => ghost(a.k === 'r' ? `<g opacity=".85">${roofSvg(a)}</g>` : under([a]) + over([a]).join(''));
 
@@ -329,7 +328,7 @@ export function makeEditor({ S, me, own, who, toast, refresh, askText, peers = (
       }
       if (t === 'roof') {
         const a = [near(p.u[0]), near(p.u[1])]; let b = a; const mk = () => { const q = [Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[0], b[0]), Math.max(a[1], b[1])]; return { k: 'r', m: E.rmat, y: E.rshape, r: E.rshape === 'shed' ? +E.rdir : E.rshape === 'gable' && q[3] - q[1] > q[2] - q[0] ? 90 : 0, p: q }; };
-        return { move: q => { b = [near(q.u[0]), near(q.u[1])]; if (b[0] === a[0] || b[1] === a[1]) return ghost(''); const k = Math.max(1, C / E.view.z); show(mk()); svg.querySelector('#gh').insertAdjacentHTML('beforeend', `<text x="${((a[0] + b[0]) / 2) * U}" y="${Math.min(a[1], b[1]) * U - 8 * k}" font-size="${14 * k}" font-weight="700" text-anchor="middle" fill="${INKY}" stroke="${PAPER}" stroke-width="${4 * k}" paint-order="stroke">${Math.abs(b[0] - a[0]) / 10}×${Math.abs(b[1] - a[1]) / 10}</text>`); },
+        return { move: q => { b = [near(q.u[0]), near(q.u[1])]; if (b[0] === a[0] || b[1] === a[1]) return ghost(''); const k = Math.max(1, C / E.view.z); show(mk()); lid.querySelector('#gh').insertAdjacentHTML('beforeend', `<text x="${((a[0] + b[0]) / 2) * U}" y="${Math.min(a[1], b[1]) * U - 8 * k}" font-size="${14 * k}" font-weight="700" text-anchor="middle" fill="${INKY}" stroke="${PAPER}" stroke-width="${4 * k}" paint-order="stroke">${Math.abs(b[0] - a[0]) / 10}×${Math.abs(b[1] - a[1]) / 10}</text>`); },
           up: () => { ghost(''); if (Math.abs(b[0] - a[0]) >= 5 && Math.abs(b[1] - a[1]) >= 5) return commit(() => { add(mk()); }); const x = roofAt(...p.u); if (x) { S.tool = 'move'; E.art = x.id; S.sel = ''; return refresh(); } toast('ลากให้ได้ขนาดหลังคาที่ต้องการ', true); } };
       }
       if (t === 'stair') return rectOp(p, '#a5620c', (cs, a, b) => commit(() => {
@@ -413,9 +412,9 @@ export function makeEditor({ S, me, own, who, toast, refresh, askText, peers = (
       if (pinch && ptr.size === 2) { const [a, b] = [...ptr.values()], d = Math.hypot(a.px - b.px, a.py - b.py), x = (a.px + b.px) / 2, y = (a.py + b.py) / 2; E.view.x -= (x - pinch.x) / E.view.z; E.view.y -= (y - pinch.y) / E.view.z; zoom(d / Math.max(1, pinch.d), x, y); pinch = { d, x, y }; return; }
       if (op) for (const c of e.getCoalescedEvents?.() || [e]) op.move(at(c));
     };
-    const end = (e, ok) => { ptr.delete(e.pointerId); holding = ptr.size > 0; if (pinch) { if (!ptr.size) pinch = null; return; } const o = op; op = null; if (o && ok) o.up(); else if (o) ghost(''); };
+    const end = (e, ok) => { ptr.delete(e.pointerId); holding = ptr.size > 0; if (pinch) { if (!ptr.size) pinch = null; return; } const o = op; op = null; if (o && ok) o.up(); else if (o) { ghost(''); o.off?.(); } };
     box.onpointerup = e => end(e, true); box.onpointercancel = e => end(e, false);
-    box.onwheel = e => { e.preventDefault(); const p = at(e); zoom(Math.exp(-Math.max(-60, Math.min(60, e.deltaY * (e.deltaMode ? 20 : 1))) * 0.004), p.px, p.py); const m = svg.querySelector('#mk'); m.innerHTML = marks(); };
+    box.onwheel = e => { e.preventDefault(); const p = at(e); zoom(Math.exp(-Math.max(-60, Math.min(60, e.deltaY * (e.deltaMode ? 20 : 1))) * 0.004), p.px, p.py); const m = lid.querySelector('#mk'); m.innerHTML = marks(); };
   }
 
   /* ---------- แก้ของ ---------- */
