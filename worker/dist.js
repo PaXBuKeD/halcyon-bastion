@@ -3252,6 +3252,26 @@ async function roster(env, uid) {
     return bad("roster", 503);
   }
 }
+async function levels(store) {
+  const seen = /* @__PURE__ */ new Map();
+  for (const row of await store.list()) {
+    let up = 0;
+    for (const m of row.doc.members) if (m.cid && m.uid) {
+      if (!seen.has(m.uid)) seen.set(m.uid, await store.chars(m.uid));
+      const c = seen.get(m.uid).find((x) => x.id === m.cid), lv = c ? int(c.level, 0, 20) : 0;
+      if (lv > m.level) {
+        m.level = lv;
+        up = 1;
+      }
+    }
+    if (up) {
+      row.doc.pv = (row.doc.pv || 0) + 1;
+      await store.update(row.doc, row.ver);
+    }
+  }
+}
+var LEVEL_GAP = 6e4;
+var levelAt = 0;
 async function handle(req, env, ctx) {
   const u = new URL(req.url);
   const site = new URL(env.SITE_URL).origin;
@@ -3279,6 +3299,12 @@ async function handle(req, env, ctx) {
         fresh = false;
         console.error("sample " + (e && e.message));
       }
+    }
+    if (req.method === "GET" && env.DESK && (u.pathname === "/bastions" || at[1] && !at[2]) && Date.now() - levelAt > LEVEL_GAP) {
+      levelAt = Date.now();
+      const job = levels(store).catch((e) => console.error("levels " + (e && (e.code || e.message))));
+      if (ctx) ctx.waitUntil(job);
+      await Promise.race([job, new Promise((r) => setTimeout(r, 2500))]);
     }
     if (req.method === "POST" && at[2] === "post") return json(await post(req, env, store, user, at[1]));
     if (req.method === "POST" && u.pathname === "/guide") return json(await guide(env, store, user));
@@ -3316,6 +3342,7 @@ var worker_default = {
   _api: api,
   _sign: sign,
   _fresh: freshSample,
+  _levels: levels,
   _rig: rig
   /* เต๋าล็อกผลสำหรับเทสต์ */
 };

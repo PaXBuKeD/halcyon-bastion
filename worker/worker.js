@@ -461,6 +461,20 @@ async function roster(env, uid) {
   try { return (await env.DESK.charsOf(uid)).map(({ id, name, cls, level }) => ({ id, name, cls, level })); } catch (e) { console.error('roster ' + (e && e.message)); return bad('roster', 503); }
 }
 
+/** Level ในฐานขึ้นตามทะเบียน เพิ่มอย่างเดียว ไม่ลดค่าที่เจ้าตัวกรอก / ทะเบียนไม่บอก Level หรือถามไม่ได้ = คงเดิม */
+async function levels(store) {
+  const seen = new Map();
+  for (const row of await store.list()) {
+    let up = 0;
+    for (const m of row.doc.members) if (m.cid && m.uid) {
+      if (!seen.has(m.uid)) seen.set(m.uid, await store.chars(m.uid));
+      const c = seen.get(m.uid).find(x => x.id === m.cid), lv = c ? int(c.level, 0, 20) : 0; if (lv > m.level) { m.level = lv; up = 1; }
+    }
+    if (up) { row.doc.pv = (row.doc.pv || 0) + 1; await store.update(row.doc, row.ver); } // มีคนบันทึกตัดหน้า รอบหน้าค่อยทำใหม่
+  }
+}
+const LEVEL_GAP = 60e3; let levelAt = 0;
+
 async function handle(req, env, ctx) {
   const u = new URL(req.url);
   const site = new URL(env.SITE_URL).origin;
@@ -477,6 +491,10 @@ async function handle(req, env, ctx) {
     const user = auth ? await verify(auth[1], env.SESSION_SECRET, 'session') : null;
     const store = { ...await d1store(env.DB), chars: uid => roster(env, uid) }, at = /^\/bastions\/([a-z0-9]{4,20})(?:\/(\w+))?$/.exec(u.pathname) || [];
     if (!fresh) { fresh = true; try { await freshSample(store); } catch (e) { fresh = false; console.error('sample ' + (e && e.message)); } }
+    if (req.method === 'GET' && env.DESK && (u.pathname === '/bastions' || (at[1] && !at[2])) && Date.now() - levelAt > LEVEL_GAP) { // ทะเบียนตอบช้าไม่ทำให้หน้าเปิดไม่ได้
+      levelAt = Date.now(); const job = levels(store).catch(e => console.error('levels ' + (e && (e.code || e.message)))); if (ctx) ctx.waitUntil(job);
+      await Promise.race([job, new Promise(r => setTimeout(r, 2500))]);
+    }
     if (req.method === 'POST' && at[2] === 'post') return json(await post(req, env, store, user, at[1]));
     if (req.method === 'POST' && u.pathname === '/guide') return json(await guide(env, store, user));
     let body = {};
@@ -503,4 +521,4 @@ async function handle(req, env, ctx) {
 const room = (env, id) => env.LIVE.get(env.LIVE.idFromName(id));
 export const Live = makeLive({ cleanFloors, cleanSpecial, cleanBasic, cells, finish, isId, newId, str, verify, SIZES, store: env => d1store(env.DB) });
 
-export default { fetch: handle, _api: api, _sign: sign, _fresh: freshSample, _rig: rig /* เต๋าล็อกผลสำหรับเทสต์ */ };
+export default { fetch: handle, _api: api, _sign: sign, _fresh: freshSample, _levels: levels, _rig: rig /* เต๋าล็อกผลสำหรับเทสต์ */ };

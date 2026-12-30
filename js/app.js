@@ -291,7 +291,7 @@ function myChar(m) {
 }
 function tabSet() {
   const d = S.d, f = isFounder(), m = who(me());
-  return `<div class="sets"><section class="box"><h2>Character ของฉัน</h2>${myChar(m)}${field('Level', `<input type="number" min="1" max="20" ${bind('members', m.id, 'level')} data-n value="${m.level}">`, `ได้ Special Facility ${R.slots(m.level)} ห้อง`)}
+  return `<div class="sets"><section class="box"><h2>Character ของฉัน</h2>${myChar(m)}${field('Level', `<input type="number" min="1" max="20" ${bind('members', m.id, 'level')} data-n value="${m.level}">`, `ได้ Special Facility ${R.slots(m.level)} ห้อง${m.cid ? ' / Level เพิ่มตามทะเบียนตัวละครให้เอง' : ''}`)}
       ${m.freeDone ? '<p class="mut">ปิดช่วงสร้างครั้งแรกแล้ว การก่อสร้างใช้ DT ตามปกติ</p>' : `<p>เวลาก่อสร้างฟรีเหลือ <b>${Math.max(0, 20 * m.freeLevel - m.freeUsed)}</b> จาก ${20 * m.freeLevel} วัน</p>${btn('free-done', 'สร้างครั้งแรกเสร็จแล้ว', 'sm')}<p class="mut">ได้ครั้งเดียวตอนสร้างฐาน (20 × Level) กดปุ่มนี้เมื่อจัดฐานครั้งแรกเสร็จ</p>`}</section>
     ${f ? `<section class="box"><h2>ข้อมูลฐาน</h2>
       ${field('ชื่อ Bastion', `<input maxlength="80" ${bind('', '', 'name')} value="${esc(d.name)}">`)}<div class="f"><span>${d.kind === 'mobile' ? 'ท่าประจำ' : 'ที่ตั้ง'}</span>${placeHtml(d)}${PLACE[d.place] && !(d.kind === 'mobile' && !PLACE[d.place].port) ? '' : '<p class="warn">เลือกที่ตั้งก่อนบันทึก</p>'}${btn('place', 'เลือกที่ตั้ง', 'sm')}</div>

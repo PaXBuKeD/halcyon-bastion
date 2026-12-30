@@ -585,4 +585,10 @@ await t('ชั้นลอย: ห้องที่เลือกไว้เ
   const m1 = cp(d), m2 = cp(d); m1.floors[0].up = ['gone1']; m2.floors[0].up.push(Z.id); assert.deepEqual(merge(d, m1, m2, 'mmmm').doc.floors[0].up, ['gone1', Z.id]);
   let D = (await api('b', 'POST', '/bastions', mk())).doc; const fl = cp(D.floors); fl[0].up = ['abcd', 'abcd', '<b>', 5]; D = (await api('b', 'PATCH', '/bastions/' + D.id, { revs: D.revs, floors: fl })).doc; assert.deepEqual(D.floors[0].up, ['abcd']); const f2 = cp(D.floors); f2[0].up = []; D = (await api('b', 'PATCH', '/bastions/' + D.id, { revs: D.revs, floors: f2 })).doc; assert.ok(!('up' in D.floors[0]));
 });
+await t('Level ในฐานเพิ่มตามทะเบียนเอง ไม่ลด ไม่ทับด้วย 0 และทะเบียนล่มไม่กระทบ', async () => {
+  const W = (await import('../worker/worker.js')).default, mk1 = (id, cid, level) => ({ id, uid: 'u' + id, cid, level }), rows = [{ ver: 1, doc: { id: 'd1', pv: 3, updated: 7, members: [mk1('a', 'A', 5), mk1('b', 'B', 7), mk1('c', 'C', 5), mk1('d', '', 5), mk1('e', 'gone', 5)] } }, { ver: 1, doc: { id: 'd2', pv: 1, updated: 8, members: [mk1('b', 'B', 7)] } }], saved = [];
+  const reg = { A: 6, B: 5, C: 0 }, st = { list: async () => cp(rows), chars: async () => Object.entries(reg).map(([id, level]) => ({ id, level })), update: async (d, v) => { saved.push([d, v]); return true; } };
+  await W._levels(st); assert.equal(saved.length, 1); assert.deepEqual(saved[0][0].members.map(m => m.level), [6, 7, 5, 5, 5]); assert.equal(saved[0][0].pv, 4); assert.equal(saved[0][0].updated, 7);
+  await assert.rejects(W._levels({ ...st, chars: async () => { throw new Error('x'); } })); assert.equal(saved.length, 1);
+});
 console.log(`ผ่านทั้งหมด ${n} ข้อ`);
