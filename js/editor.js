@@ -519,7 +519,7 @@ export function makeEditor({ S, me, own, who, toast, refresh, askText, peers = (
     unplace: id => commit(() => { const r = find(id); r.cells = []; r.f = ''; }),
     copyart: () => commit(() => { const p = refOf(floor()); floor().art = [...art(), ...p.art.filter(a => a.k === 'l').map(a => ({ ...JSON.parse(JSON.stringify(a)), id: R.nid() }))].slice(0, 800); }),
   };
-  const act = v => { const i = v.indexOf('|'), k = v.slice(0, i), x = v.slice(i + 1); if (DO[k]) DO[k](x); else { E[k] = x; refresh(); } };
+  const act = v => { const i = v.indexOf('|'), k = v.slice(0, i), x = v.slice(i + 1); if ((/^(strot|stdel|stlink)$/.test(k) && !stairNow()) || (/^(aline|aground|afill|ry|rm|rturn|olen2|open2|oturn)$/.test(k) && !picked()) || (/^(rtile|rtileall|tofloor)$/.test(k) && !find(S.sel)) || (/^(auto|unplace|deco|undeco|upr)$/.test(k) && !find(x)) || (/^(uphall|upall)$/.test(k) && !S.d.floors.some(f => f.id === x))) { toast('เพื่อนเพิ่งลบสิ่งนี้ไป', true); return refresh(); } if (DO[k]) DO[k](x); else { E[k] = x; refresh(); } };
   const ARROW = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
   const nudgeStair = (st, dx, dy) => { if (deny(L.moveStair(S.d, st, dx, dy))) { const [x, y] = E.st.split(',').map(Number); E.st = `${x + dx},${y + dy}`; } };
   /** ลูกศรขยับสิ่งที่เลือก / Shift + ลูกศรปรับขนาดห้อง */
